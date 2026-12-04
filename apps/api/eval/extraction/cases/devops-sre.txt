@@ -1,0 +1,23 @@
+Kwame Asante | Site Reliability Engineer | Accra / remote | [phone on request]
+
+ABOUT
+SRE with a sysadmin background. I like boring, observable infrastructure.
+
+CORE TOOLS
+Linux, Bash, Python, Go, Kubernetes, Helm, Docker, Terraform, Ansible, Prometheus, Grafana, Google Cloud Platform, AWS, Nginx, PostgreSQL, ArgoCD, GitLab CI
+
+EXPERIENCE
+Site Reliability Engineer — Kente Pay (2022–now)
+* Run 40 Kubernetes clusters on Google Cloud Platform with Helm and ArgoCD (GitOps).
+* Wrote SLOs and alerting with Prometheus and Grafana; cut pages by half.
+* Built internal tooling in Go and Python.
+
+DevOps Engineer — Volta Logistics (2019–2022)
+* Moved deployments from hand-run scripts to GitLab CI and Terraform on AWS.
+* Configured Nginx and managed PostgreSQL backups.
+
+System Administrator — Gold Coast University (2016–2019)
+* Administered Linux servers with Ansible and Bash scripts.
+* Ran the campus VMware cluster and Active Directory.
+
+CERTIFICATIONS: Certified Kubernetes Administrator (CKA)

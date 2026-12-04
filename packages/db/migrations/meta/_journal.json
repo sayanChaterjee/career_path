@@ -22,6 +22,13 @@
       "when": 1796398818017,
       "tag": "0002_role_level",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796411402192,
+      "tag": "0003_resumes",
+      "breakpoints": true
     }
   ]
 }

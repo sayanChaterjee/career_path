@@ -1,0 +1,13 @@
+Sofia Petrova
+Android Developer — Sofia, Bulgaria
+
+5 years building consumer Android apps with millions of installs.
+
+Experience
+Android Developer, BalkanRide (2021–present)
+Rewrote the driver app in Kotlin with Jetpack Compose, MVVM and Coroutines. Integrated Google Maps SDK and Firebase (Crashlytics, Cloud Messaging). Set up CI with GitHub Actions and Fastlane; unit tests with JUnit and Espresso UI tests.
+
+Mobile Developer, AppForge Studio (2019–2021)
+Built Android apps in Java and later Kotlin using Retrofit, Room and Dagger. Shipped two Flutter prototypes in Dart for clients.
+
+Skills: Kotlin, Java, Jetpack Compose, Android SDK, Coroutines, Retrofit, Room, Dagger, Firebase, Git, GitHub Actions, Flutter, Dart, JUnit, Espresso

@@ -20,11 +20,11 @@ scanned PDFs, payments.
 | Worker deployment   | One codebase, `ROLE=api\|worker\|all`                          | Free hosting has no separate worker; split is a deploy choice                                  |
 | Queue               | BullMQ on Redis, not RabbitMQ                                  | Need retries, backoff, rate limit, dedupe and job status; Redis is already there for the cache |
 | Redis instances     | Queue: AOF, `noeviction`. Cache: `allkeys-lru`, no persistence | BullMQ must never lose keys to eviction; the cache must evict                                  |
-| Source of truth     | Postgres `extraction_jobs`; Redis only delivers                | Redis can lose ~1 s of writes; a sweeper re-queues stuck jobs                                  |
+| Source of truth     | Postgres `resumes.status`; Redis only delivers                 | Redis can lose ~1 s of writes; a sweeper re-queues resumes stuck for 15 min                    |
 | Graph storage       | Recursive CTE in Postgres, not Neo4j                           | ~50 roles; one fewer system; benchmark vs precomputed all-pairs paths                          |
-| Taxonomy matching   | exact alias → `pg_trgm` → pgvector → `unmapped_skills`         | Measurable tiers; unmapped queue grows the taxonomy                                            |
+| Taxonomy matching   | exact alias → `pg_trgm` → pgvector → kept as unmatched         | Measurable tiers; unmatched mentions show what the taxonomy lacks                              |
 | Embeddings          | Local `all-MiniLM-L6-v2` via transformers.js (384 dims)        | Free, deterministic, no data leaves the machine                                                |
-| PDFs                | Text extracted in memory; the file is never stored             | No object storage needed (free tier); privacy                                                  |
+| Uploaded files      | Bytes in Postgres only until parsed; then only redacted text   | No object storage needed (free tier); no contact details at rest                               |
 | Agent               | Hand-written tool loop, AI SDK only as provider layer          | Every line explainable; LangGraph in v2 for approvals                                          |
 | Tests               | Vitest + Supertest                                             | Native ESM + TypeScript; Jest-compatible API                                                   |
 | TypeScript          | 6.0.x                                                          | typescript-eslint and ts-jest do not support TS 7 yet                                          |
@@ -49,8 +49,8 @@ with personal data removed before any LLM call.
 | ------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- |
 | 0 Foundation        | Monorepo, local infra, health, CI                                                 | **Done** (2026-12-04), deploy spikes deferred       |
 | 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04), role and move review pending |
-| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | Next                                                |
-| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               |                                                     |
+| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05), LLM eval needs a key         |
+| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | Next                                                |
 | 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval                                   |                                                     |
 | 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               |                                                     |
 | 6 Hardening         | k6, integration tests, security pass                                              |                                                     |
@@ -130,3 +130,61 @@ Each link stores its per-source evidence, so the UI can explain why a skill matt
   that reference them stay valid. A retired row that comes back keeps its old id.
 - Every run is recorded in `data_imports` with each source's version and SHA-256.
 - Embeddings are recomputed only for skills whose label or model changed.
+
+## Extraction
+
+### Pipeline
+
+```
+POST /resumes ─▶ resumes row (bytes, status=queued) ─▶ BullMQ "extraction" (jobId = resume id)
+worker: parse (unpdf / mammoth / UTF-8) ─▶ clean ─▶ redact email, phone, links ─▶ store text, drop bytes
+      ─▶ LLM (structured output, providers in order) ─▶ evidence check ─▶ match ─▶ one transaction
+API:  GET /resumes/:id/events ◀─ QueueEvents (one per API process) + 5 s DB poll as a safety net
+```
+
+- The file type is read from its bytes, not its name. Legacy `.doc`, other zips and binaries are
+  refused with `415`. Scanned PDFs have no text and fail with `no_text` and a message saying why.
+- The resume is sent as delimited, untrusted data; the system prompt says never to follow
+  instructions inside it. The model can still be fooled into listing a skill written in the
+  resume, but it cannot invent one: every skill needs a quote that is found in the text.
+- Evidence check: quote and resume are both folded (lowercase, punctuation to spaces) and the quote
+  must appear on word boundaries. `...` splits a quote into parts that must appear in order within
+  400 characters. Quotes that fail are dropped and counted (`droppedNoEvidence`).
+- A skill is `explicit` when its name appears in the quote; inferred ones (e.g. "REST" from "built
+  RESTful services") keep a lower confidence.
+
+### Matching
+
+| Tier    | How                                                                            | Guard                                                           |
+| ------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| alias   | whole-name variants (`X (Y)`, `X framework`, `X APIs`) against `skill_aliases` | no splitting into words or acronyms ("Argo CD" ≠ "CD")          |
+| trigram | `pg_trgm` similarity ≥ 0.6 on aliases (GIN index)                              | not if one name contains the other ("Grafana" ≠ "Grafana Loki") |
+| vector  | MiniLM embedding, nearest skill by cosine (HNSW), ≥ 0.82                       | only for what the first two tiers missed                        |
+
+Results are cached in Redis per graph version (`skillmatch:v{n}:{mention}`), so a taxonomy import
+invalidates them without a flush.
+
+### Failure handling
+
+| Failure                        | What happens                                                      |
+| ------------------------------ | ----------------------------------------------------------------- |
+| Provider rate-limited or 5xx   | Next provider in `LLM_PROVIDERS`                                  |
+| Every provider down            | Job retried (3 attempts, exponential backoff from 10 s)           |
+| Still down on the last attempt | Keyword extraction, result marked `degraded` instead of failing   |
+| No LLM configured              | Keyword extraction, `degraded`                                    |
+| Unreadable or empty file       | Failed at once, no retries, reason shown; re-uploading retries it |
+| Redis lost the job             | Sweeper re-queues resumes not updated for 15 min (job id dedupes) |
+| Queue down at upload           | `503`, resume marked failed so it is not left queued              |
+
+### Evaluation
+
+8 fictional resumes in `apps/api/eval/extraction`, one per role family, with hand-made gold
+labels pinned to exact taxonomy labels (an `A|B` entry accepts duplicates such as "CSS" and
+"Cascading Style Sheets"; a `!` entry is a skill the taxonomy does not have). Results are in
+[extraction-eval.md](extraction-eval.md).
+
+Keyword baseline: precision 85.8 %, recall 89.3 % on skills the taxonomy has. The taxonomy has
+80.8 % of the gold skills; the rest (Grafana, Redux, Mockito, MLflow, GitHub Actions, dbt,
+Databricks, JMeter, Hugging Face, Microsoft 365) exist in Wikidata but have no Stack Overflow tag
+there, so the Phase 1 query missed them. Widening that source is the largest single improvement
+available, larger than any change to the extractor.

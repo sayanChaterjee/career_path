@@ -1,11 +1,24 @@
 import type { Server } from "node:http";
-import type { Worker } from "bullmq";
+import { Queue, QueueEvents, type Worker } from "bullmq";
 import { createDb } from "@careerpath/db";
 import { createApp } from "./app";
 import { loadEnv } from "./config/env";
 import { createLogger } from "./lib/logger";
+import { rateLimit } from "./lib/rate-limit";
 import { createCacheRedis, createQueueRedis } from "./lib/redis";
+import { configuredModels } from "./modules/resumes/extraction/llm";
+import { createPipelineDeps } from "./modules/resumes/extraction/runtime";
+import { createProgressHub } from "./modules/resumes/progress-hub";
+import { createResumeRepository } from "./modules/resumes/resumes.repository";
+import { createResumeService } from "./modules/resumes/resumes.service";
 import { startWorkers } from "./worker/index";
+import {
+  CLEANUP_JOB,
+  EXTRACTION_JOB_OPTIONS,
+  QUEUES,
+  SWEEP_JOB,
+  type ExtractionJob,
+} from "./worker/queues";
 
 const env = loadEnv();
 const logger = createLogger(env);
@@ -23,10 +36,36 @@ for (const [name, client] of [
   );
 }
 
+const repo = createResumeRepository(database.db);
+const extractionQueue = new Queue<ExtractionJob>(QUEUES.extraction, { connection: queueRedis });
+const systemQueue = new Queue(QUEUES.system, { connection: queueRedis });
+
+const enqueueExtraction = async (resumeId: string) => {
+  await extractionQueue.add(
+    "extract",
+    { resumeId },
+    { ...EXTRACTION_JOB_OPTIONS, jobId: resumeId },
+  );
+};
+
 let server: Server | undefined;
 let workers: Worker[] = [];
+let queueEvents: QueueEvents | undefined;
 
 if (env.ROLE === "api" || env.ROLE === "all") {
+  queueEvents = new QueueEvents(QUEUES.extraction, { connection: queueRedis.duplicate() });
+  const service = createResumeService({
+    repo,
+    retentionDays: env.RESUME_RETENTION_DAYS,
+    queue: {
+      enqueue: enqueueExtraction,
+      cancel: async (resumeId) => {
+        const job = await extractionQueue.getJob(resumeId);
+        if (job && !(await job.isActive())) await job.remove();
+      },
+    },
+  });
+
   const app = createApp({
     env,
     logger,
@@ -35,12 +74,53 @@ if (env.ROLE === "api" || env.ROLE === "all") {
       redisQueue: () => queueRedis.ping(),
       redisCache: () => cacheRedis.ping(),
     },
+    resumes: {
+      service,
+      repo,
+      hub: createProgressHub(queueEvents),
+      uploadMaxBytes: env.UPLOAD_MAX_BYTES,
+      uploadLimiter: rateLimit({
+        redis: cacheRedis,
+        prefix: "upload",
+        limit: env.UPLOADS_PER_HOUR,
+        windowSeconds: 3600,
+        key: (req, res) => `${res.locals.ownerHash}:${req.ip}`,
+      }),
+    },
   });
   server = app.listen(env.PORT, () => logger.info({ port: env.PORT }, "api listening"));
 }
 
 if (env.ROLE === "worker" || env.ROLE === "all") {
-  workers = startWorkers({ env, logger, connection: queueRedis });
+  const pipeline = createPipelineDeps(env, database.db, cacheRedis);
+  const models = configuredModels(env).map((m) => `${m.provider}/${m.model}`);
+  logger.info(
+    { mode: env.EXTRACTION_MODE, models },
+    models.length ? "extraction ready" : "no LLM configured, keyword extraction only",
+  );
+  workers = startWorkers({
+    env,
+    logger,
+    connection: queueRedis,
+    repo,
+    pipeline,
+    requeue: enqueueExtraction,
+  });
+  const schedules = [
+    systemQueue.upsertJobScheduler(
+      CLEANUP_JOB,
+      { every: 3600_000 },
+      { name: CLEANUP_JOB, opts: { removeOnComplete: 10, removeOnFail: 10 } },
+    ),
+    systemQueue.upsertJobScheduler(
+      SWEEP_JOB,
+      { every: 10 * 60_000 },
+      { name: SWEEP_JOB, opts: { removeOnComplete: 10, removeOnFail: 10 } },
+    ),
+  ];
+  void Promise.all(schedules).catch((err: unknown) =>
+    logger.warn({ err }, "could not schedule maintenance jobs"),
+  );
 }
 
 let shuttingDown = false;
@@ -60,6 +140,7 @@ async function shutdown(signal: string) {
       server ? new Promise<void>((resolve) => server!.close(() => resolve())) : undefined,
       ...workers.map((w) => w.close()),
     ]);
+    await Promise.allSettled([queueEvents?.close(), extractionQueue.close(), systemQueue.close()]);
     await Promise.allSettled([queueRedis.quit(), cacheRedis.quit(), database.close()]);
     logger.info("shutdown complete");
     process.exit(0);

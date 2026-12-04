@@ -1,0 +1,19 @@
+Mei Lin Chen
+Machine Learning Engineer, Singapore
+
+Summary
+ML engineer shipping recommendation and NLP models to production. I sit between research and platform teams.
+
+Experience
+Machine Learning Engineer, Orchid Commerce — 2021 to present
+- Trained ranking models in PyTorch and served them with FastAPI behind Kubernetes.
+- Built a feature pipeline in Python with Apache Spark; tracked experiments with MLflow.
+- Fine-tuned transformer models with Hugging Face for product search; evaluated with scikit-learn metrics.
+
+Data Scientist, Lionsgate Analytics — 2019 to 2021
+- Built churn models with scikit-learn and XGBoost; analysed data with pandas and NumPy in Jupyter.
+- Presented results with Matplotlib charts to business teams.
+
+Skills: Python, PyTorch, TensorFlow, scikit-learn, XGBoost, pandas, NumPy, Spark, MLflow, FastAPI, Docker, Kubernetes, SQL, natural language processing, deep learning
+
+Education: M.S. Computer Science (Machine Learning), NUS

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "tsup";
 
-const workspacePackages = ["../../packages/db", "../../packages/contracts"];
+const workspacePackages = ["../../packages/db", "../../packages/contracts", "../../packages/data"];
 const external = workspacePackages.flatMap((dir) =>
   Object.keys(JSON.parse(readFileSync(`${dir}/package.json`, "utf8")).dependencies ?? {}),
 );

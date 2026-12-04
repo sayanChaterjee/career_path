@@ -1,0 +1,22 @@
+Arjun Mehta
+Senior Backend Engineer · Pune · arjun.mehta@example.org · +91 91234 56789
+
+Profile
+Backend engineer with 7 years designing payment and lending platforms on the JVM. Comfortable owning services end to end, from schema design to on-call.
+
+Technical skills
+Java 17, Kotlin, Spring Boot, Hibernate, PostgreSQL, Oracle Database, Apache Kafka, RabbitMQ, Elasticsearch, Docker, Jenkins, Maven, JUnit, Mockito, Microservices, gRPC
+
+Experience
+Senior Software Engineer — FinLend Technologies (2021 – present)
+• Split a monolith into 14 Spring Boot microservices communicating over Kafka and gRPC.
+• Tuned PostgreSQL indexes and partitioning; reduced report time from 9 minutes to 40 seconds.
+• Mentored four engineers and ran design reviews.
+
+Software Engineer — Bharat Insure (2017 – 2021)
+• Built policy APIs in Java with Hibernate on Oracle Database.
+• Added search with Elasticsearch and async jobs with RabbitMQ.
+• Wrote unit tests with JUnit and Mockito; CI on Jenkins.
+
+Education
+B.E. Information Technology, University of Pune, 2017

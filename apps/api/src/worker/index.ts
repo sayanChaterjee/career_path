@@ -2,46 +2,110 @@ import { Worker, type Job } from "bullmq";
 import type { Redis } from "ioredis";
 import type { Logger } from "pino";
 import type { Env } from "../config/env";
-import { QUEUES, type PingJob, type PingResult } from "./queues";
+import type { ResumeRepository } from "../modules/resumes/resumes.repository";
+import { createExtractionProcessor, type ExtractionProcessorDeps } from "./extraction";
+import {
+  CLEANUP_JOB,
+  QUEUES,
+  STUCK_AFTER_MS,
+  SWEEP_JOB,
+  type ExtractionJob,
+  type PingJob,
+  type PingResult,
+} from "./queues";
 
 export interface WorkerDeps {
-  env: Pick<Env, "BULLMQ_DRAIN_DELAY_SECONDS" | "BULLMQ_STALLED_INTERVAL_MS">;
+  env: Pick<
+    Env,
+    | "BULLMQ_DRAIN_DELAY_SECONDS"
+    | "BULLMQ_STALLED_INTERVAL_MS"
+    | "EXTRACTION_CONCURRENCY"
+    | "EXTRACTION_RATE_PER_MINUTE"
+  >;
   logger: Logger;
   connection: Redis;
+  repo: ResumeRepository;
+  pipeline: ExtractionProcessorDeps["pipeline"];
+  requeue: (resumeId: string) => Promise<void>;
 }
 
-async function processSystemJob(job: Job<PingJob, PingResult>): Promise<PingResult> {
-  if (job.name !== "ping") throw new Error(`unknown system job: ${job.name}`);
-  const now = new Date();
-  return {
-    receivedAt: now.toISOString(),
-    latencyMs: now.getTime() - new Date(job.data.sentAt).getTime(),
+export type SystemResult = PingResult | { deleted: number } | { requeued: number };
+
+export function systemProcessor(
+  repo: ResumeRepository,
+  requeue: (resumeId: string) => Promise<void>,
+  log: Logger,
+) {
+  return async (job: Job<PingJob, SystemResult>): Promise<SystemResult> => {
+    if (job.name === "ping") {
+      const now = new Date();
+      return {
+        receivedAt: now.toISOString(),
+        latencyMs: now.getTime() - new Date(job.data.sentAt).getTime(),
+      };
+    }
+    if (job.name === CLEANUP_JOB) {
+      const deleted = await repo.deleteExpired();
+      if (deleted > 0) log.info({ deleted }, "expired resumes deleted");
+      return { deleted };
+    }
+    if (job.name === SWEEP_JOB) {
+      const stuck = await repo.findStuck(STUCK_AFTER_MS);
+      for (const id of stuck) {
+        await repo.touch(id);
+        await requeue(id);
+      }
+      if (stuck.length > 0) log.warn({ requeued: stuck.length }, "requeued stuck resumes");
+      return { requeued: stuck.length };
+    }
+    throw new Error(`unknown system job: ${job.name}`);
   };
 }
 
-export function startWorkers({ env, logger, connection }: WorkerDeps): Worker[] {
+export function startWorkers({
+  env,
+  logger,
+  connection,
+  repo,
+  pipeline,
+  requeue,
+}: WorkerDeps): Worker[] {
   const log = logger.child({ component: "worker" });
-
-  const system = new Worker<PingJob, PingResult>(QUEUES.system, processSystemJob, {
+  const common = {
     connection,
-    concurrency: 1,
     drainDelay: env.BULLMQ_DRAIN_DELAY_SECONDS,
     stalledInterval: env.BULLMQ_STALLED_INTERVAL_MS,
+  };
+
+  const system = new Worker(QUEUES.system, systemProcessor(repo, requeue, log), {
+    ...common,
+    concurrency: 1,
   });
 
-  for (const worker of [system]) {
+  const extraction = new Worker<ExtractionJob>(
+    QUEUES.extraction,
+    createExtractionProcessor({ repo, pipeline, logger: log }),
+    {
+      ...common,
+      concurrency: env.EXTRACTION_CONCURRENCY,
+      limiter: { max: env.EXTRACTION_RATE_PER_MINUTE, duration: 60_000 },
+    },
+  );
+
+  const workers: Worker[] = [system, extraction];
+  for (const worker of workers) {
     worker.on("ready", () => log.info({ queue: worker.name }, "worker ready"));
     worker.on("completed", (job) =>
       log.debug({ queue: worker.name, jobId: job.id }, "job completed"),
     );
     worker.on("failed", (job, err) =>
       log.warn(
-        { queue: worker.name, jobId: job?.id, attempts: job?.attemptsMade, err },
+        { queue: worker.name, jobId: job?.id, attempts: job?.attemptsMade, err: err.message },
         "job failed",
       ),
     );
     worker.on("error", (err) => log.error({ queue: worker.name, err }, "worker error"));
   }
 
-  return [system];
+  return workers;
 }

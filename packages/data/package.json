@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Taxonomy data pipeline: download, import, embed and verify open datasets",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./embed": "./src/embed.ts",
+    "./normalize": "./src/lib/normalize.ts"
   },
   "scripts": {
     "lint": "eslint src test",

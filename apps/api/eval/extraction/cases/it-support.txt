@@ -1,0 +1,20 @@
+Rahul Verma
+IT Support Specialist → aspiring System Administrator
+Delhi NCR
+
+Summary
+Helpdesk and desktop support for a 600-person company. Studying for RHCSA and automating what I can.
+
+Experience
+IT Support Specialist, Northwind Logistics India (2022 - present)
+- Resolve tickets in ServiceNow for laptops, printers and accounts; average 30 tickets a day.
+- Manage users and groups in Active Directory and Microsoft 365; reset MFA.
+- Image Windows 10/11 laptops; wrote PowerShell scripts to automate onboarding.
+- Look after the office network: Cisco switches, VLANs, Wi-Fi access points, DHCP and DNS.
+
+Desktop Support Intern, Sunrise Hospital (2021 - 2022)
+- Installed and troubleshot Windows machines and printers.
+- Set up a small Linux file server with Samba.
+
+Skills: Windows, Active Directory, Microsoft 365, PowerShell, ServiceNow, Linux, networking, Cisco, DNS, DHCP, ITIL
+Education: BCA, IGNOU (2021)

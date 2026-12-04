@@ -6,16 +6,19 @@ import { pinoHttp } from "pino-http";
 import type { Logger } from "pino";
 import type { Env } from "./config/env";
 import { errorHandler, notFound } from "./lib/errors";
+import { ownerSession, sameOrigin } from "./lib/owner";
 import { healthRouter } from "./modules/health/health.router";
 import type { HealthProbes } from "./modules/health/health.service";
+import { resumesRouter, type ResumesRouterDeps } from "./modules/resumes/resumes.router";
 
 export interface AppDeps {
-  env: Pick<Env, "ROLE" | "WEB_ORIGIN">;
+  env: Pick<Env, "ROLE" | "WEB_ORIGIN"> & Partial<Pick<Env, "NODE_ENV">>;
   logger: Logger;
   probes: HealthProbes;
+  resumes?: ResumesRouterDeps;
 }
 
-export function createApp({ env, logger, probes }: AppDeps): Express {
+export function createApp({ env, logger, probes, resumes }: AppDeps): Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -35,6 +38,15 @@ export function createApp({ env, logger, probes }: AppDeps): Express {
   );
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
+  if (resumes) {
+    app.use(
+      "/resumes",
+      sameOrigin(env.WEB_ORIGIN),
+      ownerSession({ secure: env.NODE_ENV === "production" }),
+      resumesRouter(resumes),
+    );
+  }
+
   app.use(express.json({ limit: "100kb" }));
 
   app.use(healthRouter(probes, env.ROLE));

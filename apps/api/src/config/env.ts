@@ -15,7 +15,43 @@ const EnvSchema = z.object({
   BULLMQ_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
 
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+
+  DATA_RAW_DIR: optional(z.string()),
+  EXTRACTION_MODE: z.enum(["llm", "keyword", "hybrid"]).default("hybrid"),
+  EXTRACTION_CONCURRENCY: z.coerce.number().int().positive().default(2),
+  EXTRACTION_RATE_PER_MINUTE: z.coerce.number().int().positive().default(10),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
+  LLM_PROVIDERS: z
+    .string()
+    .default("gemini,groq")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.enum(["gemini", "groq", "ollama"]))),
+  GEMINI_API_KEY: optional(z.string()),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+  GROQ_API_KEY: optional(z.string()),
+  GROQ_MODEL: z.string().default("openai/gpt-oss-20b"),
+  OLLAMA_BASE_URL: optional(z.url()),
+  OLLAMA_MODEL: z.string().default("qwen3:4b"),
+  TRIGRAM_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.6),
+  VECTOR_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.82),
+
+  UPLOAD_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(2 * 1024 * 1024),
+  UPLOADS_PER_HOUR: z.coerce.number().int().positive().default(10),
+  RESUME_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
 });
+
+function optional<T extends z.ZodType>(schema: T) {
+  return z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
+}
 
 export type Env = z.infer<typeof EnvSchema>;
 

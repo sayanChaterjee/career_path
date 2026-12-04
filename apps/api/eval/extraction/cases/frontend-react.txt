@@ -1,0 +1,20 @@
+LEILA HASSAN — Frontend Developer
+Berlin, Germany | [portfolio available on request]
+
+I build accessible, fast web interfaces. Four years with React and TypeScript, most recently on a design-system team.
+
+SKILLS
+React, Next.js, TypeScript, JavaScript (ES2022), HTML5, CSS3, Sass, Tailwind CSS, Redux, GraphQL, Apollo Client, Jest, Cypress, Storybook, Webpack, Figma, web accessibility (WCAG 2.1)
+
+WORK
+Frontend Developer, Lumen Health GmbH, 03/2022 – today
+- Led the migration of a patient portal from Create React App to Next.js with server rendering.
+- Built 60+ Storybook components with Tailwind CSS; enforced WCAG 2.1 AA.
+- Replaced REST calls with GraphQL via Apollo Client.
+
+Junior Web Developer, Pixelhaus Agency, 06/2020 – 02/2022
+- Implemented marketing sites in HTML5, Sass and vanilla JavaScript.
+- Added end-to-end tests with Cypress and unit tests with Jest.
+
+EDUCATION
+B.Sc. Media Informatics, HTW Berlin

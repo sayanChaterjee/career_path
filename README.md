@@ -70,6 +70,38 @@ npm run data:report         # regenerates docs/taxonomy-review.md
 
 How a role's skills are scored, and why, is in [docs/DESIGN.md](docs/DESIGN.md#taxonomy).
 
+## Resume extraction
+
+Upload a resume (PDF, DOCX or pasted text). The worker reads it, removes emails, phone numbers and
+links, asks an LLM for skills and jobs with a verbatim quote for each, drops anything whose quote
+is not in the resume, and maps each skill onto the taxonomy (alias → trigram → embedding). Results
+keep the quote, so every skill can be traced to a line.
+
+An LLM is optional. Without one, a keyword matcher runs instead and the result is marked
+`degraded`. Both free options need no credit card:
+
+| Provider | Get a key                                              | `.env`                                   |
+| -------- | ------------------------------------------------------ | ---------------------------------------- |
+| Gemini   | [Google AI Studio](https://aistudio.google.com/apikey) | `GEMINI_API_KEY=...`                     |
+| Groq     | [Groq console](https://console.groq.com/keys)          | `GROQ_API_KEY=...`                       |
+| Ollama   | `docker compose --profile llm up -d ollama`            | `OLLAMA_BASE_URL=http://localhost:11434` |
+
+`LLM_PROVIDERS` sets the order to try (default `gemini,groq`); a rate-limited or failing provider
+falls through to the next. `EXTRACTION_MODE` is `hybrid` (LLM plus keywords, default), `llm` or
+`keyword`.
+
+Free LLM tiers may use what you send to improve their products. Only use resumes you have consent
+for; personal contact details are removed before any call, but names and employers are not.
+
+```bash
+npm run eval:extraction                     # precision/recall on apps/api/eval/extraction
+npm run eval:extraction -- --modes=keyword  # one mode
+npm run eval:extraction -- --write          # also regenerate docs/extraction-eval.md
+```
+
+Private test resumes can go in `data/private/extraction-eval/` (same layout: `cases/*.txt` and
+`gold.json`); they count in the totals but are never written to the report.
+
 Open http://localhost:3100. The status panel shows each dependency's health, through the Next.js
 proxy.
 
@@ -96,10 +128,19 @@ Redis URLs at reachable hosts (or use `--network host` on Linux).
 
 ## API
 
-| Method | Path           | Purpose                                                   |
-| ------ | -------------- | --------------------------------------------------------- |
-| GET    | `/health/live` | Liveness: the process is up (never touches dependencies)  |
-| GET    | `/health`      | Readiness: Postgres and both Redis; `503` if any are down |
+| Method | Path                  | Purpose                                                                                                             |
+| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health/live`        | Liveness: the process is up (never touches dependencies)                                                            |
+| GET    | `/health`             | Readiness: Postgres and both Redis; `503` if any are down                                                           |
+| POST   | `/resumes`            | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded |
+| GET    | `/resumes`            | Your recent resumes                                                                                                 |
+| GET    | `/resumes/:id`        | Status, skills with evidence, unmatched mentions, jobs                                                              |
+| GET    | `/resumes/:id/events` | Server-sent events: one `status` event per change, closes when done                                                 |
+| DELETE | `/resumes/:id`        | Delete the resume and everything extracted from it                                                                  |
+
+Through the web app these are under `/api/...`. Resumes belong to an anonymous, HttpOnly
+`cp_owner` cookie until accounts exist; another cookie gets `404`. Uploads are limited to 10 an
+hour, and resumes are deleted after 30 days.
 
 Every error response has the shape `{ "error": { "code", "message", "requestId" } }`, and every
 response carries an `x-request-id` header.

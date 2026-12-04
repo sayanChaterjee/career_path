@@ -1,0 +1,21 @@
+Daniel Okafor - Test Automation Engineer
+Lagos, Nigeria
+
+Summary
+Test automation engineer who started in manual QA. I build test frameworks developers actually run.
+
+Skills
+Selenium WebDriver, Playwright, Java, TestNG, Python, pytest, Postman, REST Assured, JMeter, Jenkins, Git, Jira, SQL, Agile/Scrum
+
+Experience
+Test Automation Engineer, Paystar (Feb 2021 - Present)
+- Built a Playwright suite covering checkout flows; runs on every pull request in Jenkins.
+- API tests with REST Assured and Postman collections; load tests with JMeter.
+- Work in Scrum teams; triage bugs in Jira.
+
+QA Tester, Naija Mobile (Mar 2018 - Jan 2021)
+- Manual testing of Android and web apps; wrote test cases and bug reports.
+- Automated regression tests with Selenium WebDriver, Java and TestNG.
+- Checked data with SQL queries.
+
+Education: B.Sc. Computer Science, University of Lagos

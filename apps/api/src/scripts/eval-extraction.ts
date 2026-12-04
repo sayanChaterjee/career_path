@@ -1,0 +1,283 @@
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { sql } from "drizzle-orm";
+import { createDb, type Database } from "@careerpath/db";
+import { embedTexts } from "@careerpath/data/embed";
+import { loadEnv } from "../config/env";
+import { loadDictionary } from "../modules/resumes/extraction/keyword";
+import { configuredModels } from "../modules/resumes/extraction/llm";
+import { createMatcher } from "../modules/resumes/extraction/matcher";
+import {
+  prepareText,
+  runPipeline,
+  type Mode,
+  type PipelineResult,
+} from "../modules/resumes/extraction/pipeline";
+import { dataRawDir } from "../modules/resumes/extraction/runtime";
+
+type Case = { id: string; text: string; gold: string[]; private: boolean };
+
+type GoldItem = { names: string[]; ids: Set<number>; covered: boolean };
+
+type CaseResult = {
+  id: string;
+  private: boolean;
+  tp: number;
+  fp: number;
+  fn: number;
+  goldTotal: number;
+  goldCovered: number;
+  falsePositives: string[];
+  falseNegatives: string[];
+  droppedNoEvidence: number;
+  mentions: number;
+  ms: number;
+  tokens: number;
+  degraded: boolean;
+  error?: string;
+};
+
+function loadCases(dir: string, isPrivate: boolean): Case[] {
+  const goldPath = join(dir, "gold.json");
+  if (!existsSync(goldPath)) return [];
+  const gold = JSON.parse(readFileSync(goldPath, "utf8")) as Record<string, string[]>;
+  const casesDir = join(dir, "cases");
+  return readdirSync(casesDir)
+    .filter((f) => f.endsWith(".txt"))
+    .map((f) => {
+      const id = basename(f, ".txt");
+      const labels = gold[id];
+      if (!labels) throw new Error(`no gold labels for case ${id}`);
+      return {
+        id,
+        text: readFileSync(join(casesDir, f), "utf8"),
+        gold: labels,
+        private: isPrivate,
+      };
+    });
+}
+
+async function resolveGold(db: Database, cases: Case[]): Promise<Map<string, GoldItem[]>> {
+  const labels = [
+    ...new Set(
+      cases.flatMap((c) => c.gold.filter((g) => !g.startsWith("!")).flatMap((g) => g.split("|"))),
+    ),
+  ];
+  const { rows } = await db.execute<{ id: number; label: string }>(sql`
+    select s.id, s.label from skills s
+    join json_array_elements_text(${JSON.stringify(labels)}::json) as l(label) on s.label = l.label
+    where s.retired_at is null
+  `);
+  const byLabel = new Map<string, number[]>();
+  for (const r of rows) byLabel.set(r.label, [...(byLabel.get(r.label) ?? []), r.id]);
+  const missing = labels.filter((l) => !byLabel.has(l));
+  if (missing.length > 0)
+    throw new Error(
+      `gold labels not in the taxonomy: ${missing.join(", ")} (prefix with "!" if expected)`,
+    );
+
+  return new Map(
+    cases.map((c) => [
+      c.id,
+      c.gold.map((g) => {
+        if (g.startsWith("!"))
+          return { names: [g.slice(1)], ids: new Set<number>(), covered: false };
+        const names = g.split("|");
+        return { names, ids: new Set(names.flatMap((n) => byLabel.get(n) ?? [])), covered: true };
+      }),
+    ]),
+  );
+}
+
+function score(c: Case, gold: GoldItem[], result: PipelineResult, ms: number): CaseResult {
+  const predicted = result.skills.filter((s) => s.skillId !== null);
+  const predictedIds = new Set(predicted.map((s) => s.skillId!));
+  const goldIds = new Set(gold.flatMap((g) => [...g.ids]));
+  const covered = gold.filter((g) => g.covered);
+  const hit = covered.filter((g) => [...g.ids].some((id) => predictedIds.has(id)));
+  const fps = predicted.filter((s) => !goldIds.has(s.skillId!));
+  return {
+    id: c.id,
+    private: c.private,
+    tp: hit.length,
+    fp: fps.length,
+    fn: covered.length - hit.length,
+    goldTotal: gold.length,
+    goldCovered: covered.length,
+    falsePositives: fps.map((s) => `${s.label} ← "${s.mention}" (${s.source}/${s.matchTier})`),
+    falseNegatives: covered.filter((g) => !hit.includes(g)).map((g) => g.names.join(" | ")),
+    droppedNoEvidence: result.stats.droppedNoEvidence,
+    mentions: result.stats.mentions,
+    ms,
+    tokens: (result.llm?.usage.inputTokens ?? 0) + (result.llm?.usage.outputTokens ?? 0),
+    degraded: result.stats.degraded,
+  };
+}
+
+function pct(n: number): string {
+  return `${(n * 100).toFixed(1)}%`;
+}
+
+function quantile(values: number[], q: number): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
+}
+
+function summarize(results: CaseResult[]) {
+  const ok = results.filter((r) => !r.error);
+  const tp = ok.reduce((n, r) => n + r.tp, 0);
+  const fp = ok.reduce((n, r) => n + r.fp, 0);
+  const fn = ok.reduce((n, r) => n + r.fn, 0);
+  const goldTotal = ok.reduce((n, r) => n + r.goldTotal, 0);
+  const goldCovered = ok.reduce((n, r) => n + r.goldCovered, 0);
+  const mentions = ok.reduce((n, r) => n + r.mentions, 0);
+  const dropped = ok.reduce((n, r) => n + r.droppedNoEvidence, 0);
+  const precision = tp + fp === 0 ? 0 : tp / (tp + fp);
+  const recall = tp + fn === 0 ? 0 : tp / (tp + fn);
+  const f1 = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
+  return {
+    cases: ok.length,
+    errors: results.length - ok.length,
+    degraded: ok.filter((r) => r.degraded).length,
+    precision,
+    recall,
+    f1,
+    coverage: goldTotal === 0 ? 0 : goldCovered / goldTotal,
+    endToEndRecall: goldTotal === 0 ? 0 : tp / goldTotal,
+    unsupportedQuotes: mentions === 0 ? null : dropped / mentions,
+    p50: quantile(
+      ok.map((r) => r.ms),
+      0.5,
+    ),
+    p95: quantile(
+      ok.map((r) => r.ms),
+      0.95,
+    ),
+    tokens: ok.length === 0 ? 0 : Math.round(ok.reduce((n, r) => n + r.tokens, 0) / ok.length),
+  };
+}
+
+async function main() {
+  const env = loadEnv();
+  const args = process.argv.slice(2);
+  const modeArg = args.find((a) => a.startsWith("--modes="))?.split("=")[1] ?? "keyword,llm,hybrid";
+  const write = args.includes("--write");
+  const repoRoot = resolve(process.cwd(), "../..");
+
+  const handle = createDb(env.DATABASE_URL, { max: 2 });
+  const cases = [
+    ...loadCases(resolve(process.cwd(), "eval/extraction"), false),
+    ...loadCases(join(repoRoot, "data/private/extraction-eval"), true),
+  ];
+  const gold = await resolveGold(handle.db, cases);
+  const llm = configuredModels(env);
+  const raw = dataRawDir(env);
+  const matcher = createMatcher({
+    db: handle.db,
+    embed: (texts) => embedTexts(raw, texts),
+    trigramMin: env.TRIGRAM_MATCH_MIN,
+    vectorMin: env.VECTOR_MATCH_MIN,
+  });
+  const dictionary = loadDictionary(handle.db);
+
+  const modes = modeArg
+    .split(",")
+    .filter((m): m is Mode => ["llm", "keyword", "hybrid"].includes(m));
+  const report: { mode: Mode; summary: ReturnType<typeof summarize>; results: CaseResult[] }[] = [];
+
+  for (const mode of modes) {
+    if (mode !== "keyword" && llm.length === 0) {
+      console.log(`skip ${mode}: no LLM provider configured`);
+      continue;
+    }
+    const results: CaseResult[] = [];
+    for (const c of cases) {
+      const start = performance.now();
+      try {
+        const result = await runPipeline(prepareText(c.text), {
+          mode,
+          llm,
+          llmTimeoutMs: env.LLM_TIMEOUT_MS,
+          dictionary: () => dictionary,
+          matcher,
+          allowKeywordFallback: false,
+        });
+        results.push(score(c, gold.get(c.id)!, result, Math.round(performance.now() - start)));
+      } catch (err) {
+        results.push({
+          id: c.id,
+          private: c.private,
+          tp: 0,
+          fp: 0,
+          fn: 0,
+          goldTotal: 0,
+          goldCovered: 0,
+          falsePositives: [],
+          falseNegatives: [],
+          droppedNoEvidence: 0,
+          mentions: 0,
+          ms: 0,
+          tokens: 0,
+          degraded: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    const summary = summarize(results);
+    report.push({ mode, summary, results });
+    console.log(
+      `${mode.padEnd(8)} P ${pct(summary.precision)}  R ${pct(summary.recall)}  F1 ${pct(summary.f1)}  coverage ${pct(summary.coverage)}  e2e recall ${pct(summary.endToEndRecall)}  p50 ${summary.p50} ms  errors ${summary.errors}`,
+    );
+    for (const r of results) {
+      if (r.error) console.log(`  ${r.id}: ERROR ${r.error}`);
+      else if (!r.private) {
+        console.log(`  ${r.id}: tp ${r.tp} fp ${r.fp} fn ${r.fn}`);
+        if (r.falsePositives.length) console.log(`    FP: ${r.falsePositives.join("; ")}`);
+        if (r.falseNegatives.length) console.log(`    FN: ${r.falseNegatives.join("; ")}`);
+      }
+    }
+  }
+
+  if (write && report.length > 0) {
+    const models = llm.map((m) => `${m.provider}/${m.model}`).join(", ") || "none";
+    const lines = [
+      "# Extraction evaluation",
+      "",
+      `Generated by \`npm run eval:extraction -- --write\` on ${new Date().toLocaleDateString("en-CA")}.`,
+      `Cases: ${cases.filter((c) => !c.private).length} public (apps/api/eval/extraction), ${cases.filter((c) => c.private).length} private (data/private, aggregate only).`,
+      `LLM: ${models}. Matching: trigram ≥ ${env.TRIGRAM_MATCH_MIN}, vector ≥ ${env.VECTOR_MATCH_MIN}.`,
+      "",
+      "Precision and recall count only gold skills the taxonomy contains. Coverage is the share of gold skills the taxonomy contains; end-to-end recall counts all gold skills.",
+      "",
+      "| Mode | Precision | Recall | F1 | Coverage | End-to-end recall | Unsupported quotes | p50 | p95 | Tokens/resume | Errors |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+      ...report.map(
+        ({ mode, summary: s }) =>
+          `| ${mode} | ${pct(s.precision)} | ${pct(s.recall)} | ${pct(s.f1)} | ${pct(s.coverage)} | ${pct(s.endToEndRecall)} | ${s.unsupportedQuotes === null ? "n/a" : pct(s.unsupportedQuotes)} | ${s.p50} ms | ${s.p95} ms | ${s.tokens} | ${s.errors} |`,
+      ),
+      "",
+      ...report.flatMap(({ mode, results }) => [
+        `## ${mode}: errors per public case`,
+        "",
+        ...results
+          .filter((r) => !r.private)
+          .flatMap((r) => [
+            `- **${r.id}**: ${r.error ? `error: ${r.error}` : `${r.tp} found, ${r.fp} wrong, ${r.fn} missed`}`,
+            ...(r.falsePositives.length ? [`  - wrong: ${r.falsePositives.join("; ")}`] : []),
+            ...(r.falseNegatives.length ? [`  - missed: ${r.falseNegatives.join("; ")}`] : []),
+          ]),
+        "",
+      ]),
+    ];
+    writeFileSync(join(repoRoot, "docs/extraction-eval.md"), lines.join("\n"));
+    console.log("wrote docs/extraction-eval.md");
+  }
+
+  await handle.close();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

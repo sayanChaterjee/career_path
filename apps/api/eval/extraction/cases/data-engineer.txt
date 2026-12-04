@@ -1,0 +1,17 @@
+Tomás Ribeiro
+Data Engineer
+Lisbon · tomas.ribeiro@example.net
+
+Summary: Data engineer who builds batch and streaming pipelines for analytics teams. Previously a data analyst, so I care about the people using the tables.
+
+Experience
+
+Data Engineer at Corvo Retail (Sep 2022 – Present)
+Own the ingestion layer: Python and Apache Airflow DAGs loading 300 sources into Snowflake. Modelled the warehouse with dbt, and moved clickstream processing to Apache Spark on Databricks. Real-time inventory events flow through Kafka. Infrastructure is managed with Terraform on AWS (S3, Glue, Redshift for legacy reports).
+
+Data Analyst at Corvo Retail (Jan 2020 – Aug 2022)
+Wrote SQL against PostgreSQL and built dashboards in Tableau and Power BI. Automated weekly reports with Python (pandas) and Excel.
+
+Tools: Python, SQL, Airflow, dbt, Spark, Databricks, Snowflake, Kafka, Terraform, AWS, Git, Docker, Tableau, Power BI, pandas
+
+Education: M.Sc. Statistics, Universidade de Lisboa
