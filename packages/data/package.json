@@ -1,0 +1,33 @@
+{
+  "name": "@careerpath/data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Taxonomy data pipeline: download, import, embed and verify open datasets",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint src test",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "download": "tsx --env-file-if-exists=../../.env src/cli.ts download",
+    "import": "tsx --env-file-if-exists=../../.env src/cli.ts import",
+    "embed": "tsx --env-file-if-exists=../../.env src/cli.ts embed",
+    "verify": "tsx --env-file-if-exists=../../.env src/cli.ts verify",
+    "report": "tsx --env-file-if-exists=../../.env src/cli.ts report"
+  },
+  "dependencies": {
+    "@careerpath/db": "*",
+    "@huggingface/transformers": "^4.3.2",
+    "csv-parse": "^7.0.3",
+    "drizzle-orm": "^0.45.4",
+    "yauzl": "^3.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/yauzl": "^3.4.0",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
+  }
+}

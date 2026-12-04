@@ -1,0 +1,82 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, runMigrations, type DbHandle } from "@careerpath/db";
+import { buildTaxonomy } from "../src/import/build";
+import { persistTaxonomy } from "../src/import/persist";
+import { resolveSkill } from "../src/resolve";
+import { fixtureOptions, fixtureSeeds, fixtureSources } from "./fixtures/sources";
+
+const url = process.env.TEST_DATABASE_URL;
+const safe = !!url && new URL(url).pathname.replace("/", "").endsWith("_test");
+
+describe.skipIf(!safe)("persistTaxonomy against Postgres", () => {
+  let handle: DbHandle;
+
+  const ids = async () =>
+    (await handle.db.execute<{ source_key: string; id: number }>(sql`select source_key, id from skills order by id`))
+      .rows;
+
+  beforeAll(async () => {
+    handle = createDb(url!, { max: 2 });
+    await runMigrations(handle.db);
+    await handle.db.execute(
+      sql`truncate role_transitions, role_skills, skill_aliases, roles, skills, graph_versions, data_imports restart identity cascade`,
+    );
+  });
+
+  afterAll(async () => {
+    await handle?.close();
+  });
+
+  it("writes the taxonomy and resolves aliases the way the builder ranked them", async () => {
+    const built = buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions);
+    const { graphVersion } = await persistTaxonomy(handle.db, built);
+    expect(graphVersion).toBe(1);
+
+    expect((await resolveSkill(handle.db, "Postgres"))?.label).toBe("PostgreSQL");
+    expect(await resolveSkill(handle.db, "tensorflow")).toMatchObject({ label: "TensorFlow", kind: "technology" });
+    expect((await resolveSkill(handle.db, "k8s"))?.label).toBe("Kubernetes");
+  });
+
+  it("is idempotent: a second import keeps every skill id and changes no counts", async () => {
+    const before = await ids();
+    const built = buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions);
+    const { graphVersion } = await persistTaxonomy(handle.db, built);
+    expect(graphVersion).toBe(2);
+    expect(await ids()).toEqual(before);
+  });
+
+  it("retires roles and skills that disappear from the sources instead of deleting them", async () => {
+    const seeds = fixtureSeeds();
+    seeds.roles = seeds.roles.filter((r) => r.slug !== "software-architect");
+    const sources = fixtureSources();
+    sources.wikidata = sources.wikidata.filter((w) => w.label !== "Kubernetes");
+
+    const built = buildTaxonomy(sources, seeds, fixtureOptions);
+    await persistTaxonomy(handle.db, built);
+
+    const role = (
+      await handle.db.execute<{ retired: boolean }>(
+        sql`select retired_at is not null as retired from roles where slug = 'software-architect'`,
+      )
+    ).rows[0];
+    expect(role?.retired).toBe(true);
+
+    const k8s = (
+      await handle.db.execute<{ retired: boolean }>(
+        sql`select retired_at is not null as retired from skills where source_key = 'wd:Q22661306'`,
+      )
+    ).rows[0];
+    expect(k8s?.retired).toBe(true);
+    expect(await resolveSkill(handle.db, "k8s")).toBeUndefined();
+  });
+
+  it("brings a retired skill back with the same id when it reappears", async () => {
+    const before = (await ids()).find((r) => r.source_key === "wd:Q22661306")?.id;
+    await persistTaxonomy(handle.db, buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions));
+    const after = (await handle.db.execute<{ id: number; retired: boolean }>(
+      sql`select id, retired_at is not null as retired from skills where source_key = 'wd:Q22661306'`,
+    )).rows[0];
+    expect(after).toEqual({ id: before, retired: false });
+  });
+});

@@ -1,0 +1,489 @@
+import { baseLabel, nameVariants, normalizeAlias } from "../lib/normalize";
+import { ESSENTIAL_THRESHOLD, noisyOr } from "../lib/scoring";
+import type { RoleFamily, Seeds } from "../seed/types";
+import type { SourceData } from "./loaders";
+
+export type SkillKind = "skill" | "knowledge" | "technology";
+export type AliasSource = "label" | "esco_alt" | "esco_hidden" | "wikidata" | "onet" | "survey" | "manual";
+
+export interface SkillRecord {
+  sourceKey: string;
+  label: string;
+  kind: SkillKind;
+  description: string | null;
+  escoUri: string | null;
+  wikidataId: string | null;
+  stackoverflowTag: string | null;
+  reuseLevel: string | null;
+  isDigital: boolean;
+}
+
+export interface AliasRecord {
+  sourceKey: string;
+  alias: string;
+  aliasNormalized: string;
+  source: AliasSource;
+  confidence: number;
+}
+
+export interface RoleRecord {
+  slug: string;
+  title: string;
+  family: RoleFamily;
+  description: string;
+  isEntryLevel: boolean;
+  level: number;
+  escoOccupationUris: string[];
+  onetSocCodes: string[];
+  surveyRoles: string[];
+}
+
+export interface RoleSkillRecord {
+  roleSlug: string;
+  skillKey: string;
+  relation: "essential" | "optional";
+  importance: number;
+  sources: string[];
+  evidence: Record<string, number>;
+}
+
+export interface TransitionRecord {
+  from: string;
+  to: string;
+  strength: number;
+  sources: string[];
+}
+
+export interface BuiltTaxonomy {
+  skills: SkillRecord[];
+  aliases: AliasRecord[];
+  roles: RoleRecord[];
+  roleSkills: RoleSkillRecord[];
+  transitions: TransitionRecord[];
+  stats: Record<string, number>;
+}
+
+export interface BuildOptions {
+  surveyMinRespondents: number;
+  surveyMinShare: number;
+}
+
+export const defaultBuildOptions: BuildOptions = { surveyMinRespondents: 50, surveyMinShare: 0.08 };
+
+const SOURCE_PRIORITY: Record<AliasSource, number> = {
+  label: 7,
+  manual: 6,
+  wikidata: 5,
+  esco_alt: 4,
+  onet: 3,
+  survey: 2,
+  esco_hidden: 1,
+};
+
+const ONET_EXCLUDED_CATEGORIES = new Set([
+  "Office suite software",
+  "Spreadsheet software",
+  "Presentation software",
+  "Word processing software",
+  "Electronic mail software",
+  "Video conferencing software",
+  "Desktop communications software",
+  "Desktop publishing software",
+  "Document management software",
+  "Medical software",
+  "Financial analysis software",
+  "Accounting software",
+  "Human resources software",
+  "Sales and marketing software",
+  "Customer relationship management CRM software",
+  "Enterprise resource planning ERP software",
+  "Video creation and editing software",
+  "Computer aided design CAD software",
+  "Geographic information system",
+  "Graphics or photo imaging software",
+  "Web page creation and editing software",
+  "Project management software",
+  "Calendar and scheduling software",
+  "Instant messaging software",
+]);
+
+const ONET_FAMILY_ALLOWED: Partial<Record<RoleFamily, Set<string>>> = {
+  design_product: new Set([
+    "Graphics or photo imaging software",
+    "Web page creation and editing software",
+    "Project management software",
+  ]),
+  management: new Set(["Project management software"]),
+};
+
+const ONET_HOT_WEIGHT = 0.3;
+const MANUAL_SKILL_WEIGHT = 0.7;
+const MIN_IMPORTANCE = 0.15;
+const ESCO_WEIGHT = {
+  digital: { essential: 0.55, optional: 0.2 },
+  other: { essential: 0.4, optional: 0.1 },
+} as const;
+const ESCO_NO_SURVEY_BOOST = 0.1;
+const MAX_DERIVED_TRANSITIONS_PER_ROLE = 6;
+
+const TIER_WEIGHT: Record<string, number> = {
+  "Primary-Short": 0.5,
+  "Primary-Long": 0.35,
+  Supplemental: 0.2,
+};
+const SHARED_OCCUPATION_WEIGHT = 0.25;
+const ESCO_BROADER_WEIGHT = 0.25;
+
+interface Candidate {
+  key: string;
+  confidence: number;
+  priority: number;
+}
+
+class SkillIndex {
+  readonly skills = new Map<string, SkillRecord>();
+  private readonly aliases = new Map<string, Map<string, AliasRecord>>();
+  private readonly byAlias = new Map<string, Candidate[]>();
+
+  addSkill(record: SkillRecord) {
+    const existing = this.skills.get(record.sourceKey);
+    if (existing) return existing;
+    this.skills.set(record.sourceKey, record);
+    this.addAlias(record.sourceKey, record.label, "label", 1);
+    return record;
+  }
+
+  addAlias(key: string, alias: string, source: AliasSource, confidence: number) {
+    const normalized = normalizeAlias(alias);
+    if (normalized.length === 0 || normalized.length > 200) return;
+    const perSkill = this.aliases.get(key) ?? new Map<string, AliasRecord>();
+    const prev = perSkill.get(normalized);
+    if (prev && (prev.confidence > confidence || SOURCE_PRIORITY[prev.source] >= SOURCE_PRIORITY[source])) {
+      return;
+    }
+    perSkill.set(normalized, { sourceKey: key, alias, aliasNormalized: normalized, source, confidence });
+    this.aliases.set(key, perSkill);
+
+    const list = (this.byAlias.get(normalized) ?? []).filter((c) => c.key !== key);
+    list.push({ key, confidence, priority: SOURCE_PRIORITY[source] });
+    this.byAlias.set(normalized, list);
+  }
+
+  resolve(name: string): string | undefined {
+    for (const variant of nameVariants(name)) {
+      const best = this.best(variant);
+      if (best) return best;
+    }
+    return undefined;
+  }
+
+  best(normalized: string): string | undefined {
+    const list = this.byAlias.get(normalized);
+    if (!list || list.length === 0) return undefined;
+    return [...list].sort(
+      (a, b) => b.confidence - a.confidence || b.priority - a.priority || a.key.localeCompare(b.key),
+    )[0]?.key;
+  }
+
+  allAliases(): AliasRecord[] {
+    return [...this.aliases.values()].flatMap((m) => [...m.values()]);
+  }
+}
+
+function technologyFrom(sourceKey: string, label: string): SkillRecord {
+  return {
+    sourceKey,
+    label,
+    kind: "technology",
+    description: null,
+    escoUri: null,
+    wikidataId: null,
+    stackoverflowTag: null,
+    reuseLevel: null,
+    isDigital: true,
+  };
+}
+
+export function buildTaxonomy(
+  sources: SourceData,
+  seeds: Seeds,
+  options: BuildOptions = defaultBuildOptions,
+): BuiltTaxonomy {
+  const index = new SkillIndex();
+  const stats: Record<string, number> = {};
+  const bump = (k: string, n = 1) => (stats[k] = (stats[k] ?? 0) + n);
+
+  const escoDigitalByBase = new Map<string, string>();
+  for (const s of sources.esco.skills) {
+    const key = `esco:${s.uri}`;
+    const isDigital = sources.esco.digitalUris.has(s.uri);
+    index.addSkill({
+      sourceKey: key,
+      label: s.label,
+      kind: s.kind,
+      description: s.description || null,
+      escoUri: s.uri,
+      wikidataId: null,
+      stackoverflowTag: null,
+      reuseLevel: s.reuseLevel || null,
+      isDigital,
+    });
+    for (const alt of s.altLabels) index.addAlias(key, alt, "esco_alt", 0.8);
+    for (const hidden of s.hiddenLabels) index.addAlias(key, hidden, "esco_hidden", 0.6);
+    if (isDigital) {
+      const base = baseLabel(s.label);
+      if (!escoDigitalByBase.has(base)) escoDigitalByBase.set(base, key);
+    }
+    bump("esco_skills");
+  }
+
+  const wikidataByBase = new Map<string, string>();
+  for (const item of sources.wikidata) {
+    const base = baseLabel(item.label);
+    const escoKey = escoDigitalByBase.get(base);
+    let key: string;
+    if (escoKey) {
+      const skill = index.skills.get(escoKey)!;
+      if (!skill.wikidataId) {
+        skill.wikidataId = item.id;
+        skill.stackoverflowTag = item.stackoverflowTag;
+        bump("wikidata_merged_into_esco");
+      }
+      key = escoKey;
+    } else if (wikidataByBase.has(base)) {
+      key = wikidataByBase.get(base)!;
+      bump("wikidata_duplicate_labels");
+    } else {
+      key = `wd:${item.id}`;
+      index.addSkill({ ...technologyFrom(key, item.label), wikidataId: item.id, stackoverflowTag: item.stackoverflowTag });
+      bump("wikidata_technologies");
+    }
+    wikidataByBase.set(base, key);
+    index.addAlias(key, item.label, "wikidata", 0.95);
+    for (const alias of item.aliases) index.addAlias(key, alias, "wikidata", 0.9);
+    if (item.stackoverflowTag) index.addAlias(key, item.stackoverflowTag.replace(/-/g, " "), "wikidata", 0.85);
+  }
+
+  const deferredAliases: typeof seeds.aliases = [];
+  for (const seed of seeds.aliases) {
+    const key = index.resolve(seed.skill);
+    if (key) index.addAlias(key, seed.alias, "manual", 1);
+    else deferredAliases.push(seed);
+  }
+
+  const resolveOrCreate = (name: string, source: "onet" | "survey") => {
+    const found = index.resolve(name);
+    if (found) {
+      index.addAlias(found, name, source, 0.85);
+      bump(`${source}_resolved`);
+      return found;
+    }
+    const label = name.replace(/\s+software$/i, "").trim();
+    const key = `${source}:${normalizeAlias(label)}`;
+    if (!index.skills.has(key)) {
+      index.addSkill(technologyFrom(key, label));
+      for (const variant of nameVariants(name).slice(1)) index.addAlias(key, variant, source, 0.75);
+      bump(`${source}_created`);
+    }
+    index.addAlias(key, name, source, 0.85);
+    return key;
+  };
+
+  const surveyRoleNames = new Set(sources.survey.roles.keys());
+  const roles: RoleRecord[] = [];
+  const roleSkills: RoleSkillRecord[] = [];
+
+  for (const seed of seeds.roles) {
+    const escoUris = seed.esco.map((label) => {
+      const uri = sources.esco.occupationsByLabel.get(label);
+      if (!uri) throw new Error(`role ${seed.slug}: ESCO occupation "${label}" not found`);
+      return uri;
+    });
+    for (const code of seed.onet) {
+      if (!sources.onet.titles.has(code)) throw new Error(`role ${seed.slug}: O*NET code ${code} not found`);
+    }
+    for (const name of seed.survey) {
+      if (!surveyRoleNames.has(name)) throw new Error(`role ${seed.slug}: survey role "${name}" not found`);
+    }
+
+    roles.push({
+      slug: seed.slug,
+      title: seed.title,
+      family: seed.family,
+      description: seed.description,
+      isEntryLevel: seed.entry ?? false,
+      level: seed.entry ? 1 : (seed.level ?? 2),
+      escoOccupationUris: escoUris,
+      onetSocCodes: seed.onet,
+      surveyRoles: seed.survey,
+    });
+
+    const evidence = new Map<string, Record<string, number>>();
+    const put = (key: string, source: string, weight: number) => {
+      const e = evidence.get(key) ?? {};
+      e[source] = Math.max(e[source] ?? 0, Math.round(weight * 1000) / 1000);
+      evidence.set(key, e);
+    };
+
+    const surveyUsage = { respondents: 0, counts: new Map<string, number>() };
+    for (const name of seed.survey) {
+      const usage = sources.survey.roles.get(name)!;
+      surveyUsage.respondents += usage.respondents;
+      for (const [tech, n] of usage.counts) surveyUsage.counts.set(tech, (surveyUsage.counts.get(tech) ?? 0) + n);
+    }
+    const hasSurvey = surveyUsage.respondents >= options.surveyMinRespondents;
+
+    const boost = hasSurvey ? 0 : ESCO_NO_SURVEY_BOOST;
+    for (const uri of escoUris) {
+      for (const rel of sources.esco.occupationSkills.get(uri) ?? []) {
+        const key = `esco:${rel.skillUri}`;
+        const skill = index.skills.get(key);
+        if (!skill) continue;
+        const weights = skill.isDigital ? ESCO_WEIGHT.digital : ESCO_WEIGHT.other;
+        put(key, "esco", weights[rel.relation] + boost);
+      }
+    }
+
+    const allowed = ONET_FAMILY_ALLOWED[seed.family];
+    for (const code of seed.onet) {
+      for (const sw of sources.onet.software.get(code) ?? []) {
+        if (!sw.hot) continue;
+        if (ONET_EXCLUDED_CATEGORIES.has(sw.category) && !allowed?.has(sw.category)) continue;
+        put(resolveOrCreate(sw.name, "onet"), "onet", ONET_HOT_WEIGHT);
+      }
+    }
+
+    if (hasSurvey) {
+      for (const [tech, n] of surveyUsage.counts) {
+        const share = n / surveyUsage.respondents;
+        if (share < options.surveyMinShare) continue;
+        put(resolveOrCreate(tech, "survey"), "survey", share);
+      }
+    } else if (seed.survey.length > 0) {
+      bump("roles_survey_below_threshold");
+    }
+
+    for (const name of seed.extraSkills ?? []) {
+      const key = index.resolve(name);
+      if (!key) throw new Error(`role ${seed.slug}: extra skill "${name}" not found`);
+      put(key, "manual", MANUAL_SKILL_WEIGHT);
+    }
+
+    for (const name of seed.excludeSkills ?? []) {
+      const key = index.resolve(name);
+      if (!key) throw new Error(`role ${seed.slug}: excluded skill "${name}" not found`);
+      evidence.delete(key);
+    }
+
+    for (const [key, e] of evidence) {
+      const importance = noisyOr(Object.values(e));
+      if (importance < MIN_IMPORTANCE) continue;
+      roleSkills.push({
+        roleSlug: seed.slug,
+        skillKey: key,
+        relation: importance >= ESSENTIAL_THRESHOLD ? "essential" : "optional",
+        importance,
+        sources: Object.keys(e).sort(),
+        evidence: e,
+      });
+    }
+  }
+
+  for (const seed of deferredAliases) {
+    const key = index.resolve(seed.skill);
+    if (!key) throw new Error(`alias seed: skill "${seed.skill}" not found`);
+    index.addAlias(key, seed.alias, "manual", 1);
+  }
+
+  const transitions = buildTransitions(sources, seeds, roles);
+
+  stats.skills = index.skills.size;
+  stats.roles = roles.length;
+  stats.role_skills = roleSkills.length;
+  stats.role_skills_essential = roleSkills.filter((r) => r.relation === "essential").length;
+  stats.transitions = transitions.length;
+  const aliases = index.allAliases();
+  stats.aliases = aliases.length;
+
+  return { skills: [...index.skills.values()], aliases, roles, roleSkills, transitions, stats };
+}
+
+function buildTransitions(sources: SourceData, seeds: Seeds, roles: RoleRecord[]): TransitionRecord[] {
+  const bySlug = new Map(roles.map((r) => [r.slug, r]));
+  const edges = new Map<string, { from: string; to: string; weights: Record<string, number> }>();
+  const put = (from: string, to: string, source: string, weight: number) => {
+    if (from === to) return;
+    const id = `${from}>${to}`;
+    const e = edges.get(id) ?? { from, to, weights: {} };
+    e.weights[source] = Math.max(e.weights[source] ?? 0, weight);
+    edges.set(id, e);
+  };
+  const allowed = (from: string, to: string) => {
+    const a = bySlug.get(from);
+    const b = bySlug.get(to);
+    if (!a || !b || b.isEntryLevel) return false;
+    return b.level === a.level || b.level === a.level + 1;
+  };
+
+  const rolesBySoc = new Map<string, string[]>();
+  for (const r of roles) {
+    for (const code of r.onetSocCodes) rolesBySoc.set(code, [...(rolesBySoc.get(code) ?? []), r.slug]);
+  }
+
+  for (const rel of sources.onet.related) {
+    const weight = TIER_WEIGHT[rel.tier];
+    if (!weight) continue;
+    for (const from of rolesBySoc.get(rel.from) ?? []) {
+      for (const to of rolesBySoc.get(rel.to) ?? []) {
+        if (allowed(from, to)) put(from, to, "onet_related", weight);
+      }
+    }
+  }
+
+  for (const slugs of rolesBySoc.values()) {
+    for (const from of slugs) {
+      for (const to of slugs) {
+        if (allowed(from, to)) put(from, to, "shared_occupation", SHARED_OCCUPATION_WEIGHT);
+      }
+    }
+  }
+
+  const rolesByEsco = new Map<string, string[]>();
+  for (const r of roles) {
+    for (const uri of r.escoOccupationUris) rolesByEsco.set(uri, [...(rolesByEsco.get(uri) ?? []), r.slug]);
+  }
+  for (const { narrower, broader } of sources.esco.occupationBroader) {
+    for (const a of rolesByEsco.get(narrower) ?? []) {
+      for (const b of rolesByEsco.get(broader) ?? []) {
+        if (allowed(a, b)) put(a, b, "esco_broader", ESCO_BROADER_WEIGHT);
+        if (allowed(b, a)) put(b, a, "esco_broader", ESCO_BROADER_WEIGHT);
+      }
+    }
+  }
+
+  for (const t of seeds.transitions) {
+    if (!bySlug.has(t.from)) throw new Error(`transition seed: unknown role ${t.from}`);
+    if (!bySlug.has(t.to)) throw new Error(`transition seed: unknown role ${t.to}`);
+    put(t.from, t.to, "manual", t.strength);
+  }
+
+  const scored = [...edges.values()].map((e) => ({
+    from: e.from,
+    to: e.to,
+    strength: noisyOr(Object.values(e.weights)),
+    sources: Object.keys(e.weights).sort(),
+  }));
+
+  const kept: TransitionRecord[] = [];
+  const byFrom = new Map<string, TransitionRecord[]>();
+  for (const e of scored) byFrom.set(e.from, [...(byFrom.get(e.from) ?? []), e]);
+  for (const list of byFrom.values()) {
+    const manual = list.filter((e) => e.sources.includes("manual"));
+    const derived = list
+      .filter((e) => !e.sources.includes("manual"))
+      .sort((a, b) => b.strength - a.strength || a.to.localeCompare(b.to))
+      .slice(0, MAX_DERIVED_TRANSITIONS_PER_ROLE);
+    kept.push(...manual, ...derived);
+  }
+  return kept.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+}

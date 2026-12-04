@@ -21,7 +21,12 @@
     "infra:down": "docker compose down",
     "infra:reset": "docker compose down -v && docker compose up -d --wait",
     "db:generate": "npm run generate -w @careerpath/db",
-    "db:migrate": "npm run migrate -w @careerpath/db"
+    "db:migrate": "npm run migrate -w @careerpath/db",
+    "data:download": "npm run download -w @careerpath/data",
+    "data:import": "npm run import -w @careerpath/data",
+    "data:embed": "npm run embed -w @careerpath/data",
+    "data:verify": "npm run verify -w @careerpath/data",
+    "data:report": "npm run report -w @careerpath/data"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

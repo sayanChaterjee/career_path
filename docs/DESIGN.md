@@ -45,16 +45,16 @@ with personal data removed before any LLM call.
 
 ## Phases
 
-| Phase               | Goal                                                                                   | Status                                        |
-| ------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 0 Foundation        | Monorepo, local infra, health, CI                                                      | **Done** (2026-12-04), deploy spikes deferred |
-| 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, ~50 roles, transition edges | Next                                          |
-| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline               |                                               |
-| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval                    |                                               |
-| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval                                        |                                               |
-| 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                                    |                                               |
-| 6 Hardening         | k6, integration tests, security pass                                                   |                                               |
-| 7 Results           | README results table, resume bullets from measured numbers                             |                                               |
+| Phase               | Goal                                                                              | Status                                              |
+| ------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 0 Foundation        | Monorepo, local infra, health, CI                                                 | **Done** (2026-12-04), deploy spikes deferred       |
+| 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04), role and move review pending |
+| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | Next                                                |
+| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               |                                                     |
+| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval                                   |                                                     |
+| 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               |                                                     |
+| 6 Hardening         | k6, integration tests, security pass                                              |                                                     |
+| 7 Results           | README results table, resume bullets from measured numbers                        |                                                     |
 
 ### Phase 0 notes
 
@@ -64,3 +64,69 @@ with personal data removed before any LLM call.
   advisory concerns esbuild's dev server, which is not used). Not force-fixed.
 - npm 12 blocks dependency install scripts by default (esbuild, msgpackr-extract). Everything works
   without them; msgpackr falls back to its pure-JS path.
+
+## Taxonomy
+
+### What ESCO alone gets wrong (measured 2026-12-04)
+
+- ESCO v1.2.1 has 13,960 skills and 96 IT occupations, but no React, Node.js, Docker, Kubernetes,
+  AWS, Redis, Kafka, Terraform, GraphQL, REST, Linux or CI/CD.
+- Its "software developer" essentials include "technical drawings" and "perform scientific
+  research", and no concrete language or tool.
+- It lists "TensorFlow" as an alternative label of "computer vision".
+
+### Sources and what each contributes
+
+| Source                                     | Contributes                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| ESCO                                       | Base skills, alternative labels, occupation-to-skill links (essential/optional)     |
+| Wikidata (items with a Stack Overflow tag) | ~3,250 concrete technologies and their aliases                                      |
+| O\*NET 31.0 Software Skills                | "Hot Technology" tools per occupation                                               |
+| Stack Overflow survey 2026                 | Share of respondents in each role who use each technology                           |
+| Seed files (`packages/data/src/seed`)      | Role catalog, seniority levels, extra/excluded skills, manual aliases, manual moves |
+| ESCO-O\*NET crosswalk                      | Only used to check the role mappings                                                |
+
+### Matching rules
+
+- A Wikidata technology merges into an ESCO skill when their base labels match and the ESCO skill
+  is in ESCO's digital collection (70 merges, e.g. PostgreSQL, SQL, Python).
+- Alias confidence: label 1.0 and manual 1.0 > Wikidata 0.9–0.95 > ESCO alternative 0.8 > O\*NET
+  or survey 0.75–0.85 > ESCO hidden 0.6. Ties break by source priority. This is what makes
+  "tensorflow" resolve to the TensorFlow technology, not to "computer vision".
+- Survey answers and O\*NET tools that match nothing become new technology skills, with every
+  simpler form of the name as an alias ("Amazon Web Services (AWS)" → "AWS").
+
+### Role skill importance
+
+Each source gives a weight; weights combine with noisy-OR, `1 − Π(1 − w)`, so independent sources
+reinforce each other without exceeding 1. A skill is essential at 0.5 or above.
+
+| Evidence                                      | Weight                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| ESCO essential, digital skill                 | 0.55                                                                    |
+| ESCO essential, other skill                   | 0.40                                                                    |
+| ESCO optional                                 | 0.20 digital, 0.10 other                                                |
+| Role has no usable survey data                | ESCO weights + 0.10                                                     |
+| O\*NET hot technology in a technical category | 0.30                                                                    |
+| Survey                                        | share of the role's respondents using it (if ≥ 8% and ≥ 50 respondents) |
+| Seed `extraSkills`                            | 0.70                                                                    |
+
+Links below 0.15 are dropped. Office, communication, CRM and graphics tools are excluded from
+O\*NET except where a role family needs them (graphics for design, project tools for management).
+Each link stores its per-source evidence, so the UI can explain why a skill matters.
+
+### Career moves
+
+- Derived moves: O\*NET related occupations (0.5 / 0.35 / 0.2 by tier), roles sharing an O\*NET
+  occupation (0.25), ESCO broader/narrower occupations (0.25).
+- Derived moves never go into an entry-level role, and only go sideways or one seniority level up.
+- Each role keeps at most 6 derived moves; every manual move is kept.
+
+### Import guarantees
+
+- One transaction: readers see the old or the new taxonomy, never a mix.
+- Skills and roles are upserted on a stable natural key (`source_key`, `slug`), so ids never
+  change. Rows missing from the new data are retired (`retired_at`), not deleted, so later tables
+  that reference them stay valid. A retired row that comes back keeps its old id.
+- Every run is recorded in `data_imports` with each source's version and SHA-256.
+- Embeddings are recomputed only for skills whose label or model changed.

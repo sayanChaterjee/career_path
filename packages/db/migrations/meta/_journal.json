@@ -8,6 +8,20 @@
       "when": 1796394992999,
       "tag": "0000_extensions",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796397840209,
+      "tag": "0001_taxonomy",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796398818017,
+      "tag": "0002_role_level",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,4 @@
+conceptType,conceptUri,skillType,reuseLevel,preferredLabel,altLabels,hiddenLabels,status,modifiedDate,scopeNote,definition,inScheme,description
+KnowledgeSkillCompetence,http://data.europa.eu/esco/skill/cv,knowledge,sector-specific,computer vision,"TensorFlow
+image recognition",,released,,,,,"The field of teaching computers to see."
+KnowledgeSkillCompetence,http://data.europa.eu/esco/skill/old,skill/competence,transversal,obsolete skill,,,obsolete,,,,,

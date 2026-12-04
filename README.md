@@ -4,8 +4,9 @@ Turns a resume into a list of **evidenced** skills, compares it with a target ro
 shortest realistic route there: a small, open, measured version of what skills-intelligence
 platforms sell to IT services firms.
 
-> Status: **Phase 0 (foundation) done.** Next: Phase 1, data and taxonomy. See
-> [docs/DESIGN.md](docs/DESIGN.md) for the design and the phase plan.
+> Status: **Phase 1 (data and taxonomy) done.** Next: Phase 2, resume extraction. See
+> [docs/DESIGN.md](docs/DESIGN.md) for the design and the phase plan, and
+> [docs/taxonomy-review.md](docs/taxonomy-review.md) for every role's skills and career moves.
 
 ## Stack
 
@@ -26,6 +27,7 @@ apps/web            Next.js app; /api/* is proxied to the API (same origin, no C
 apps/api            Express API + BullMQ worker in one codebase
 packages/contracts  Zod schemas and types shared by web and api
 packages/db         Drizzle schema, migrations, database client
+packages/data       Taxonomy pipeline: download, import, embed, verify, report
 infra/              Local infrastructure config (Postgres init)
 data/raw/           Downloaded datasets (gitignored, re-created by scripts)
 data/private/       Real resumes / anything with personal data (gitignored)
@@ -43,6 +45,30 @@ npm run infra:up            # postgres :5433, redis-queue :6380, redis-cache :63
 npm run db:migrate
 npm run dev                 # api :4000 (+ worker), web :3100
 ```
+
+## Build the taxonomy
+
+One manual step: download **ESCO v1.2.1, classification, English, CSV** from the
+[ESCO portal](https://esco.ec.europa.eu/en/use-esco/download) and unzip it into `data/raw/esco/`.
+Everything else is fetched by script and checksummed in `data/raw/manifest.json`.
+
+```bash
+npm run data:download       # O*NET 31.0, ESCO-O*NET crosswalk, SO survey 2026 (SHA-256 checked), Wikidata
+npm run data:import         # one transaction, ~30 s; re-running keeps skill ids stable
+npm run data:embed          # local MiniLM embeddings, ~1 min first time, incremental after
+npm run data:verify         # data-quality checks; exits non-zero on failure
+npm run data:report         # regenerates docs/taxonomy-review.md
+```
+
+| Result                                          | Count                     |
+| ----------------------------------------------- | ------------------------- |
+| Skills (ESCO + Wikidata tech + O\*NET + survey) | 17,291                    |
+| Aliases used for matching                       | 110,445                   |
+| Roles                                           | 46                        |
+| Role-skill links                                | ~7,800 (~1,550 essential) |
+| Career moves                                    | ~300                      |
+
+How a role's skills are scored, and why, is in [docs/DESIGN.md](docs/DESIGN.md#taxonomy).
 
 Open http://localhost:3100. The status panel shows each dependency's health, through the Next.js
 proxy.
@@ -80,5 +106,10 @@ response carries an `x-request-id` header.
 
 ## Data attribution
 
-Taxonomy data (from Phase 1): ESCO (European Commission), O\*NET (U.S. Department of Labor,
-CC BY 4.0), Wikidata (CC0), Stack Overflow Developer Survey (ODbL).
+- ESCO v1.2.1 and the ESCO-O\*NET crosswalk, © European Union, reused with attribution.
+- O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration,
+  CC BY 4.0. Modified for this project.
+- Wikidata, CC0 1.0.
+- Stack Overflow Developer Survey 2026, Open Database License (ODbL) 1.0. Only aggregated shares
+  are stored.
+- Embedding model: `Xenova/all-MiniLM-L6-v2` (Apache 2.0).

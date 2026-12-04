@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import { buildTaxonomy, type BuiltTaxonomy } from "../src/import/build";
+import { fixtureOptions, fixtureSeeds, fixtureSources } from "./fixtures/sources";
+
+const build = (mutate?: (s: ReturnType<typeof fixtureSeeds>) => void) => {
+  const seeds = fixtureSeeds();
+  mutate?.(seeds);
+  return buildTaxonomy(fixtureSources(), seeds, fixtureOptions);
+};
+
+const skillsOf = (built: BuiltTaxonomy, role: string) => {
+  const labels = new Map(built.skills.map((s) => [s.sourceKey, s.label]));
+  return built.roleSkills
+    .filter((r) => r.roleSlug === role)
+    .map((r) => ({ ...r, label: labels.get(r.skillKey)! }));
+};
+
+describe("buildTaxonomy: skills", () => {
+  const built = build();
+
+  it("merges a Wikidata technology into the matching ESCO digital skill", () => {
+    const pg = built.skills.filter((s) => s.label === "PostgreSQL");
+    expect(pg).toHaveLength(1);
+    expect(pg[0]).toMatchObject({ escoUri: expect.stringContaining("/pg"), wikidataId: "Q192490" });
+  });
+
+  it("keeps TensorFlow as its own technology instead of ESCO's 'computer vision' alias", () => {
+    const tf = built.skills.find((s) => s.label === "TensorFlow");
+    expect(tf?.kind).toBe("technology");
+    const aliases = built.aliases.filter((a) => a.aliasNormalized === "tensorflow");
+    const best = aliases.sort((a, b) => b.confidence - a.confidence)[0];
+    expect(best?.sourceKey).toBe(tf?.sourceKey);
+  });
+
+  it("creates a technology for survey answers no source knows", () => {
+    expect(built.skills.some((s) => s.sourceKey === "survey:amazon web services (aws)")).toBe(true);
+  });
+
+  it("applies manual aliases, including to skills created later in the build", () => {
+    const aws = built.aliases.find((a) => a.aliasNormalized === "aws" && a.source === "manual");
+    expect(aws?.sourceKey).toBe("survey:amazon web services (aws)");
+    expect(built.aliases.some((a) => a.aliasNormalized === "postgres" && a.source === "manual")).toBe(true);
+  });
+});
+
+describe("buildTaxonomy: role skills", () => {
+  const built = build();
+  const backend = skillsOf(built, "backend-developer");
+
+  it("drops office and graphics tools from engineering roles", () => {
+    const labels = backend.map((s) => s.label);
+    expect(labels).not.toContain("Adobe Photoshop");
+    expect(labels).not.toContain("Microsoft Excel");
+  });
+
+  it("ignores O*NET tools that are not hot technologies", () => {
+    expect(backend.map((s) => s.label)).not.toContain("Obscure Tool");
+  });
+
+  it("applies excludeSkills", () => {
+    expect(backend.map((s) => s.label)).not.toContain("technical drawings");
+  });
+
+  it("makes corroborated skills essential and records where they came from", () => {
+    const pg = backend.find((s) => s.label === "PostgreSQL")!;
+    expect(pg.relation).toBe("essential");
+    expect(pg.sources).toEqual(["onet", "survey"]);
+    expect(pg.evidence.survey).toBe(0.75);
+  });
+
+  it("keeps a non-digital ESCO essential optional when survey data exists", () => {
+    expect(backend.find((s) => s.label === "apply for research funding")?.relation).toBe("optional");
+  });
+
+  it("ignores survey data for roles below the respondent threshold", () => {
+    const qa = skillsOf(built, "qa-tester");
+    expect(qa.some((s) => s.sources.includes("survey"))).toBe(false);
+  });
+
+  it("gives every importance a value in (0, 1]", () => {
+    for (const r of built.roleSkills) {
+      expect(r.importance).toBeGreaterThan(0);
+      expect(r.importance).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("buildTaxonomy: transitions", () => {
+  const built = build();
+  const edge = (from: string, to: string) => built.transitions.find((t) => t.from === from && t.to === to);
+
+  it("keeps manual moves", () => {
+    expect(edge("junior-software-developer", "backend-developer")?.sources).toContain("manual");
+  });
+
+  it("derives moves from O*NET related occupations", () => {
+    expect(edge("backend-developer", "software-architect")?.sources).toContain("onet_related");
+  });
+
+  it("never derives a move into an entry-level role", () => {
+    expect(edge("backend-developer", "junior-software-developer")).toBeUndefined();
+  });
+
+  it("never derives a move that skips a seniority level", () => {
+    const built = build((s) => {
+      s.roles.find((r) => r.slug === "software-architect")!.level = 3;
+      s.roles.find((r) => r.slug === "backend-developer")!.onet.push("15-1251.00");
+    });
+    const level = new Map(built.roles.map((r) => [r.slug, r.level]));
+    for (const t of built.transitions.filter((t) => !t.sources.includes("manual"))) {
+      expect(level.get(t.to)! - level.get(t.from)!).toBeLessThanOrEqual(1);
+      expect(level.get(t.to)! - level.get(t.from)!).toBeGreaterThanOrEqual(0);
+    }
+    expect(
+      built.transitions.find((t) => t.from === "junior-software-developer" && t.to === "software-architect"),
+    ).toBeUndefined();
+  });
+
+  it("never creates self-loops", () => {
+    expect(built.transitions.every((t) => t.from !== t.to)).toBe(true);
+  });
+});
+
+describe("buildTaxonomy: seed validation", () => {
+  it("fails on an unknown ESCO occupation", () => {
+    expect(() => build((s) => void (s.roles[0]!.esco = ["no such job"]))).toThrow(/ESCO occupation "no such job"/);
+  });
+
+  it("fails on an unknown O*NET code", () => {
+    expect(() => build((s) => void (s.roles[0]!.onet = ["99-9999.99"]))).toThrow(/O\*NET code/);
+  });
+
+  it("fails on an unknown survey role", () => {
+    expect(() => build((s) => void (s.roles[0]!.survey = ["Wizard"]))).toThrow(/survey role "Wizard"/);
+  });
+
+  it("fails on a transition to an unknown role", () => {
+    expect(() => build((s) => void s.transitions.push({ from: "qa-tester", to: "ghost", strength: 0.5 }))).toThrow(
+      /unknown role ghost/,
+    );
+  });
+});

@@ -1,0 +1,2 @@
+O*NET-SOC Code	Related O*NET-SOC Code	Relatedness Tier	Index
+15-1252.00	15-1299.08	Primary-Short	1
