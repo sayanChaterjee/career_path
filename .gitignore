@@ -1,4 +1,3 @@
-# --- Dependencies & build output ---
 node_modules/
 dist/
 .next/
@@ -9,7 +8,6 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 
-# --- Secrets: never commit ---
 .env
 .env.*
 !.env.example
@@ -18,18 +16,12 @@ next-env.d.ts
 *.p12
 *.crt
 
-# --- Data ---
-# Raw downloads (ESCO, O*NET, ...) are large and re-downloadable by scripts.
 data/raw/
-# Resumes and anything with personal data. Labelled test sets built from real
-# (consented) resumes stay local; only synthetic fixtures are committed.
 data/private/
 
-# --- Hosting / tooling ---
 .vercel/
 .render/
 
-# --- Editors & OS ---
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -37,6 +29,5 @@ data/private/
 .DS_Store
 Thumbs.db
 
-# --- Logs ---
 *.log
 npm-debug.log*

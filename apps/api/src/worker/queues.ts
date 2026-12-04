@@ -1,6 +1,4 @@
-/** Queue names in one place so producers and consumers cannot drift apart. */
 export const QUEUES = {
-  /** Infrastructure checks (round-trip pings). Real queues arrive in Phase 2. */
   system: "system",
 } as const;
 

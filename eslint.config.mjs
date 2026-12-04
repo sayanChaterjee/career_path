@@ -1,5 +1,3 @@
-// Shared lint config for the Node workspaces (apps/api, packages/*).
-// apps/web keeps its own Next.js config.
 import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";

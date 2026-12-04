@@ -14,7 +14,6 @@ export function createDb(connectionString: string, options: { max?: number } = {
   const pool = new pg.Pool({
     connectionString,
     max: options.max ?? 10,
-    // Fail fast instead of hanging when the database is unreachable.
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
   });

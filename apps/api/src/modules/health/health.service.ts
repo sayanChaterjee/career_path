@@ -1,6 +1,5 @@
 import type { DependencyCheck } from "@careerpath/contracts";
 
-/** A named probe that resolves when the dependency answers. */
 export type Probe = () => Promise<unknown>;
 
 export interface HealthProbes {

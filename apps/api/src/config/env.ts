@@ -11,7 +11,6 @@ const EnvSchema = z.object({
   REDIS_QUEUE_URL: z.url(),
   REDIS_CACHE_URL: z.url(),
 
-  // BullMQ polling knobs. Raise them on Upstash to save commands.
   BULLMQ_DRAIN_DELAY_SECONDS: z.coerce.number().int().positive().default(5),
   BULLMQ_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
 
@@ -20,7 +19,6 @@ const EnvSchema = z.object({
 
 export type Env = z.infer<typeof EnvSchema>;
 
-/** Parse and validate the environment once at startup; exit with a readable error if invalid. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = EnvSchema.safeParse(source);
   if (!result.success) {

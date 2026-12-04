@@ -1,7 +1,6 @@
 # CareerPath design notes
 
-Decisions made so far, and why. The full reasoning lives in the planning conversation; this file
-records the outcome.
+Decisions made so far, and why.
 
 ## v1 scope
 

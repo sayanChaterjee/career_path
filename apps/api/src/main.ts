@@ -43,8 +43,6 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
   workers = startWorkers({ env, logger, connection: queueRedis });
 }
 
-// Graceful shutdown: stop taking new work, let in-flight work finish, then close
-// connections. A hard timeout makes sure the process exits anyway.
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;

@@ -22,7 +22,6 @@ export function SystemStatus() {
     let active = true;
     const load = async () => {
       try {
-        // 503 still carries a valid health body that names what is down.
         const health = await apiGet("/health", HealthResponse, { okStatuses: [503] });
         if (active) setState({ kind: "ok", health, checkedAt: new Date() });
       } catch (err) {

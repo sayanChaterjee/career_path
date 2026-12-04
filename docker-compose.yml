@@ -1,6 +1,3 @@
-# Local infrastructure for CareerPath.
-#   npm run infra:up            -> postgres + both redis instances
-#   docker compose --profile llm up -d ollama   -> optional local LLM
 name: careerpath
 
 services:
@@ -21,8 +18,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # Queue Redis: BullMQ requires that keys are never evicted, and jobs should
-  # survive a restart, so this one persists to disk (AOF, fsync every second).
   redis-queue:
     image: redis:8-alpine
     command:
@@ -43,8 +38,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # Cache Redis: disposable. Bounded memory, evicts least-recently-used keys,
-  # no persistence. Losing it only costs a cache miss.
   redis-cache:
     image: redis:8-alpine
     command:

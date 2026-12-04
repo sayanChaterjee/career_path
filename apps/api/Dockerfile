@@ -1,11 +1,7 @@
 # syntax=docker/dockerfile:1
-# API + worker image. Build from the repo root:
-#   docker build -f apps/api/Dockerfile -t careerpath-api .
-# ROLE (api | worker | all) picks what the container runs.
 
 ARG NODE_VERSION=24
 
-# ---- build: install everything, bundle the API ----
 FROM node:${NODE_VERSION}-alpine AS build
 WORKDIR /repo
 COPY package.json package-lock.json ./
@@ -19,7 +15,6 @@ COPY packages ./packages
 COPY apps/api ./apps/api
 RUN npm run build -w @careerpath/api
 
-# ---- runtime deps only (no dev tooling) ----
 FROM node:${NODE_VERSION}-alpine AS prod-deps
 WORKDIR /repo
 COPY package.json package-lock.json ./
@@ -29,7 +24,6 @@ COPY packages/contracts/package.json packages/contracts/
 COPY packages/db/package.json packages/db/
 RUN npm ci -w @careerpath/api --omit=dev --ignore-scripts && npm cache clean --force
 
-# ---- runtime ----
 FROM node:${NODE_VERSION}-alpine AS runtime
 ENV NODE_ENV=production \
     ROLE=all \

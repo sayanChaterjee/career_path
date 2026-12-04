@@ -15,12 +15,11 @@ export interface AppDeps {
   probes: HealthProbes;
 }
 
-/** Build the Express app from its dependencies, so tests can pass fakes. */
 export function createApp({ env, logger, probes }: AppDeps): Express {
   const app = express();
 
   app.disable("x-powered-by");
-  app.set("trust proxy", 1); // behind Vercel / Render proxies
+  app.set("trust proxy", 1);
 
   app.use(
     pinoHttp({
@@ -35,8 +34,6 @@ export function createApp({ env, logger, probes }: AppDeps): Express {
     }),
   );
   app.use(helmet());
-  // Browser traffic normally arrives through the Next.js rewrite (same origin);
-  // CORS only matters when the web app calls the API directly.
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
   app.use(express.json({ limit: "100kb" }));
 

@@ -11,10 +11,6 @@ export class ApiRequestError extends Error {
   }
 }
 
-/**
- * Fetch from the API through the same-origin /api proxy and validate the
- * response with the shared Zod schema. Non-2xx bodies are parsed as ApiError.
- */
 export async function apiGet<T extends z.ZodType>(
   path: string,
   schema: T,
