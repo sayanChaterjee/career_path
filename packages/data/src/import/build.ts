@@ -2,9 +2,18 @@ import { baseLabel, nameVariants, normalizeAlias } from "../lib/normalize";
 import { ESSENTIAL_THRESHOLD, noisyOr } from "../lib/scoring";
 import type { RoleFamily, Seeds } from "../seed/types";
 import type { SourceData } from "./loaders";
+import { deriveTagSkill, isVersionTag } from "./stackoverflow";
 
 export type SkillKind = "skill" | "knowledge" | "technology";
-export type AliasSource = "label" | "esco_alt" | "esco_hidden" | "wikidata" | "onet" | "survey" | "manual";
+export type AliasSource =
+  | "label"
+  | "esco_alt"
+  | "esco_hidden"
+  | "wikidata"
+  | "stackoverflow"
+  | "onet"
+  | "survey"
+  | "manual";
 
 export interface SkillRecord {
   sourceKey: string;
@@ -74,6 +83,7 @@ const SOURCE_PRIORITY: Record<AliasSource, number> = {
   label: 7,
   manual: 6,
   wikidata: 5,
+  stackoverflow: 4.5,
   esco_alt: 4,
   onet: 3,
   survey: 2,
@@ -185,6 +195,16 @@ class SkillIndex {
     )[0]?.key;
   }
 
+  strong(normalized: string, minPriority = 2): string | undefined {
+    const list = (this.byAlias.get(normalized) ?? []).filter(
+      (c) => c.confidence >= 0.8 && c.priority >= minPriority,
+    );
+    if (list.length === 0) return undefined;
+    return [...list].sort(
+      (a, b) => b.confidence - a.confidence || b.priority - a.priority || a.key.localeCompare(b.key),
+    )[0]?.key;
+  }
+
   allAliases(): AliasRecord[] {
     return [...this.aliases.values()].flatMap((m) => [...m.values()]);
   }
@@ -270,6 +290,42 @@ export function buildTaxonomy(
     if (key) index.addAlias(key, seed.alias, "manual", 1);
     else deferredAliases.push(seed);
   }
+
+  const wikidataTags = new Set(sources.wikidata.map((w) => w.stackoverflowTag).filter((t) => t !== null));
+  const tagNames = new Set(sources.stackoverflow.map((t) => t.name));
+  for (const tag of sources.stackoverflow) {
+    if (wikidataTags.has(tag.name)) continue;
+    if (isVersionTag(tag.name) && tagNames.has(tag.name.replace(/-?(\d+(\.\d+)*|\d+\.x)$/, ""))) continue;
+    const derived = deriveTagSkill(tag);
+    if (!derived) {
+      bump(tag.excerpt === null ? "so_without_excerpt" : "so_skipped");
+      continue;
+    }
+    const existing = [derived.label, tag.name.replace(/-/g, " ")]
+      .map((n) => index.strong(normalizeAlias(n), SOURCE_PRIORITY.stackoverflow))
+      .find((k) => {
+        const s = k ? index.skills.get(k) : undefined;
+        return s !== undefined && (s.kind === "technology" || s.isDigital);
+      });
+    if (existing && derived.viaPrefix) {
+      bump("so_skipped");
+      continue;
+    }
+    let key: string;
+    if (existing) {
+      key = existing;
+      const skill = index.skills.get(key)!;
+      if (!skill.stackoverflowTag) skill.stackoverflowTag = tag.name;
+      index.addAlias(key, derived.label, "stackoverflow", 0.9);
+      bump("so_merged");
+    } else {
+      key = `so:${tag.name}`;
+      index.addSkill({ ...technologyFrom(key, derived.label), stackoverflowTag: tag.name });
+      bump("so_created");
+    }
+    for (const alias of derived.aliases) index.addAlias(key, alias, "stackoverflow", 0.85);
+  }
+
 
   const resolveOrCreate = (name: string, source: "onet" | "survey") => {
     const found = index.resolve(name);

@@ -43,6 +43,37 @@ describe("buildTaxonomy: skills", () => {
   });
 });
 
+describe("buildTaxonomy: Stack Overflow tags", () => {
+  const built = buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions);
+  const skill = (label: string) => built.skills.find((s) => s.label === label);
+  const aliasesOf = (key: string) => built.aliases.filter((a) => a.sourceKey === key).map((a) => a.aliasNormalized);
+
+  it("creates technologies the other sources lack, spelled as their tag wiki spells them", () => {
+    expect(skill("Grafana")).toMatchObject({ kind: "technology", stackoverflowTag: "grafana", sourceKey: "so:grafana" });
+    const jmeter = skill("Apache JMeter")!;
+    expect(aliasesOf(jmeter.sourceKey)).toEqual(expect.arrayContaining(["jmeter", "apache jmeter"]));
+  });
+
+  it("adds aliases to an existing skill instead of duplicating it", () => {
+    const pg = built.skills.filter((s) => s.label === "PostgreSQL" || s.label === "Postgres");
+    expect(pg).toHaveLength(1);
+    expect(aliasesOf(pg[0]!.sourceKey)).toContain("postgres");
+  });
+
+  it("skips concepts, covered tags, version tags with a base tag, and tags without an excerpt", () => {
+    expect(skill("string")).toBeUndefined();
+    expect(built.skills.filter((s) => s.stackoverflowTag?.startsWith("grafana"))).toHaveLength(1);
+    expect(built.skills.find((s) => s.stackoverflowTag === "mlflow")).toBeUndefined();
+    expect(built.stats).toMatchObject({ so_created: 4, so_merged: 1, so_skipped: 2, so_without_excerpt: 1 });
+  });
+
+  it("only merges into technologies or digital skills, and never through a platform prefix", () => {
+    expect(skill("Transformers")).toMatchObject({ sourceKey: "so:transformers" });
+    expect(built.aliases.some((a) => a.aliasNormalized === "react postgresql")).toBe(false);
+    expect(skill("LabVIEW")).toMatchObject({ sourceKey: "so:labview" });
+  });
+});
+
 describe("buildTaxonomy: role skills", () => {
   const built = build();
   const backend = skillsOf(built, "backend-developer");

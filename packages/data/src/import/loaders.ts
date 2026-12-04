@@ -1,7 +1,9 @@
 import { join } from "node:path";
 import { readCsv } from "../lib/csv";
 import { splitMulti } from "../lib/normalize";
-import { ESCO, ONET, SURVEY, WIKIDATA } from "../sources/catalog";
+import { ESCO, ONET, STACKOVERFLOW, SURVEY, WIKIDATA } from "../sources/catalog";
+import { readTagsFile } from "../sources/stackoverflow";
+import type { StackOverflowTag } from "./stackoverflow";
 
 export interface EscoSkill {
   uri: string;
@@ -166,19 +168,27 @@ export async function loadSurvey(raw: string): Promise<SurveyData> {
   return { roles, totalRespondents };
 }
 
+export async function loadStackOverflow(raw: string): Promise<StackOverflowTag[]> {
+  const file = await readTagsFile(STACKOVERFLOW.path(raw));
+  if (!file) return [];
+  return file.tags.map((t) => ({ name: t.name, count: t.count, excerpt: file.wikis[t.name] ?? null }));
+}
+
 export interface SourceData {
   esco: EscoData;
   onet: OnetData;
   wikidata: WikidataItem[];
   survey: SurveyData;
+  stackoverflow: StackOverflowTag[];
 }
 
 export async function loadSources(raw: string): Promise<SourceData> {
-  const [esco, onet, wikidata, survey] = await Promise.all([
+  const [esco, onet, wikidata, survey, stackoverflow] = await Promise.all([
     loadEsco(raw),
     loadOnet(raw),
     loadWikidata(raw),
     loadSurvey(raw),
+    loadStackOverflow(raw),
   ]);
-  return { esco, onet, wikidata, survey };
+  return { esco, onet, wikidata, survey, stackoverflow };
 }

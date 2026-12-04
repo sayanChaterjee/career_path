@@ -23,6 +23,7 @@ export const aliasSource = pgEnum("alias_source", [
   "esco_alt",
   "esco_hidden",
   "wikidata",
+  "stackoverflow",
   "onet",
   "survey",
   "manual",

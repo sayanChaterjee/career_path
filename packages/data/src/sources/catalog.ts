@@ -63,3 +63,13 @@ export const WIKIDATA = {
   OPTIONAL { ?item skos:altLabel ?alt . FILTER(LANG(?alt) = "en") }
 } GROUP BY ?item ?label`,
 } as const;
+
+export const STACKOVERFLOW = {
+  api: "https://api.stackexchange.com/2.3",
+  url: "https://stackoverflow.com/tags",
+  license: "CC BY-SA 4.0, Stack Overflow tag names and tag wiki excerpts",
+  path: (raw: string) => join(raw, "stackoverflow", "tags.json"),
+  minCount: 500,
+  quotaReserve: 5,
+  wikiBatch: 20,
+} as const;

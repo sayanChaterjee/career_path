@@ -1,7 +1,9 @@
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { download, exists, extractZip, sha256File, USER_AGENT } from "./lib/files";
-import { CROSSWALK, ESCO, ONET, SURVEY, WIKIDATA } from "./sources/catalog";
+import { loadWikidata } from "./import/loaders";
+import { CROSSWALK, ESCO, ONET, STACKOVERFLOW, SURVEY, WIKIDATA } from "./sources/catalog";
+import { fetchStackOverflowTags } from "./sources/stackoverflow";
 import { readManifest, writeManifest, type Manifest } from "./sources/manifest";
 
 type Log = (message: string) => void;
@@ -75,7 +77,20 @@ async function checkEsco(raw: string) {
   return sha256File(join(dir, ESCO.files.skills));
 }
 
-export async function downloadAll(raw: string, { log = console.log, refreshWikidata = false } = {}) {
+async function fetchStackOverflow(raw: string, log: Log, refresh: boolean) {
+  const covered = new Set(
+    (await loadWikidata(raw)).map((w) => w.stackoverflowTag).filter((t): t is string => t !== null),
+  );
+  const path = STACKOVERFLOW.path(raw);
+  const { file, pending } = await fetchStackOverflowTags(path, covered, { log, refresh });
+  const version = `tags >= ${file.minCount} questions, listed ${file.listedAt.slice(0, 10)}${pending > 0 ? `, ${pending} excerpts pending` : ""}`;
+  return { version, sha256: await sha256File(path) };
+}
+
+export async function downloadAll(
+  raw: string,
+  { log = console.log, refreshWikidata = false, refreshStackOverflow = false } = {},
+) {
   await mkdir(raw, { recursive: true });
   const previous = await readManifest(raw);
   const now = new Date().toISOString();
@@ -101,6 +116,8 @@ export async function downloadAll(raw: string, { log = console.log, refreshWikid
       await fetchWikidata(raw, log, refreshWikidata),
     ),
   };
+  const so = await fetchStackOverflow(raw, log, refreshStackOverflow);
+  manifest.stackoverflow = entry("stackoverflow", so.version, STACKOVERFLOW.url, STACKOVERFLOW.license, so.sha256);
 
   await writeManifest(raw, manifest);
   return manifest;

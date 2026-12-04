@@ -70,6 +70,14 @@ export async function verify(db: Database, { full = true, raw }: VerifyOptions =
     ["k8s", "Kubernetes"],
     ["js", "JavaScript"],
     ["tensorflow", "TensorFlow", "technology"],
+    ...(full
+      ? ([
+          ["grafana", "Grafana", "technology"],
+          ["github actions", "GitHub Actions", "technology"],
+          ["jmeter", "Apache JMeter", "technology"],
+          ["redux", "Redux", "technology"],
+        ] as [string, string, string][])
+      : []),
   ];
   for (const [input, expected, kind] of expectations) {
     const hit = await resolveSkill(db, input);

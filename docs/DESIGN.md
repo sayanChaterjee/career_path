@@ -81,6 +81,7 @@ with personal data removed before any LLM call.
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
 | ESCO                                       | Base skills, alternative labels, occupation-to-skill links (essential/optional)     |
 | Wikidata (items with a Stack Overflow tag) | ~3,250 concrete technologies and their aliases                                      |
+| Stack Overflow tags (≥ 500 questions)      | ~1,300 technologies Wikidata misses (Grafana, Redux, Mockito, dbt), plus aliases    |
 | O\*NET 31.0 Software Skills                | "Hot Technology" tools per occupation                                               |
 | Stack Overflow survey 2026                 | Share of respondents in each role who use each technology                           |
 | Seed files (`packages/data/src/seed`)      | Role catalog, seniority levels, extra/excluded skills, manual aliases, manual moves |
@@ -183,8 +184,27 @@ labels pinned to exact taxonomy labels (an `A|B` entry accepts duplicates such a
 "Cascading Style Sheets"; a `!` entry is a skill the taxonomy does not have). Results are in
 [extraction-eval.md](extraction-eval.md).
 
-Keyword baseline: precision 85.8 %, recall 89.3 % on skills the taxonomy has. The taxonomy has
-80.8 % of the gold skills; the rest (Grafana, Redux, Mockito, MLflow, GitHub Actions, dbt,
-Databricks, JMeter, Hugging Face, Microsoft 365) exist in Wikidata but have no Stack Overflow tag
-there, so the Phase 1 query missed them. Widening that source is the largest single improvement
-available, larger than any change to the extractor.
+Keyword baseline: precision 85.9 %, recall 89.7 % on skills the taxonomy has.
+
+The first run showed the taxonomy had only 80.8 % of the gold skills: Grafana, Redux, Mockito,
+GitHub Actions, dbt, Databricks and JMeter exist in Wikidata but have no Stack Overflow tag there,
+so the Wikidata query missed them. Adding Stack Overflow tags raised coverage to 90.7 % and
+end-to-end recall from 72.2 % to 81.3 %, without touching the extractor.
+
+### Stack Overflow tags
+
+- Listing: `sort=popular` with a shrinking `max` count, one page per call. Paging 25 deep lost
+  ~85 tags, because tags with equal counts come back in a different order on each page.
+- Each tag's wiki excerpt gives the spelling ("MLflow", "Apache JMeter", "GitHub Actions") and
+  expansions in parentheses ("dbt (data build tool)"). A short acronym with an expansion takes the
+  expansion as its label ("Dynamic Host Configuration Protocol", alias "DHCP").
+- Concepts are skipped: a name after "a/an/the", or defined with "refers to" / "the term". A plain
+  word must be defined as "X is ..." with a kind of software in the first sentence; names with
+  inner capitals, digits or symbols need only the latter.
+- A tag merges into an existing skill only by its label or full tag name, only through a label,
+  manual, Wikidata or Stack Overflow alias (never an ESCO alternative label), and only into a
+  technology or digital skill. Otherwise it becomes a new technology. This stopped
+  "huggingface-transformers" landing on ESCO's "electrical machines" and LabVIEW on "computer
+  programming".
+- Known upstream error: Wikidata gives the `retrofit` tag to "retrofitting", so the Android
+  library Retrofit still resolves wrongly.

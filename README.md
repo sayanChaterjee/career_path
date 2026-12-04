@@ -53,22 +53,27 @@ One manual step: download **ESCO v1.2.1, classification, English, CSV** from the
 Everything else is fetched by script and checksummed in `data/raw/manifest.json`.
 
 ```bash
-npm run data:download       # O*NET 31.0, ESCO-O*NET crosswalk, SO survey 2026 (SHA-256 checked), Wikidata
+npm run data:download       # O*NET 31.0, ESCO-O*NET crosswalk, SO survey 2026 (SHA-256 checked), Wikidata, SO tags
 npm run data:import         # one transaction, ~30 s; re-running keeps skill ids stable
 npm run data:embed          # local MiniLM embeddings, ~1 min first time, incremental after
 npm run data:verify         # data-quality checks; exits non-zero on failure
 npm run data:report         # regenerates docs/taxonomy-review.md
 ```
 
-| Result                                          | Count                     |
-| ----------------------------------------------- | ------------------------- |
-| Skills (ESCO + Wikidata tech + O\*NET + survey) | 17,291                    |
-| Aliases used for matching                       | 110,445                   |
-| Roles                                           | 46                        |
-| Role-skill links                                | ~7,800 (~1,550 essential) |
-| Career moves                                    | ~300                      |
+| Result                                               | Count                     |
+| ---------------------------------------------------- | ------------------------- |
+| Skills (ESCO + Wikidata + SO tags + O\*NET + survey) | 18,560                    |
+| Aliases used for matching                            | 112,428                   |
+| Roles                                                | 46                        |
+| Role-skill links                                     | ~7,800 (~1,550 essential) |
+| Career moves                                         | ~300                      |
 
 How a role's skills are scored, and why, is in [docs/DESIGN.md](docs/DESIGN.md#taxonomy).
+
+Stack Overflow tags come from the Stack Exchange API, which allows 300 requests a day without a
+key. The download saves its progress after every batch; if it stops at the quota, run
+`npm run data:download` again the next day and it continues where it stopped. Add
+`-- --refresh-stackoverflow` to list the tags again (excerpts already fetched are kept).
 
 ## Resume extraction
 
@@ -151,6 +156,8 @@ response carries an `x-request-id` header.
 - O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration,
   CC BY 4.0. Modified for this project.
 - Wikidata, CC0 1.0.
+- Stack Overflow tag names and tag wiki excerpts, CC BY-SA 4.0. Only names and aliases derived
+  from them are stored in the database.
 - Stack Overflow Developer Survey 2026, Open Database License (ODbL) 1.0. Only aggregated shares
   are stored.
 - Embedding model: `Xenova/all-MiniLM-L6-v2` (Apache 2.0).

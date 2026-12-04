@@ -1,6 +1,6 @@
 # Taxonomy review
 
-Generated from import #8 (esco 1.2.1, onet 31.0, survey 2026, wikidata live query, crosswalk 1 (Sep 2022)). Regenerate with `npm run data:report`.
+Generated from import #12 (esco 1.2.1, onet 31.0, survey 2026, wikidata live query, crosswalk 1 (Sep 2022), stackoverflow tags >= 500 questions, listed 2026-12-04, 2620 excerpts pending). Regenerate with `npm run data:report`.
 
 For each role: the 12 most important essential skills, and every career move out of it.
 Sources: `esco` occupation links, `onet` hot technologies, `survey` share of Stack Overflow respondents
@@ -32,7 +32,7 @@ Moves to: Backend Developer (0.90, manual) · Full-Stack Developer (0.90, manual
 
 ### AI Application Developer
 
-`ai-application-developer` · level 2 · 45 essential, 187 optional skills
+`ai-application-developer` · level 2 · 45 essential, 188 optional skills
 
 | Essential skill               | Importance | Sources            |
 | ----------------------------- | ---------- | ------------------ |
@@ -53,7 +53,7 @@ Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cl
 
 ### Backend Developer
 
-`backend-developer` · level 2 · 28 essential, 190 optional skills
+`backend-developer` · level 2 · 28 essential, 191 optional skills
 
 | Essential skill                 | Importance | Sources            |
 | ------------------------------- | ---------- | ------------------ |
@@ -95,7 +95,7 @@ Moves to: Backend Developer (0.63) · Full-Stack Developer (0.63) · AI Applicat
 
 ### Desktop / Enterprise Applications Developer
 
-`desktop-enterprise-developer` · level 2 · 22 essential, 175 optional skills
+`desktop-enterprise-developer` · level 2 · 22 essential, 176 optional skills
 
 | Essential skill                     | Importance | Sources            |
 | ----------------------------------- | ---------- | ------------------ |
@@ -116,7 +116,7 @@ Moves to: Embedded Software Engineer (0.63) · Full-Stack Developer (0.51) · Cl
 
 ### Embedded Software Engineer
 
-`embedded-software-engineer` · level 2 · 21 essential, 165 optional skills
+`embedded-software-engineer` · level 2 · 21 essential, 166 optional skills
 
 | Essential skill                 | Importance | Sources            |
 | ------------------------------- | ---------- | ------------------ |
@@ -158,7 +158,7 @@ Moves to: Full-Stack Developer (0.93, manual) · UX / UI Designer (0.70, manual)
 
 ### Full-Stack Developer
 
-`fullstack-developer` · level 2 · 45 essential, 203 optional skills
+`fullstack-developer` · level 2 · 45 essential, 204 optional skills
 
 | Essential skill               | Importance | Sources            |
 | ----------------------------- | ---------- | ------------------ |
@@ -179,7 +179,7 @@ Moves to: Software Architect (0.75, manual) · AI Application Developer (0.63) �
 
 ### Game Developer
 
-`game-developer` · level 2 · 23 essential, 164 optional skills
+`game-developer` · level 2 · 23 essential, 165 optional skills
 
 | Essential skill                 | Importance | Sources            |
 | ------------------------------- | ---------- | ------------------ |
@@ -200,7 +200,7 @@ Moves to: Full-Stack Developer (0.63) · AI Application Developer (0.51) · Back
 
 ### IoT Developer
 
-`iot-developer` · level 2 · 18 essential, 123 optional skills
+`iot-developer` · level 2 · 18 essential, 124 optional skills
 
 | Essential skill                  | Importance | Sources |
 | -------------------------------- | ---------- | ------- |
@@ -221,7 +221,7 @@ Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cl
 
 ### Mobile Developer
 
-`mobile-developer` · level 2 · 23 essential, 175 optional skills
+`mobile-developer` · level 2 · 23 essential, 176 optional skills
 
 | Essential skill                             | Importance | Sources            |
 | ------------------------------------------- | ---------- | ------------------ |
@@ -307,7 +307,7 @@ Moves to: Chief Information Security Officer (0.20) · Chief Technology Officer 
 
 ### Data Analyst (entry level)
 
-`data-analyst` · level 1 · 34 essential, 113 optional skills
+`data-analyst` · level 1 · 34 essential, 114 optional skills
 
 | Essential skill                       | Importance | Sources              |
 | ------------------------------------- | ---------- | -------------------- |
@@ -349,7 +349,7 @@ Moves to: Data Scientist (0.63) · Machine Learning Engineer (0.63) · Applied S
 
 ### Database Administrator
 
-`database-administrator` · level 2 · 32 essential, 126 optional skills
+`database-administrator` · level 2 · 32 essential, 127 optional skills
 
 | Essential skill               | Importance | Sources              |
 | ----------------------------- | ---------- | -------------------- |
@@ -370,7 +370,7 @@ Moves to: Database Developer (0.75, manual) · AI Application Developer (0.50) �
 
 ### Database Developer
 
-`database-developer` · level 2 · 42 essential, 183 optional skills
+`database-developer` · level 2 · 42 essential, 184 optional skills
 
 | Essential skill               | Importance | Sources                    |
 | ----------------------------- | ---------- | -------------------------- |
@@ -391,7 +391,7 @@ Moves to: Data Engineer (0.85, manual) · Data Warehouse Architect (0.63) · AI 
 
 ### Data Engineer
 
-`data-engineer` · level 2 · 31 essential, 106 optional skills
+`data-engineer` · level 2 · 31 essential, 107 optional skills
 
 | Essential skill               | Importance | Sources              |
 | ----------------------------- | ---------- | -------------------- |
@@ -433,7 +433,7 @@ Moves to: Machine Learning Engineer (0.85, manual) · Computer Vision Engineer (
 
 ### IT Business Analyst
 
-`business-analyst` · level 2 · 9 essential, 123 optional skills
+`business-analyst` · level 2 · 9 essential, 124 optional skills
 
 | Essential skill                            | Importance | Sources      |
 | ------------------------------------------ | ---------- | ------------ |
@@ -493,7 +493,7 @@ Moves to: Cloud Architect (0.35) · Data Warehouse Architect (0.35) · Enterpris
 
 ### Data Warehouse Architect
 
-`data-warehouse-architect` · level 3 · 47 essential, 135 optional skills
+`data-warehouse-architect` · level 3 · 47 essential, 136 optional skills
 
 | Essential skill                     | Importance | Sources      |
 | ----------------------------------- | ---------- | ------------ |

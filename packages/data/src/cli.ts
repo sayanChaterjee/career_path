@@ -20,7 +20,10 @@ function databaseUrl(): string {
 async function main() {
   switch (command) {
     case "download": {
-      const manifest = await downloadAll(raw, { refreshWikidata: flags.has("--refresh-wikidata") });
+      const manifest = await downloadAll(raw, {
+        refreshWikidata: flags.has("--refresh-wikidata"),
+        refreshStackOverflow: flags.has("--refresh-stackoverflow"),
+      });
       for (const [name, entry] of Object.entries(manifest)) {
         console.log(`${name.padEnd(10)} ${entry.version.padEnd(14)} sha256 ${entry.sha256.slice(0, 16)}`);
       }

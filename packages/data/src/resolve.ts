@@ -12,7 +12,7 @@ export type ResolvedSkill = {
 };
 
 const priority = sql`case a.source
-  when 'label' then 7 when 'manual' then 6 when 'wikidata' then 5 when 'esco_alt' then 4
+  when 'label' then 7 when 'manual' then 6 when 'wikidata' then 5 when 'stackoverflow' then 4.5 when 'esco_alt' then 4
   when 'onet' then 3 when 'survey' then 2 else 1 end`;
 
 export async function resolveSkill(db: Database, name: string): Promise<ResolvedSkill | undefined> {

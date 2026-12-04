@@ -14,8 +14,10 @@ export function fixtureSources(): SourceData {
     { id: "draw", label: "technical drawings", kind: "knowledge" as const, alt: [] },
     { id: "research", label: "apply for research funding", kind: "skill" as const, alt: [] },
     { id: "test", label: "execute software tests", kind: "skill" as const, alt: [] },
+    { id: "elec", label: "electrical machines", kind: "knowledge" as const, alt: ["transformers"] },
+    { id: "prog", label: "computer programming", kind: "knowledge" as const, alt: ["LabVIEW"] },
   ];
-  const digital = new Set(["pg", "sql", "py", "cv", "debug", "draw", "test"].map(E));
+  const digital = new Set(["pg", "sql", "py", "cv", "debug", "draw", "test", "prog"].map(E));
 
   return {
     esco: {
@@ -101,6 +103,18 @@ export function fixtureSources(): SourceData {
         ["Developer, QA or test", { respondents: 1, counts: new Map([["Selenium", 1]]) }],
       ]),
     },
+    stackoverflow: [
+      { name: "postgresql", count: 9000, excerpt: "PostgreSQL is an open-source relational database." },
+      { name: "grafana", count: 5000, excerpt: "Grafana is an open-source web application for dashboards." },
+      { name: "jmeter", count: 4000, excerpt: "Apache JMeter is an open source Java application for load tests." },
+      { name: "postgres", count: 3000, excerpt: "Postgres is a nickname for the PostgreSQL database server." },
+      { name: "string", count: 8000, excerpt: "A string is a finite sequence of symbols." },
+      { name: "grafana-7", count: 900, excerpt: "Grafana 7 is a version of the Grafana application." },
+      { name: "mlflow", count: 700, excerpt: null },
+      { name: "transformers", count: 650, excerpt: "Transformers is a Python library of NLP models." },
+      { name: "react-postgresql", count: 600, excerpt: "For questions about using PostgreSQL from React." },
+      { name: "labview", count: 550, excerpt: "LabVIEW is a graphical programming platform from National Instruments." },
+    ],
   };
 }
 
