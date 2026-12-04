@@ -40,6 +40,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: No datasets or large files committed
+        run: |
+          if git ls-files | grep -E '^data/(raw|private)/'; then
+            echo "datasets must not be committed"; exit 1
+          fi
+          large=$(git ls-files -z | xargs -0 du -k | awk '$1 > 2048 {print $2}')
+          if [ -n "$large" ]; then
+            echo "files over 2 MB: $large"; exit 1
+          fi
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
