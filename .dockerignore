@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env.*
+!.env.example
+data
+docs
+# The API image only needs the web app's package.json (for the npm workspace lockfile).
+apps/web/*
+!apps/web/package.json

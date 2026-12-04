@@ -1,0 +1,72 @@
+import { pino } from "pino";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { HealthResponse } from "@careerpath/contracts";
+import { createApp } from "../src/app";
+import type { HealthProbes } from "../src/modules/health/health.service";
+
+const ok = () => Promise.resolve("PONG");
+const fail = () => Promise.reject(new Error("connection refused"));
+const hang = () => new Promise(() => {});
+
+function appWith(probes: Partial<HealthProbes> = {}) {
+  return createApp({
+    env: { ROLE: "all", WEB_ORIGIN: "http://localhost:3100" },
+    logger: pino({ level: "silent" }),
+    probes: { postgres: ok, redisQueue: ok, redisCache: ok, ...probes },
+  });
+}
+
+describe("GET /health", () => {
+  it("returns 200 and a valid body when every dependency is up", async () => {
+    const res = await request(appWith()).get("/health");
+    expect(res.status).toBe(200);
+    const body = HealthResponse.parse(res.body);
+    expect(body.status).toBe("ok");
+    expect(body.checks.postgres.status).toBe("up");
+  });
+
+  it("returns 503 and names the failing dependency", async () => {
+    const res = await request(appWith({ redisCache: fail })).get("/health");
+    expect(res.status).toBe(503);
+    const body = HealthResponse.parse(res.body);
+    expect(body.status).toBe("degraded");
+    expect(body.checks.redisCache).toMatchObject({ status: "down", error: "connection refused" });
+    expect(body.checks.postgres.status).toBe("up");
+  });
+
+  it("times out a dependency that never answers", async () => {
+    const res = await request(appWith({ postgres: hang })).get("/health");
+    expect(res.status).toBe(503);
+    expect(res.body.checks.postgres.error).toMatch(/timed out/);
+  }, 5_000);
+});
+
+describe("GET /health/live", () => {
+  it("does not touch dependencies", async () => {
+    const res = await request(appWith({ postgres: fail, redisQueue: fail, redisCache: fail })).get(
+      "/health/live",
+    );
+    expect(res.status).toBe(200);
+  });
+});
+
+describe("errors", () => {
+  it("returns the shared error shape for unknown routes, with a request id", async () => {
+    const res = await request(appWith()).get("/nope").set("x-request-id", "test-123");
+    expect(res.status).toBe(404);
+    expect(res.headers["x-request-id"]).toBe("test-123");
+    expect(res.body).toEqual({
+      error: { code: "not_found", message: "No route for GET /nope", requestId: "test-123" },
+    });
+  });
+
+  it("returns 400 for malformed JSON", async () => {
+    const res = await request(appWith())
+      .post("/health")
+      .set("content-type", "application/json")
+      .send("{not json");
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("invalid_json");
+  });
+});

@@ -1,0 +1,79 @@
+# Local infrastructure for CareerPath.
+#   npm run infra:up            -> postgres + both redis instances
+#   docker compose --profile llm up -d ollama   -> optional local LLM
+name: careerpath
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: careerpath
+      POSTGRES_PASSWORD: careerpath
+      POSTGRES_DB: careerpath
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careerpath -d careerpath"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Queue Redis: BullMQ requires that keys are never evicted, and jobs should
+  # survive a restart, so this one persists to disk (AOF, fsync every second).
+  redis-queue:
+    image: redis:8-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory-policy
+      - noeviction
+    ports:
+      - "${REDIS_QUEUE_PORT:-6380}:6379"
+    volumes:
+      - redisqueue:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Cache Redis: disposable. Bounded memory, evicts least-recently-used keys,
+  # no persistence. Losing it only costs a cache miss.
+  redis-cache:
+    image: redis:8-alpine
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "${REDIS_CACHE_PORT:-6381}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  pgdata:
+  redisqueue:
+  ollama:
