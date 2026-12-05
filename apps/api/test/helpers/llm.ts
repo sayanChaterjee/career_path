@@ -34,6 +34,31 @@ export function failingModel(status: number, modelId = "mock-fail"): MockLanguag
   });
 }
 
+export function flakyJsonModel(payload: unknown, failures: number): MockLanguageModelV4 {
+  let calls = 0;
+  return new MockLanguageModelV4({
+    modelId: "mock-flaky",
+    doGenerate: async () => {
+      calls++;
+      if (calls <= failures)
+        throw new APICallError({
+          message: "Failed to validate JSON",
+          url: "http://mock",
+          requestBodyValues: {},
+          statusCode: 400,
+          responseBody: '{"error":{"code":"json_validate_failed","failed_generation":""}}',
+          isRetryable: false,
+        });
+      return {
+        content: [{ type: "text", text: JSON.stringify(payload) }],
+        finishReason: { unified: "stop", raw: "stop" },
+        usage,
+        warnings: [],
+      };
+    },
+  });
+}
+
 export function candidate(
   model: MockLanguageModelV4,
   provider: LlmCandidate["provider"] = "gemini",

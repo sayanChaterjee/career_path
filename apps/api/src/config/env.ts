@@ -19,7 +19,7 @@ const EnvSchema = z.object({
   DATA_RAW_DIR: optional(z.string()),
   EXTRACTION_MODE: z.enum(["llm", "keyword", "hybrid"]).default("hybrid"),
   EXTRACTION_CONCURRENCY: z.coerce.number().int().positive().default(2),
-  EXTRACTION_RATE_PER_MINUTE: z.coerce.number().int().positive().default(10),
+  EXTRACTION_RATE_PER_MINUTE: z.coerce.number().int().positive().default(5),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
   LLM_PROVIDERS: z
     .string()
@@ -35,6 +35,7 @@ const EnvSchema = z.object({
   GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
   GROQ_API_KEY: optional(z.string()),
   GROQ_MODEL: z.string().default("openai/gpt-oss-20b"),
+  GROQ_REASONING_EFFORT: z.enum(["none", "default", "low", "medium", "high"]).default("low"),
   OLLAMA_BASE_URL: optional(z.url()),
   OLLAMA_MODEL: z.string().default("qwen3:4b"),
   TRIGRAM_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.6),

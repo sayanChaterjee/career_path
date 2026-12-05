@@ -34,6 +34,7 @@ type CaseResult = {
   ms: number;
   tokens: number;
   degraded: boolean;
+  llmErrors: string[];
   error?: string;
 };
 
@@ -111,6 +112,31 @@ function score(c: Case, gold: GoldItem[], result: PipelineResult, ms: number): C
     ms,
     tokens: (result.llm?.usage.inputTokens ?? 0) + (result.llm?.usage.outputTokens ?? 0),
     degraded: result.stats.degraded,
+    llmErrors: result.llmErrors,
+  };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function tokenPacer(perMinute: number) {
+  const spent: { at: number; tokens: number }[] = [];
+  let estimate = 4000;
+  return {
+    async wait() {
+      if (perMinute <= 0) return;
+      for (;;) {
+        const now = Date.now();
+        while (spent.length && now - spent[0]!.at > 60_000) spent.shift();
+        const used = spent.reduce((n, s) => n + s.tokens, 0);
+        if (used + estimate <= perMinute || spent.length === 0) return;
+        await sleep(spent[0]!.at + 60_000 - now + 250);
+      }
+    },
+    record(tokens: number) {
+      if (tokens <= 0) return;
+      spent.push({ at: Date.now(), tokens });
+      estimate = Math.max(estimate, tokens);
+    },
   };
 }
 
@@ -163,6 +189,7 @@ async function main() {
   const args = process.argv.slice(2);
   const modeArg = args.find((a) => a.startsWith("--modes="))?.split("=")[1] ?? "keyword,llm,hybrid";
   const write = args.includes("--write");
+  const tpmArg = args.find((a) => a.startsWith("--tpm="))?.split("=")[1];
   const repoRoot = resolve(process.cwd(), "../..");
 
   const handle = createDb(env.DATABASE_URL, { max: 2 });
@@ -180,6 +207,9 @@ async function main() {
     vectorMin: env.VECTOR_MATCH_MIN,
   });
   const dictionary = loadDictionary(handle.db);
+  const pacer = tokenPacer(
+    tpmArg !== undefined ? Number(tpmArg) : llm[0]?.provider === "groq" ? 7000 : 0,
+  );
 
   const modes = modeArg
     .split(",")
@@ -193,17 +223,33 @@ async function main() {
     }
     const results: CaseResult[] = [];
     for (const c of cases) {
-      const start = performance.now();
       try {
-        const result = await runPipeline(prepareText(c.text), {
-          mode,
-          llm,
-          llmTimeoutMs: env.LLM_TIMEOUT_MS,
-          dictionary: () => dictionary,
-          matcher,
-          allowKeywordFallback: false,
-        });
-        results.push(score(c, gold.get(c.id)!, result, Math.round(performance.now() - start)));
+        let result: PipelineResult | undefined;
+        let ms = 0;
+        for (let attempt = 1; !result; attempt++) {
+          if (mode !== "keyword") await pacer.wait();
+          const start = performance.now();
+          const run = await runPipeline(prepareText(c.text), {
+            mode,
+            llm,
+            llmTimeoutMs: env.LLM_TIMEOUT_MS,
+            dictionary: () => dictionary,
+            matcher,
+            allowKeywordFallback: false,
+          }).catch((err: unknown) => {
+            if (attempt >= 3) throw err;
+            console.log(
+              `  ${c.id}: ${err instanceof Error ? err.message : String(err)}; retrying in 60 s`,
+            );
+            return undefined;
+          });
+          ms = Math.round(performance.now() - start);
+          if (run) {
+            pacer.record((run.llm?.usage.inputTokens ?? 0) + (run.llm?.usage.outputTokens ?? 0));
+            result = run;
+          } else await sleep(60_000);
+        }
+        results.push(score(c, gold.get(c.id)!, result, ms));
       } catch (err) {
         results.push({
           id: c.id,
@@ -220,6 +266,7 @@ async function main() {
           ms: 0,
           tokens: 0,
           degraded: false,
+          llmErrors: [],
           error: err instanceof Error ? err.message : String(err),
         });
       }
@@ -227,10 +274,11 @@ async function main() {
     const summary = summarize(results);
     report.push({ mode, summary, results });
     console.log(
-      `${mode.padEnd(8)} P ${pct(summary.precision)}  R ${pct(summary.recall)}  F1 ${pct(summary.f1)}  coverage ${pct(summary.coverage)}  e2e recall ${pct(summary.endToEndRecall)}  p50 ${summary.p50} ms  errors ${summary.errors}`,
+      `${mode.padEnd(8)} P ${pct(summary.precision)}  R ${pct(summary.recall)}  F1 ${pct(summary.f1)}  coverage ${pct(summary.coverage)}  e2e recall ${pct(summary.endToEndRecall)}  p50 ${summary.p50} ms  errors ${summary.errors}  degraded ${summary.degraded}`,
     );
     for (const r of results) {
       if (r.error) console.log(`  ${r.id}: ERROR ${r.error}`);
+      else if (r.degraded) console.log(`  ${r.id}: DEGRADED ${r.llmErrors.join("; ")}`);
       else if (!r.private) {
         console.log(`  ${r.id}: tp ${r.tp} fp ${r.fp} fn ${r.fn}`);
         if (r.falsePositives.length) console.log(`    FP: ${r.falsePositives.join("; ")}`);
@@ -250,11 +298,11 @@ async function main() {
       "",
       "Precision and recall count only gold skills the taxonomy contains. Coverage is the share of gold skills the taxonomy contains; end-to-end recall counts all gold skills.",
       "",
-      "| Mode | Precision | Recall | F1 | Coverage | End-to-end recall | Unsupported quotes | p50 | p95 | Tokens/resume | Errors |",
-      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+      "| Mode | Precision | Recall | F1 | Coverage | End-to-end recall | Unsupported quotes | p50 | p95 | Tokens/resume | Errors | Degraded |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
       ...report.map(
         ({ mode, summary: s }) =>
-          `| ${mode} | ${pct(s.precision)} | ${pct(s.recall)} | ${pct(s.f1)} | ${pct(s.coverage)} | ${pct(s.endToEndRecall)} | ${s.unsupportedQuotes === null ? "n/a" : pct(s.unsupportedQuotes)} | ${s.p50} ms | ${s.p95} ms | ${s.tokens} | ${s.errors} |`,
+          `| ${mode} | ${pct(s.precision)} | ${pct(s.recall)} | ${pct(s.f1)} | ${pct(s.coverage)} | ${pct(s.endToEndRecall)} | ${s.unsupportedQuotes === null ? "n/a" : pct(s.unsupportedQuotes)} | ${s.p50} ms | ${s.p95} ms | ${s.tokens} | ${s.errors} | ${s.degraded} |`,
       ),
       "",
       ...report.flatMap(({ mode, results }) => [

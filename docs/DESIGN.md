@@ -49,7 +49,7 @@ with personal data removed before any LLM call.
 | ------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- |
 | 0 Foundation        | Monorepo, local infra, health, CI                                                 | **Done** (2026-12-04), deploy spikes deferred       |
 | 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04), role and move review pending |
-| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05), LLM eval needs a key         |
+| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05)                               |
 | 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | Next                                                |
 | 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval                                   |                                                     |
 | 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               |                                                     |
@@ -184,7 +184,20 @@ labels pinned to exact taxonomy labels (an `A|B` entry accepts duplicates such a
 "Cascading Style Sheets"; a `!` entry is a skill the taxonomy does not have). Results are in
 [extraction-eval.md](extraction-eval.md).
 
-Keyword baseline: precision 85.9 %, recall 89.7 % on skills the taxonomy has.
+| Mode    | Precision | Recall | F1     | p50   |
+| ------- | --------- | ------ | ------ | ----- |
+| keyword | 85.9 %    | 89.7 % | 87.8 % | 1 ms  |
+| llm     | 96.5 %    | 80.1 % | 87.6 % | 1.2 s |
+| hybrid  | 84.8 %    | 94.1 % | 89.2 % | 1.3 s |
+
+LLM: Groq `openai/gpt-oss-20b`, about 1,300 tokens a resume. The LLM alone is the most precise but
+skips skills it judges minor; keywords catch those, so hybrid (the default) has the best recall and
+F1. Hybrid's extra false positives come from keywords ("Set", "server", "UI").
+
+`gpt-oss-20b` at its default reasoning effort returned empty or off-schema JSON (Groq 400
+`json_validate_failed`) on every resume; `GROQ_REASONING_EFFORT=low` fixed it. Groq's validation
+still fails now and then, so a schema failure is retried once on the same provider and counts as
+transient, and `section` is a free string normalised in code instead of an enum.
 
 The first run showed the taxonomy had only 80.8 % of the gold skills: Grafana, Redux, Mockito,
 GitHub Actions, dbt, Databricks and JMeter exist in Wikidata but have no Stack Overflow tag there,

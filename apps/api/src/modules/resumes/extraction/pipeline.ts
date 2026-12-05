@@ -1,6 +1,6 @@
 import type { ResumeStats } from "@careerpath/db";
 import { scanKeywords, type KeywordDictionary } from "./keyword";
-import { extractWithLlm, type LlmCandidate, type LlmResult } from "./llm";
+import { extractWithLlm, normalizeSection, type LlmCandidate, type LlmResult } from "./llm";
 import type { Matcher, MatchTier } from "./matcher";
 import { ExtractionError } from "./parse";
 import { cleanText, fold, locateEvidence, mentionsName, MIN_TEXT_CHARS, redactPii } from "./text";
@@ -144,7 +144,7 @@ export async function runPipeline(
         mention: s.name.trim(),
         evidence: located.quote,
         evidenceStart: located.start,
-        section: s.section,
+        section: normalizeSection(s.section),
         explicit: mentionsName(located.quote, [s.name]),
         source: "llm",
       });

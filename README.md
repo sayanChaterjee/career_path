@@ -62,8 +62,8 @@ npm run data:report         # regenerates docs/taxonomy-review.md
 
 | Result                                               | Count                     |
 | ---------------------------------------------------- | ------------------------- |
-| Skills (ESCO + Wikidata + SO tags + O\*NET + survey) | 18,560                    |
-| Aliases used for matching                            | 112,428                   |
+| Skills (ESCO + Wikidata + SO tags + O\*NET + survey) | 18,784                    |
+| Aliases used for matching                            | 112,779                   |
 | Roles                                                | 46                        |
 | Role-skill links                                     | ~7,800 (~1,550 essential) |
 | Career moves                                         | ~300                      |
@@ -94,6 +94,10 @@ An LLM is optional. Without one, a keyword matcher runs instead and the result i
 `LLM_PROVIDERS` sets the order to try (default `gemini,groq`); a rate-limited or failing provider
 falls through to the next. `EXTRACTION_MODE` is `hybrid` (LLM plus keywords, default), `llm` or
 `keyword`.
+
+Groq's free tier allows about 8,000 tokens a minute and a resume takes about 1,300, so
+`EXTRACTION_RATE_PER_MINUTE` defaults to 5. `GROQ_REASONING_EFFORT=low` (default) is needed
+for `gpt-oss` models to return valid JSON.
 
 Free LLM tiers may use what you send to improve their products. Only use resumes you have consent
 for; personal contact details are removed before any call, but names and employers are not.

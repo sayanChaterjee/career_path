@@ -3,8 +3,9 @@ import {
   buildPrompt,
   configuredModels,
   extractWithLlm,
+  normalizeSection,
 } from "../src/modules/resumes/extraction/llm";
-import { candidate, failingModel, jsonModel } from "./helpers/llm";
+import { candidate, failingModel, flakyJsonModel, jsonModel } from "./helpers/llm";
 
 const extraction = {
   skills: [{ name: "Go", evidence: "ledger service in Go", section: "experience" }],
@@ -39,6 +40,15 @@ describe("extractWithLlm", () => {
     ).rejects.toMatchObject({ code: "llm_failed", retryable: false });
   });
 
+  it("retries the same provider once when its output fails schema validation", async () => {
+    const result = await extractWithLlm([candidate(flakyJsonModel(extraction, 1))], "t");
+    expect(result.extraction).toEqual(extraction);
+    expect(result.attempts).toHaveLength(1);
+    await expect(
+      extractWithLlm([candidate(flakyJsonModel(extraction, 2))], "t"),
+    ).rejects.toMatchObject({ code: "llm_failed", retryable: true });
+  });
+
   it("rejects output that does not fit the schema", async () => {
     const bad = jsonModel({ skills: [{ name: "Go" }], experiences: [] });
     await expect(extractWithLlm([candidate(bad)], "t")).rejects.toMatchObject({
@@ -64,11 +74,20 @@ describe("extractWithLlm", () => {
   });
 });
 
+describe("normalizeSection", () => {
+  it("maps known sections and plural forms, everything else to other", () => {
+    expect(normalizeSection("Experience")).toBe("experience");
+    expect(normalizeSection("project")).toBe("projects");
+    expect(normalizeSection("work history")).toBe("other");
+  });
+});
+
 describe("configuredModels", () => {
   const base = {
     LLM_PROVIDERS: ["gemini", "groq", "ollama"] as ("gemini" | "groq" | "ollama")[],
     GEMINI_MODEL: "g",
     GROQ_MODEL: "q",
+    GROQ_REASONING_EFFORT: "low" as const,
     OLLAMA_MODEL: "o",
   };
 
@@ -85,5 +104,9 @@ describe("configuredModels", () => {
       }).map((m) => m.provider),
     ).toEqual(["groq", "gemini"]);
     expect(configuredModels(base)).toEqual([]);
+  });
+
+  it("passes the Groq reasoning effort to the candidate", () => {
+    expect(configuredModels({ ...base, GROQ_API_KEY: "k" })[0]?.reasoningEffort).toBe("low");
   });
 });
