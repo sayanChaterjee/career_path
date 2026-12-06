@@ -1,54 +1,62 @@
 import { z } from "zod";
 
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  ROLE: z.enum(["api", "worker", "all"]).default("all"),
-  PORT: z.coerce.number().int().positive().default(4000),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  WEB_ORIGIN: z.url().default("http://localhost:3100"),
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    ROLE: z.enum(["api", "worker", "all"]).default("all"),
+    PORT: z.coerce.number().int().positive().default(4000),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+    WEB_ORIGIN: z.url().default("http://localhost:3100"),
+    INTERNAL_API_KEY: optional(z.string().min(32)),
 
-  DATABASE_URL: z.url(),
-  REDIS_QUEUE_URL: z.url(),
-  REDIS_CACHE_URL: z.url(),
+    DATABASE_URL: z.url(),
+    REDIS_QUEUE_URL: z.url(),
+    REDIS_CACHE_URL: z.url(),
 
-  BULLMQ_DRAIN_DELAY_SECONDS: z.coerce.number().int().positive().default(5),
-  BULLMQ_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
+    BULLMQ_DRAIN_DELAY_SECONDS: z.coerce.number().int().positive().default(5),
+    BULLMQ_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
 
-  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+    SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 
-  DATA_RAW_DIR: optional(z.string()),
-  EXTRACTION_MODE: z.enum(["llm", "keyword", "hybrid"]).default("hybrid"),
-  EXTRACTION_CONCURRENCY: z.coerce.number().int().positive().default(2),
-  EXTRACTION_RATE_PER_MINUTE: z.coerce.number().int().positive().default(5),
-  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
-  LLM_PROVIDERS: z
-    .string()
-    .default("gemini,groq")
-    .transform((v) =>
-      v
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.enum(["gemini", "groq", "ollama"]))),
-  GEMINI_API_KEY: optional(z.string()),
-  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
-  GROQ_API_KEY: optional(z.string()),
-  GROQ_MODEL: z.string().default("openai/gpt-oss-20b"),
-  GROQ_REASONING_EFFORT: z.enum(["none", "default", "low", "medium", "high"]).default("low"),
-  OLLAMA_BASE_URL: optional(z.url()),
-  OLLAMA_MODEL: z.string().default("qwen3:4b"),
-  TRIGRAM_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.6),
-  VECTOR_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.82),
+    DATA_RAW_DIR: optional(z.string()),
+    EXTRACTION_MODE: z.enum(["llm", "keyword", "hybrid"]).default("hybrid"),
+    EXTRACTION_CONCURRENCY: z.coerce.number().int().positive().default(2),
+    EXTRACTION_RATE_PER_MINUTE: z.coerce.number().int().positive().default(5),
+    LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
+    LLM_PROVIDERS: z
+      .string()
+      .default("gemini,groq")
+      .transform((v) =>
+        v
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.enum(["gemini", "groq", "ollama"]))),
+    GEMINI_API_KEY: optional(z.string()),
+    GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+    GROQ_API_KEY: optional(z.string()),
+    GROQ_MODEL: z.string().default("openai/gpt-oss-20b"),
+    GROQ_REASONING_EFFORT: z.enum(["none", "default", "low", "medium", "high"]).default("low"),
+    OLLAMA_BASE_URL: optional(z.url()),
+    OLLAMA_MODEL: z.string().default("qwen3:4b"),
+    TRIGRAM_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.6),
+    VECTOR_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.82),
 
-  UPLOAD_MAX_BYTES: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(2 * 1024 * 1024),
-  UPLOADS_PER_HOUR: z.coerce.number().int().positive().default(10),
-  RESUME_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
-});
+    UPLOAD_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(2 * 1024 * 1024),
+    UPLOADS_PER_HOUR: z.coerce.number().int().positive().default(10),
+    RESUME_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+  })
+  .refine((env) => env.NODE_ENV !== "production" || env.ROLE === "worker" || env.INTERNAL_API_KEY, {
+    path: ["INTERNAL_API_KEY"],
+    message: "required in production so only the web app can call the API",
+  });
 
 function optional<T extends z.ZodType>(schema: T) {
   return z.preprocess((v) => (v === "" ? undefined : v), schema.optional());

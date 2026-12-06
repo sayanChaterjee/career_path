@@ -2,9 +2,7 @@ import { join } from "node:path";
 import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 
-loadEnvConfig(join(process.cwd(), "../.."));
-
-const apiUrl = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
+loadEnvConfig(join(process.cwd(), "../.."), process.env.NODE_ENV !== "production", undefined, true);
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -21,9 +19,6 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
-  },
-  async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }];
   },
 };
 

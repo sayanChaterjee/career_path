@@ -177,6 +177,47 @@ hour, and resumes are deleted after 30 days.
 Every error response has the shape `{ "error": { "code", "message", "requestId" } }`, and every
 response carries an `x-request-id` header.
 
+## Deploy
+
+Everything runs on free tiers with no credit card. Put the database, Redis and the API in one
+region (Singapore here).
+
+| Piece               | Service | Setup                                                                              |
+| ------------------- | ------- | ---------------------------------------------------------------------------------- |
+| Web                 | Vercel  | Root directory `apps/web`                                                          |
+| API and worker      | Render  | Docker, Dockerfile `apps/api/Dockerfile`, context `.`, health check `/health/live` |
+| Postgres + pgvector | Neon    | Load from your machine (below)                                                     |
+| Redis               | Upstash | One database for queue and cache, eviction off (BullMQ needs every key kept)       |
+
+The browser only talks to Vercel. `apps/web/src/proxy.ts` forwards `/api/*` to the API with a
+shared `INTERNAL_API_KEY` and the caller's IP; the API answers 404 to anything without the key
+except `/health/live`, and refuses to start in production without one. Generate the key with
+`openssl rand -hex 32` and set the same value on both services.
+
+| Render variable                      | Value                                   |
+| ------------------------------------ | --------------------------------------- |
+| `DATABASE_URL`                       | Neon connection string                  |
+| `REDIS_QUEUE_URL`, `REDIS_CACHE_URL` | Upstash `rediss://` URL (same for both) |
+| `INTERNAL_API_KEY`                   | the shared key                          |
+| `WEB_ORIGIN`                         | the Vercel URL                          |
+| `GROQ_API_KEY`, `LLM_PROVIDERS=groq` | LLM for extraction                      |
+| `BULLMQ_DRAIN_DELAY_SECONDS=30`      | keeps Upstash under its monthly limit   |
+
+| Vercel variable    | Value               |
+| ------------------ | ------------------- |
+| `API_INTERNAL_URL` | the Render URL      |
+| `INTERNAL_API_KEY` | the same shared key |
+
+Load the taxonomy into Neon from a machine that has `data/raw` (it never goes through GitHub):
+
+```bash
+export DATABASE_URL='<neon connection string>'
+npm run db:migrate && npm run data:import && npm run data:embed && npm run data:verify
+```
+
+The Render free tier sleeps after 15 idle minutes, so the first request after that is slow, and
+the embedding model downloads again after each restart.
+
 ## Data attribution
 
 - ESCO v1.2.1 and the ESCO-O\*NET crosswalk, © European Union, reused with attribution.

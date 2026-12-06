@@ -6,6 +6,7 @@ import { pinoHttp } from "pino-http";
 import type { Logger } from "pino";
 import type { Env } from "./config/env";
 import { errorHandler, notFound } from "./lib/errors";
+import { internalOnly } from "./lib/internal";
 import { ownerSession, sameOrigin } from "./lib/owner";
 import { resumeCareerRouter, rolesRouter } from "./modules/career/career.router";
 import type { CareerService } from "./modules/career/career.service";
@@ -14,7 +15,7 @@ import type { HealthProbes } from "./modules/health/health.service";
 import { resumesRouter, type ResumesRouterDeps } from "./modules/resumes/resumes.router";
 
 export interface AppDeps {
-  env: Pick<Env, "ROLE" | "WEB_ORIGIN"> & Partial<Pick<Env, "NODE_ENV">>;
+  env: Pick<Env, "ROLE" | "WEB_ORIGIN"> & Partial<Pick<Env, "NODE_ENV" | "INTERNAL_API_KEY">>;
   logger: Logger;
   probes: HealthProbes;
   resumes?: ResumesRouterDeps;
@@ -39,6 +40,7 @@ export function createApp({ env, logger, probes, resumes, career }: AppDeps): Ex
       autoLogging: { ignore: (req) => req.url?.startsWith("/health") ?? false },
     }),
   );
+  app.use(internalOnly(env.INTERNAL_API_KEY));
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
   if (resumes) {

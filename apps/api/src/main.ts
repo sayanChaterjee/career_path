@@ -5,6 +5,7 @@ import { embedTexts } from "@careerpath/data/embed";
 import { substitutionGroups } from "@careerpath/data/groups";
 import { createApp } from "./app";
 import { loadEnv } from "./config/env";
+import { clientIp } from "./lib/internal";
 import { createLogger } from "./lib/logger";
 import { rateLimit } from "./lib/rate-limit";
 import { createCacheRedis, createQueueRedis } from "./lib/redis";
@@ -96,7 +97,7 @@ if (env.ROLE === "api" || env.ROLE === "all") {
         prefix: "upload",
         limit: env.UPLOADS_PER_HOUR,
         windowSeconds: 3600,
-        key: (req, res) => `${res.locals.ownerHash}:${req.ip}`,
+        key: (req, res) => `${res.locals.ownerHash}:${clientIp(req, res)}`,
       }),
     },
     career,
