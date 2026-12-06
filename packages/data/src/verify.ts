@@ -20,21 +20,40 @@ export interface VerifyOptions {
 const count = async (db: Database, query: ReturnType<typeof sql>) =>
   Number((await db.execute<{ n: number }>(query)).rows[0]?.n ?? 0);
 
-export async function verify(db: Database, { full = true, raw }: VerifyOptions = {}): Promise<Check[]> {
+export async function verify(
+  db: Database,
+  { full = true, raw }: VerifyOptions = {},
+): Promise<Check[]> {
   const checks: Check[] = [];
   const add = (name: string, ok: boolean, detail: string, level: Check["level"] = "error") =>
     checks.push({ name, ok, detail, level });
 
   const latest = (
-    await db.execute<{ status: string }>(sql`select status from data_imports order by id desc limit 1`)
+    await db.execute<{ status: string }>(
+      sql`select status from data_imports order by id desc limit 1`,
+    )
   ).rows[0];
-  add("latest import succeeded", latest?.status === "succeeded", `status=${latest?.status ?? "none"}`);
+  add(
+    "latest import succeeded",
+    latest?.status === "succeeded",
+    `status=${latest?.status ?? "none"}`,
+  );
 
-  const activeSkills = await count(db, sql`select count(*)::int as n from skills where retired_at is null`);
-  const activeRoles = await count(db, sql`select count(*)::int as n from roles where retired_at is null`);
+  const activeSkills = await count(
+    db,
+    sql`select count(*)::int as n from skills where retired_at is null`,
+  );
+  const activeRoles = await count(
+    db,
+    sql`select count(*)::int as n from roles where retired_at is null`,
+  );
   const aliasCount = await count(db, sql`select count(*)::int as n from skill_aliases`);
   if (full) {
-    add("skill count", activeSkills >= 15000 && activeSkills <= 25000, `${activeSkills} active skills`);
+    add(
+      "skill count",
+      activeSkills >= 15000 && activeSkills <= 25000,
+      `${activeSkills} active skills`,
+    );
     add("role count", activeRoles >= 40 && activeRoles <= 60, `${activeRoles} active roles`);
     add("alias count", aliasCount >= 40000, `${aliasCount} aliases`);
   } else {
@@ -82,7 +101,11 @@ export async function verify(db: Database, { full = true, raw }: VerifyOptions =
   for (const [input, expected, kind] of expectations) {
     const hit = await resolveSkill(db, input);
     const ok = !!hit && hit.label === expected && (!kind || hit.kind === kind);
-    add(`"${input}" resolves to ${expected}`, ok, hit ? `${hit.label} (${hit.kind}, via ${hit.source})` : "no match");
+    add(
+      `"${input}" resolves to ${expected}`,
+      ok,
+      hit ? `${hit.label} (${hit.kind}, via ${hit.source})` : "no match",
+    );
   }
 
   const backendEssential = (
@@ -94,11 +117,21 @@ export async function verify(db: Database, { full = true, raw }: VerifyOptions =
   ).rows.map((r) => r.label);
   const mustHave = full ? ["SQL", "PostgreSQL", "Docker", "REST"] : ["SQL"];
   const missing = mustHave.filter((m) => !backendEssential.includes(m));
-  add("backend developer essentials are realistic", missing.length === 0, missing.length ? `missing ${missing.join(", ")}` : `${backendEssential.length} essentials`);
+  add(
+    "backend developer essentials are realistic",
+    missing.length === 0,
+    missing.length ? `missing ${missing.join(", ")}` : `${backendEssential.length} essentials`,
+  );
 
   if (full) {
-    const noisy = backendEssential.filter((l) => /photoshop|excel|powerpoint|technical drawing/i.test(l));
-    add("backend developer essentials exclude office/drawing noise", noisy.length === 0, noisy.join(", ") || "clean");
+    const noisy = backendEssential.filter((l) =>
+      /photoshop|excel|powerpoint|technical drawing/i.test(l),
+    );
+    add(
+      "backend developer essentials exclude office/drawing noise",
+      noisy.length === 0,
+      noisy.join(", ") || "clean",
+    );
   }
 
   const unreachable = (
@@ -123,7 +156,85 @@ export async function verify(db: Database, { full = true, raw }: VerifyOptions =
     full ? "error" : "warning",
   );
 
-  const selfLoops = await count(db, sql`select count(*)::int as n from role_transitions where from_role_id = to_role_id`);
+  if (full) {
+    const grouped = (
+      await db.execute<{ label: string; grp: string | null }>(sql`
+        select s.label, s.substitution_group as grp from skills s
+        where s.retired_at is null and s.label in ('Python (computer programming)', 'PostgreSQL', 'Amazon Web Services', 'React')
+        order by s.label
+      `)
+    ).rows;
+    const expectedGroups: Record<string, string> = {
+      "Amazon Web Services": "cloud_provider",
+      PostgreSQL: "relational_database",
+      "Python (computer programming)": "general_purpose_language",
+      React: "frontend_framework",
+    };
+    const wrong = Object.entries(expectedGroups).filter(
+      ([label, grp]) => !grouped.some((g) => g.label === label && g.grp === grp),
+    );
+    add(
+      "substitution groups are applied",
+      wrong.length === 0,
+      wrong.length
+        ? `wrong: ${wrong.map(([l]) => l).join(", ")}`
+        : "Python, PostgreSQL, AWS, React",
+    );
+
+    const pythonBroader = await count(
+      db,
+      sql`select count(*)::int as n from skill_broader sb
+        join skills n on n.id = sb.skill_id join skills b on b.id = sb.broader_id
+        where n.label = 'Python (computer programming)' and b.label = 'computer programming'`,
+    );
+    const broaderTotal = await count(db, sql`select count(*)::int as n from skill_broader`);
+    add(
+      "ESCO skill hierarchy is loaded",
+      pythonBroader === 1 && broaderTotal >= 3000,
+      `${broaderTotal} links; Python → computer programming ${pythonBroader === 1 ? "present" : "missing"}`,
+    );
+  }
+
+  if (full) {
+    const sqlFromPostgres = await count(
+      db,
+      sql`select count(*)::int as n from skill_broader sb
+        join skills n on n.id = sb.skill_id join skills b on b.id = sb.broader_id
+        where n.label = 'PostgreSQL' and b.label = 'SQL'`,
+    );
+    add(
+      "substitution groups add implied skills",
+      sqlFromPostgres === 1,
+      sqlFromPostgres === 1 ? "PostgreSQL → SQL present" : "PostgreSQL → SQL missing",
+    );
+  }
+
+  const titleStats = (
+    await db.execute<{ roles: number; without: number; titles: number; unembedded: number }>(sql`
+      select count(distinct r.id)::int as roles,
+             count(distinct r.id) filter (where t.id is null)::int as without,
+             count(t.id)::int as titles,
+             count(t.id) filter (where t.embedding is null)::int as unembedded
+      from roles r left join role_titles t on t.role_id = r.id
+      where r.retired_at is null
+    `)
+  ).rows[0]!;
+  add(
+    "every role has job titles",
+    titleStats.without === 0,
+    `${titleStats.titles} titles; ${titleStats.without} roles without`,
+  );
+  add(
+    "every role title has an embedding",
+    titleStats.unembedded === 0,
+    `${titleStats.titles - titleStats.unembedded}/${titleStats.titles} embedded (run data:embed)`,
+    "warning",
+  );
+
+  const selfLoops = await count(
+    db,
+    sql`select count(*)::int as n from role_transitions where from_role_id = to_role_id`,
+  );
   add("no self-loop transitions", selfLoops === 0, `${selfLoops} self-loops`);
 
   const embedded = await count(
@@ -144,7 +255,8 @@ export async function verify(db: Database, { full = true, raw }: VerifyOptions =
 async function crosswalkCheck(db: Database, raw: string): Promise<Check> {
   const path = CROSSWALK.path(raw);
   const name = "role mappings agree with the ESCO-O*NET crosswalk";
-  if (!(await exists(path))) return { name, ok: false, detail: "crosswalk not downloaded", level: "warning" };
+  if (!(await exists(path)))
+    return { name, ok: false, detail: "crosswalk not downloaded", level: "warning" };
 
   const pairs = new Set<string>();
   const covered = new Set<string>();
@@ -157,7 +269,8 @@ async function crosswalkCheck(db: Database, raw: string): Promise<Check> {
       covered.add(uri);
     }
   }
-  if (pairs.size === 0) return { name, ok: false, detail: "could not parse crosswalk", level: "warning" };
+  if (pairs.size === 0)
+    return { name, ok: false, detail: "could not parse crosswalk", level: "warning" };
 
   const rows = (
     await db.execute<{ slug: string; esco: string[]; onet: string[] }>(

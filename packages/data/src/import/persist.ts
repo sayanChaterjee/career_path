@@ -3,14 +3,26 @@ import { schema, type Database } from "@careerpath/db";
 import { chunk } from "../lib/files";
 import type { BuiltTaxonomy } from "./build";
 
-const { skills, skillAliases, roles, roleSkills, roleTransitions, graphVersions } = schema;
+const {
+  skills,
+  skillAliases,
+  skillBroader,
+  roles,
+  roleTitles,
+  roleSkills,
+  roleTransitions,
+  graphVersions,
+} = schema;
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const BATCH = 1000;
 
 async function upsertSkills(tx: Tx, built: BuiltTaxonomy): Promise<Map<string, number>> {
-  await tx.update(skills).set({ wikidataId: null }).where(sql`${skills.wikidataId} is not null`);
+  await tx
+    .update(skills)
+    .set({ wikidataId: null })
+    .where(sql`${skills.wikidataId} is not null`);
 
   const ids = new Map<string, number>();
   for (const batch of chunk(built.skills, BATCH)) {
@@ -28,6 +40,7 @@ async function upsertSkills(tx: Tx, built: BuiltTaxonomy): Promise<Map<string, n
           stackoverflowTag: sql`excluded.stackoverflow_tag`,
           reuseLevel: sql`excluded.reuse_level`,
           isDigital: sql`excluded.is_digital`,
+          substitutionGroup: sql`excluded.substitution_group`,
           retiredAt: sql`null`,
           updatedAt: sql`now()`,
         },
@@ -48,7 +61,7 @@ async function upsertSkills(tx: Tx, built: BuiltTaxonomy): Promise<Map<string, n
 async function upsertRoles(tx: Tx, built: BuiltTaxonomy): Promise<Map<string, number>> {
   const rows = await tx
     .insert(roles)
-    .values(built.roles)
+    .values(built.roles.map(({ titles: _titles, ...r }) => r))
     .onConflictDoUpdate({
       target: roles.slug,
       set: {
@@ -76,7 +89,10 @@ async function upsertRoles(tx: Tx, built: BuiltTaxonomy): Promise<Map<string, nu
   return ids;
 }
 
-export async function persistTaxonomy(db: Database, built: BuiltTaxonomy): Promise<{ graphVersion: number }> {
+export async function persistTaxonomy(
+  db: Database,
+  built: BuiltTaxonomy,
+): Promise<{ graphVersion: number }> {
   return db.transaction(async (tx) => {
     const skillIds = await upsertSkills(tx, built);
     const id = (key: string) => {
@@ -98,12 +114,30 @@ export async function persistTaxonomy(db: Database, built: BuiltTaxonomy): Promi
       );
     }
 
+    await tx.delete(skillBroader);
+    for (const batch of chunk(built.skillBroader, BATCH)) {
+      await tx
+        .insert(skillBroader)
+        .values(batch.map((b) => ({ skillId: id(b.skillKey), broaderId: id(b.broaderKey) })));
+    }
+
     const roleIds = await upsertRoles(tx, built);
     const roleId = (slug: string) => {
       const v = roleIds.get(slug);
       if (v === undefined) throw new Error(`no id for role ${slug}`);
       return v;
     };
+
+    await tx.delete(roleTitles);
+    const titleRows = built.roles.flatMap((r) =>
+      r.titles.map((t) => ({
+        roleId: roleId(r.slug),
+        title: t.title,
+        titleNormalized: t.titleNormalized,
+        source: t.source,
+      })),
+    );
+    for (const batch of chunk(titleRows, BATCH)) await tx.insert(roleTitles).values(batch);
 
     await tx.delete(roleSkills);
     for (const batch of chunk(built.roleSkills, BATCH)) {

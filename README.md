@@ -67,6 +67,9 @@ npm run data:report         # regenerates docs/taxonomy-review.md
 | Roles                                                | 46                        |
 | Role-skill links                                     | ~7,800 (~1,550 essential) |
 | Career moves                                         | ~300                      |
+| Job titles for roles (seed + ESCO)                   | 462                       |
+| Substitution groups / skills in them                 | 22 / 114                  |
+| Skill hierarchy links (ESCO + implied)               | ~6,550                    |
 
 How a role's skills are scored, and why, is in [docs/DESIGN.md](docs/DESIGN.md#taxonomy).
 
@@ -135,17 +138,36 @@ docker run --rm -p 4000:4000 --env-file .env -e ROLE=all careerpath-api
 Note: inside a container, `localhost` is the container itself. Point `DATABASE_URL` and the
 Redis URLs at reachable hosts (or use `--network host` on Linux).
 
+## Skill gap and career paths
+
+```bash
+npm run eval:career -- --write   # needs data/private/career-histories.json; writes docs/career-eval.md
+```
+
+The gap groups a role's alternatives ("a relational database: PostgreSQL, MySQL, ...") so one is
+enough, counts a narrower skill towards a broader one (Spring Boot shows "web services"), and
+gives partial credit for an unlisted skill from the same group. Paths come from a recursive SQL
+query over the career moves (p50 under 3 ms). How it was measured is in
+[docs/career-eval.md](docs/career-eval.md); the design is in [docs/DESIGN.md](docs/DESIGN.md#gap-and-paths).
+
 ## API
 
-| Method | Path                  | Purpose                                                                                                             |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/health/live`        | Liveness: the process is up (never touches dependencies)                                                            |
-| GET    | `/health`             | Readiness: Postgres and both Redis; `503` if any are down                                                           |
-| POST   | `/resumes`            | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded |
-| GET    | `/resumes`            | Your recent resumes                                                                                                 |
-| GET    | `/resumes/:id`        | Status, skills with evidence, unmatched mentions, jobs                                                              |
-| GET    | `/resumes/:id/events` | Server-sent events: one `status` event per change, closes when done                                                 |
-| DELETE | `/resumes/:id`        | Delete the resume and everything extracted from it                                                                  |
+| Method | Path                            | Purpose                                                                                                             |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health/live`                  | Liveness: the process is up (never touches dependencies)                                                            |
+| GET    | `/health`                       | Readiness: Postgres and both Redis; `503` if any are down                                                           |
+| POST   | `/resumes`                      | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded |
+| GET    | `/resumes`                      | Your recent resumes                                                                                                 |
+| GET    | `/resumes/:id`                  | Status, skills with evidence, unmatched mentions, jobs                                                              |
+| GET    | `/resumes/:id/events`           | Server-sent events: one `status` event per change, closes when done                                                 |
+| DELETE | `/resumes/:id`                  | Delete the resume and everything extracted from it                                                                  |
+| GET    | `/resumes/:id/fit`              | Every role ranked by how well the resume fits it                                                                    |
+| GET    | `/resumes/:id/gap?role=`        | The role's requirements, each met, transferable or missing, with the resume skills that show it                     |
+| GET    | `/resumes/:id/next-roles?from=` | Likely next roles from the current role (inferred from the latest job title if `from` is left out)                  |
+| GET    | `/resumes/:id/paths?to=&from=`  | Top 3 paths to a target role, ranked with the skill gap of each step                                                |
+| GET    | `/roles`                        | The 46 roles                                                                                                        |
+| GET    | `/roles/:slug`                  | A role's grouped requirements, expected practices and next moves                                                    |
+| GET    | `/paths?from=&to=`              | Top 3 paths between two roles by transition strength                                                                |
 
 Through the web app these are under `/api/...`. Resumes belong to an anonymous, HttpOnly
 `cp_owner` cookie until accounts exist; another cookie gets `404`. Uploads are limited to 10 an

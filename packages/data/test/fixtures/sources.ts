@@ -36,6 +36,11 @@ export function fixtureSources(): SourceData {
         ["software architect", O("arch")],
         ["software tester", O("qa")],
       ]),
+      occupationAltLabels: new Map([
+        [O("dev"), ["programmer", "software engineer"]],
+        [O("arch"), ["solution architect"]],
+        [O("qa"), ["software engineer", "tester"]],
+      ]),
       occupationSkills: new Map([
         [
           O("dev"),
@@ -50,6 +55,11 @@ export function fixtureSources(): SourceData {
         [O("qa"), [{ skillUri: E("test"), relation: "essential" as const }]],
       ]),
       occupationBroader: [],
+      skillBroader: [
+        { narrower: E("py"), broader: E("prog") },
+        { narrower: E("pg"), broader: E("sql") },
+        { narrower: E("py"), broader: E("missing") },
+      ],
     },
     onet: {
       titles: new Map([
@@ -67,7 +77,11 @@ export function fixtureSources(): SourceData {
             { name: "Adobe Photoshop", category: "Graphics or photo imaging software", hot: true },
             { name: "Microsoft Excel", category: "Spreadsheet software", hot: true },
             { name: "Obscure Tool", category: "Development environment software", hot: false },
-            { name: "Fancy Build Server software", category: "Development environment software", hot: true },
+            {
+              name: "Fancy Build Server software",
+              category: "Development environment software",
+              hot: true,
+            },
           ],
         ],
       ]),
@@ -80,7 +94,12 @@ export function fixtureSources(): SourceData {
     wikidata: [
       { id: "Q192490", label: "PostgreSQL", aliases: [], stackoverflowTag: "postgresql" },
       { id: "Q21447895", label: "TensorFlow", aliases: [], stackoverflowTag: "tensorflow" },
-      { id: "Q15206305", label: "Docker", aliases: ["Docker software"], stackoverflowTag: "docker" },
+      {
+        id: "Q15206305",
+        label: "Docker",
+        aliases: ["Docker software"],
+        stackoverflowTag: "docker",
+      },
       { id: "Q186055", label: "Git", aliases: [], stackoverflowTag: "git" },
       { id: "Q749568", label: "REST", aliases: [], stackoverflowTag: "rest" },
       { id: "Q22661306", label: "Kubernetes", aliases: ["K8s"], stackoverflowTag: "kubernetes" },
@@ -104,16 +123,48 @@ export function fixtureSources(): SourceData {
       ]),
     },
     stackoverflow: [
-      { name: "postgresql", count: 9000, excerpt: "PostgreSQL is an open-source relational database." },
-      { name: "grafana", count: 5000, excerpt: "Grafana is an open-source web application for dashboards." },
-      { name: "jmeter", count: 4000, excerpt: "Apache JMeter is an open source Java application for load tests." },
-      { name: "postgres", count: 3000, excerpt: "Postgres is a nickname for the PostgreSQL database server." },
+      {
+        name: "postgresql",
+        count: 9000,
+        excerpt: "PostgreSQL is an open-source relational database.",
+      },
+      {
+        name: "grafana",
+        count: 5000,
+        excerpt: "Grafana is an open-source web application for dashboards.",
+      },
+      {
+        name: "jmeter",
+        count: 4000,
+        excerpt: "Apache JMeter is an open source Java application for load tests.",
+      },
+      {
+        name: "postgres",
+        count: 3000,
+        excerpt: "Postgres is a nickname for the PostgreSQL database server.",
+      },
       { name: "string", count: 8000, excerpt: "A string is a finite sequence of symbols." },
-      { name: "grafana-7", count: 900, excerpt: "Grafana 7 is a version of the Grafana application." },
+      {
+        name: "grafana-7",
+        count: 900,
+        excerpt: "Grafana 7 is a version of the Grafana application.",
+      },
       { name: "mlflow", count: 700, excerpt: null },
-      { name: "transformers", count: 650, excerpt: "Transformers is a Python library of NLP models." },
-      { name: "react-postgresql", count: 600, excerpt: "For questions about using PostgreSQL from React." },
-      { name: "labview", count: 550, excerpt: "LabVIEW is a graphical programming platform from National Instruments." },
+      {
+        name: "transformers",
+        count: 650,
+        excerpt: "Transformers is a Python library of NLP models.",
+      },
+      {
+        name: "react-postgresql",
+        count: 600,
+        excerpt: "For questions about using PostgreSQL from React.",
+      },
+      {
+        name: "labview",
+        count: 550,
+        excerpt: "LabVIEW is a graphical programming platform from National Instruments.",
+      },
     ],
   };
 }
@@ -171,6 +222,10 @@ export function fixtureSeeds(): Seeds {
     aliases: [
       { alias: "Postgres", skill: "PostgreSQL" },
       { alias: "AWS", skill: "Amazon Web Services" },
+    ],
+    groups: [
+      { slug: "relational_database", label: "a relational database", skills: ["PostgreSQL"] },
+      { slug: "container", label: "a container tool", skills: ["Docker", "Kubernetes"] },
     ],
   };
 }

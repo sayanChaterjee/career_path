@@ -25,6 +25,7 @@ export interface SkillRecord {
   stackoverflowTag: string | null;
   reuseLevel: string | null;
   isDigital: boolean;
+  substitutionGroup: string | null;
 }
 
 export interface AliasRecord {
@@ -45,6 +46,7 @@ export interface RoleRecord {
   escoOccupationUris: string[];
   onetSocCodes: string[];
   surveyRoles: string[];
+  titles: { title: string; titleNormalized: string; source: "seed" | "esco" }[];
 }
 
 export interface RoleSkillRecord {
@@ -63,8 +65,14 @@ export interface TransitionRecord {
   sources: string[];
 }
 
+export interface SkillBroaderRecord {
+  skillKey: string;
+  broaderKey: string;
+}
+
 export interface BuiltTaxonomy {
   skills: SkillRecord[];
+  skillBroader: SkillBroaderRecord[];
   aliases: AliasRecord[];
   roles: RoleRecord[];
   roleSkills: RoleSkillRecord[];
@@ -168,10 +176,19 @@ class SkillIndex {
     if (normalized.length === 0 || normalized.length > 200) return;
     const perSkill = this.aliases.get(key) ?? new Map<string, AliasRecord>();
     const prev = perSkill.get(normalized);
-    if (prev && (prev.confidence > confidence || SOURCE_PRIORITY[prev.source] >= SOURCE_PRIORITY[source])) {
+    if (
+      prev &&
+      (prev.confidence > confidence || SOURCE_PRIORITY[prev.source] >= SOURCE_PRIORITY[source])
+    ) {
       return;
     }
-    perSkill.set(normalized, { sourceKey: key, alias, aliasNormalized: normalized, source, confidence });
+    perSkill.set(normalized, {
+      sourceKey: key,
+      alias,
+      aliasNormalized: normalized,
+      source,
+      confidence,
+    });
     this.aliases.set(key, perSkill);
 
     const list = (this.byAlias.get(normalized) ?? []).filter((c) => c.key !== key);
@@ -191,7 +208,8 @@ class SkillIndex {
     const list = this.byAlias.get(normalized);
     if (!list || list.length === 0) return undefined;
     return [...list].sort(
-      (a, b) => b.confidence - a.confidence || b.priority - a.priority || a.key.localeCompare(b.key),
+      (a, b) =>
+        b.confidence - a.confidence || b.priority - a.priority || a.key.localeCompare(b.key),
     )[0]?.key;
   }
 
@@ -201,7 +219,8 @@ class SkillIndex {
     );
     if (list.length === 0) return undefined;
     return [...list].sort(
-      (a, b) => b.confidence - a.confidence || b.priority - a.priority || a.key.localeCompare(b.key),
+      (a, b) =>
+        b.confidence - a.confidence || b.priority - a.priority || a.key.localeCompare(b.key),
     )[0]?.key;
   }
 
@@ -221,6 +240,7 @@ function technologyFrom(sourceKey: string, label: string): SkillRecord {
     stackoverflowTag: null,
     reuseLevel: null,
     isDigital: true,
+    substitutionGroup: null,
   };
 }
 
@@ -247,6 +267,7 @@ export function buildTaxonomy(
       stackoverflowTag: null,
       reuseLevel: s.reuseLevel || null,
       isDigital,
+      substitutionGroup: null,
     });
     for (const alt of s.altLabels) index.addAlias(key, alt, "esco_alt", 0.8);
     for (const hidden of s.hiddenLabels) index.addAlias(key, hidden, "esco_hidden", 0.6);
@@ -275,13 +296,18 @@ export function buildTaxonomy(
       bump("wikidata_duplicate_labels");
     } else {
       key = `wd:${item.id}`;
-      index.addSkill({ ...technologyFrom(key, item.label), wikidataId: item.id, stackoverflowTag: item.stackoverflowTag });
+      index.addSkill({
+        ...technologyFrom(key, item.label),
+        wikidataId: item.id,
+        stackoverflowTag: item.stackoverflowTag,
+      });
       bump("wikidata_technologies");
     }
     wikidataByBase.set(base, key);
     index.addAlias(key, item.label, "wikidata", 0.95);
     for (const alias of item.aliases) index.addAlias(key, alias, "wikidata", 0.9);
-    if (item.stackoverflowTag) index.addAlias(key, item.stackoverflowTag.replace(/-/g, " "), "wikidata", 0.85);
+    if (item.stackoverflowTag)
+      index.addAlias(key, item.stackoverflowTag.replace(/-/g, " "), "wikidata", 0.85);
   }
 
   const deferredAliases: typeof seeds.aliases = [];
@@ -291,11 +317,14 @@ export function buildTaxonomy(
     else deferredAliases.push(seed);
   }
 
-  const wikidataTags = new Set(sources.wikidata.map((w) => w.stackoverflowTag).filter((t) => t !== null));
+  const wikidataTags = new Set(
+    sources.wikidata.map((w) => w.stackoverflowTag).filter((t) => t !== null),
+  );
   const tagNames = new Set(sources.stackoverflow.map((t) => t.name));
   for (const tag of sources.stackoverflow) {
     if (wikidataTags.has(tag.name)) continue;
-    if (isVersionTag(tag.name) && tagNames.has(tag.name.replace(/-?(\d+(\.\d+)*|\d+\.x)$/, ""))) continue;
+    if (isVersionTag(tag.name) && tagNames.has(tag.name.replace(/-?(\d+(\.\d+)*|\d+\.x)$/, "")))
+      continue;
     const derived = deriveTagSkill(tag);
     if (!derived) {
       bump(tag.excerpt === null ? "so_without_excerpt" : "so_skipped");
@@ -326,7 +355,6 @@ export function buildTaxonomy(
     for (const alias of derived.aliases) index.addAlias(key, alias, "stackoverflow", 0.85);
   }
 
-
   const resolveOrCreate = (name: string, source: "onet" | "survey") => {
     const found = index.resolve(name);
     if (found) {
@@ -356,10 +384,12 @@ export function buildTaxonomy(
       return uri;
     });
     for (const code of seed.onet) {
-      if (!sources.onet.titles.has(code)) throw new Error(`role ${seed.slug}: O*NET code ${code} not found`);
+      if (!sources.onet.titles.has(code))
+        throw new Error(`role ${seed.slug}: O*NET code ${code} not found`);
     }
     for (const name of seed.survey) {
-      if (!surveyRoleNames.has(name)) throw new Error(`role ${seed.slug}: survey role "${name}" not found`);
+      if (!surveyRoleNames.has(name))
+        throw new Error(`role ${seed.slug}: survey role "${name}" not found`);
     }
 
     roles.push({
@@ -372,6 +402,7 @@ export function buildTaxonomy(
       escoOccupationUris: escoUris,
       onetSocCodes: seed.onet,
       surveyRoles: seed.survey,
+      titles: [],
     });
 
     const evidence = new Map<string, Record<string, number>>();
@@ -385,7 +416,8 @@ export function buildTaxonomy(
     for (const name of seed.survey) {
       const usage = sources.survey.roles.get(name)!;
       surveyUsage.respondents += usage.respondents;
-      for (const [tech, n] of usage.counts) surveyUsage.counts.set(tech, (surveyUsage.counts.get(tech) ?? 0) + n);
+      for (const [tech, n] of usage.counts)
+        surveyUsage.counts.set(tech, (surveyUsage.counts.get(tech) ?? 0) + n);
     }
     const hasSurvey = surveyUsage.respondents >= options.surveyMinRespondents;
 
@@ -451,6 +483,49 @@ export function buildTaxonomy(
     index.addAlias(key, seed.alias, "manual", 1);
   }
 
+  for (const group of seeds.groups ?? []) {
+    for (const name of group.skills) {
+      const key = index.resolve(name);
+      if (!key) throw new Error(`substitution group ${group.slug}: skill "${name}" not found`);
+      const skill = index.skills.get(key)!;
+      if (skill.substitutionGroup && skill.substitutionGroup !== group.slug) {
+        throw new Error(
+          `substitution group ${group.slug}: "${name}" is already in ${skill.substitutionGroup}`,
+        );
+      }
+      skill.substitutionGroup = group.slug;
+      bump("grouped_skills");
+    }
+  }
+
+  const skillBroader: SkillBroaderRecord[] = [];
+  for (const group of seeds.groups ?? []) {
+    for (const implied of group.implies ?? []) {
+      const broaderKey = index.resolve(implied);
+      if (!broaderKey) {
+        throw new Error(`substitution group ${group.slug}: implied skill "${implied}" not found`);
+      }
+      for (const name of group.skills) {
+        const skillKey = index.resolve(name)!;
+        if (skillKey !== broaderKey) skillBroader.push({ skillKey, broaderKey });
+      }
+    }
+  }
+  stats.implied_links = skillBroader.length;
+  for (const rel of sources.esco.skillBroader) {
+    const skillKey = `esco:${rel.narrower}`;
+    const broaderKey = `esco:${rel.broader}`;
+    if (skillKey === broaderKey || !index.skills.has(skillKey) || !index.skills.has(broaderKey))
+      continue;
+    skillBroader.push({ skillKey, broaderKey });
+  }
+  const uniqueLinks = new Map(skillBroader.map((b) => [`${b.skillKey}>${b.broaderKey}`, b]));
+  skillBroader.length = 0;
+  skillBroader.push(...uniqueLinks.values());
+  stats.skill_broader = skillBroader.length;
+
+  assignRoleTitles(roles, seeds, sources, stats);
+
   const transitions = buildTransitions(sources, seeds, roles);
 
   stats.skills = index.skills.size;
@@ -461,10 +536,70 @@ export function buildTaxonomy(
   const aliases = index.allAliases();
   stats.aliases = aliases.length;
 
-  return { skills: [...index.skills.values()], aliases, roles, roleSkills, transitions, stats };
+  return {
+    skills: [...index.skills.values()],
+    skillBroader,
+    aliases,
+    roles,
+    roleSkills,
+    transitions,
+    stats,
+  };
 }
 
-function buildTransitions(sources: SourceData, seeds: Seeds, roles: RoleRecord[]): TransitionRecord[] {
+function assignRoleTitles(
+  roles: RoleRecord[],
+  seeds: Seeds,
+  sources: SourceData,
+  stats: Record<string, number>,
+) {
+  const rolesByOccupation = new Map<string, string[]>();
+  for (const r of roles) {
+    for (const uri of r.escoOccupationUris) {
+      rolesByOccupation.set(uri, [...(rolesByOccupation.get(uri) ?? []), r.slug]);
+    }
+  }
+  const occupationLabel = new Map(
+    [...sources.esco.occupationsByLabel].map(([label, uri]) => [uri, label]),
+  );
+  const candidates = new Map<string, { slug: string; title: string; source: "seed" | "esco" }[]>();
+  const add = (slug: string, title: string, source: "seed" | "esco") => {
+    const normalized = normalizeAlias(title);
+    if (!normalized) return;
+    const list = candidates.get(normalized) ?? [];
+    if (!list.some((c) => c.slug === slug)) list.push({ slug, title, source });
+    candidates.set(normalized, list);
+  };
+  for (const r of roles) {
+    add(r.slug, r.title, "seed");
+    for (const t of seeds.titles?.[r.slug] ?? []) add(r.slug, t, "seed");
+    for (const uri of r.escoOccupationUris) {
+      if (rolesByOccupation.get(uri)!.length !== 1) continue;
+      add(r.slug, occupationLabel.get(uri) ?? "", "esco");
+      for (const alt of sources.esco.occupationAltLabels.get(uri) ?? []) add(r.slug, alt, "esco");
+    }
+  }
+  const bySlug = new Map(roles.map((r) => [r.slug, r]));
+  for (const [normalized, list] of candidates) {
+    const seeded = list.filter((c) => c.source === "seed");
+    const owners = seeded.length > 0 ? seeded : list;
+    if (owners.length > 1) {
+      stats.role_titles_ambiguous = (stats.role_titles_ambiguous ?? 0) + 1;
+      continue;
+    }
+    const c = owners[0]!;
+    bySlug
+      .get(c.slug)!
+      .titles.push({ title: c.title, titleNormalized: normalized, source: c.source });
+  }
+  stats.role_titles = roles.reduce((n, r) => n + r.titles.length, 0);
+}
+
+function buildTransitions(
+  sources: SourceData,
+  seeds: Seeds,
+  roles: RoleRecord[],
+): TransitionRecord[] {
   const bySlug = new Map(roles.map((r) => [r.slug, r]));
   const edges = new Map<string, { from: string; to: string; weights: Record<string, number> }>();
   const put = (from: string, to: string, source: string, weight: number) => {
@@ -483,7 +618,8 @@ function buildTransitions(sources: SourceData, seeds: Seeds, roles: RoleRecord[]
 
   const rolesBySoc = new Map<string, string[]>();
   for (const r of roles) {
-    for (const code of r.onetSocCodes) rolesBySoc.set(code, [...(rolesBySoc.get(code) ?? []), r.slug]);
+    for (const code of r.onetSocCodes)
+      rolesBySoc.set(code, [...(rolesBySoc.get(code) ?? []), r.slug]);
   }
 
   for (const rel of sources.onet.related) {
@@ -506,7 +642,8 @@ function buildTransitions(sources: SourceData, seeds: Seeds, roles: RoleRecord[]
 
   const rolesByEsco = new Map<string, string[]>();
   for (const r of roles) {
-    for (const uri of r.escoOccupationUris) rolesByEsco.set(uri, [...(rolesByEsco.get(uri) ?? []), r.slug]);
+    for (const uri of r.escoOccupationUris)
+      rolesByEsco.set(uri, [...(rolesByEsco.get(uri) ?? []), r.slug]);
   }
   for (const { narrower, broader } of sources.esco.occupationBroader) {
     for (const a of rolesByEsco.get(narrower) ?? []) {

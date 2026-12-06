@@ -61,6 +61,7 @@ export const skills = pgTable(
     stackoverflowTag: text("stackoverflow_tag"),
     reuseLevel: text("reuse_level"),
     isDigital: boolean("is_digital").notNull().default(false),
+    substitutionGroup: text("substitution_group"),
     embedding: vector("embedding", { dimensions: 384 }),
     embeddingModel: text("embedding_model"),
     embeddedText: text("embedded_text"),
@@ -95,6 +96,23 @@ export const skillAliases = pgTable(
   ],
 );
 
+export const skillBroader = pgTable(
+  "skill_broader",
+  {
+    skillId: integer("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    broaderId: integer("broader_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.skillId, t.broaderId] }),
+    index("skill_broader_broader_idx").on(t.broaderId),
+    check("skill_broader_no_self_loop", sql`${t.skillId} <> ${t.broaderId}`),
+  ],
+);
+
 export const roles = pgTable(
   "roles",
   {
@@ -115,6 +133,22 @@ export const roles = pgTable(
     uniqueIndex("roles_slug_uq").on(t.slug),
     check("roles_level_range", sql`${t.level} between 1 and 4`),
   ],
+);
+
+export const roleTitles = pgTable(
+  "role_titles",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    roleId: integer("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    titleNormalized: text("title_normalized").notNull(),
+    source: text("source").notNull(),
+    embedding: vector("embedding", { dimensions: 384 }),
+    embeddingModel: text("embedding_model"),
+  },
+  (t) => [uniqueIndex("role_titles_role_title_uq").on(t.roleId, t.titleNormalized)],
 );
 
 export const roleSkills = pgTable(

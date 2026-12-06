@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readCsv } from "../lib/csv";
 import { splitMulti } from "../lib/normalize";
@@ -19,8 +20,10 @@ export interface EscoData {
   skills: EscoSkill[];
   digitalUris: Set<string>;
   occupationsByLabel: Map<string, string>;
+  occupationAltLabels: Map<string, string[]>;
   occupationSkills: Map<string, { skillUri: string; relation: "essential" | "optional" }[]>;
   occupationBroader: { narrower: string; broader: string }[];
+  skillBroader: { narrower: string; broader: string }[];
 }
 
 export async function loadEsco(raw: string): Promise<EscoData> {
@@ -47,26 +50,63 @@ export async function loadEsco(raw: string): Promise<EscoData> {
   }
 
   const occupationsByLabel = new Map<string, string>();
+  const occupationAltLabels = new Map<string, string[]>();
   for await (const r of readCsv(join(dir, ESCO.files.occupations))) {
-    if (r.conceptUri && r.preferredLabel) occupationsByLabel.set(r.preferredLabel.trim(), r.conceptUri);
+    if (r.conceptUri && r.preferredLabel)
+      occupationsByLabel.set(r.preferredLabel.trim(), r.conceptUri);
+    if (r.conceptUri) occupationAltLabels.set(r.conceptUri, splitMulti(r.altLabels));
   }
 
-  const occupationSkills = new Map<string, { skillUri: string; relation: "essential" | "optional" }[]>();
+  const occupationSkills = new Map<
+    string,
+    { skillUri: string; relation: "essential" | "optional" }[]
+  >();
   for await (const r of readCsv(join(dir, ESCO.files.occupationSkills))) {
     if (!r.occupationUri || !r.skillUri) continue;
     const list = occupationSkills.get(r.occupationUri) ?? [];
-    list.push({ skillUri: r.skillUri, relation: r.relationType === "essential" ? "essential" : "optional" });
+    list.push({
+      skillUri: r.skillUri,
+      relation: r.relationType === "essential" ? "essential" : "optional",
+    });
     occupationSkills.set(r.occupationUri, list);
   }
 
   const occupationBroader: { narrower: string; broader: string }[] = [];
   for await (const r of readCsv(join(dir, ESCO.files.occupationBroader))) {
-    if (r.conceptType === "Occupation" && r.broaderType === "Occupation" && r.conceptUri && r.broaderUri) {
+    if (
+      r.conceptType === "Occupation" &&
+      r.broaderType === "Occupation" &&
+      r.conceptUri &&
+      r.broaderUri
+    ) {
       occupationBroader.push({ narrower: r.conceptUri, broader: r.broaderUri });
     }
   }
 
-  return { skills, digitalUris, occupationsByLabel, occupationSkills, occupationBroader };
+  const skillBroader: { narrower: string; broader: string }[] = [];
+  const skillBroaderPath = join(dir, ESCO.files.skillBroader);
+  if (existsSync(skillBroaderPath)) {
+    for await (const r of readCsv(skillBroaderPath)) {
+      if (
+        r.conceptType === "KnowledgeSkillCompetence" &&
+        r.broaderType === "KnowledgeSkillCompetence" &&
+        r.conceptUri &&
+        r.broaderUri
+      ) {
+        skillBroader.push({ narrower: r.conceptUri, broader: r.broaderUri });
+      }
+    }
+  }
+
+  return {
+    skills,
+    digitalUris,
+    occupationsByLabel,
+    occupationAltLabels,
+    occupationSkills,
+    occupationBroader,
+    skillBroader,
+  };
 }
 
 export interface OnetSoftware {
@@ -98,7 +138,11 @@ export async function loadOnet(raw: string): Promise<OnetData> {
     const name = r["Workplace Example"];
     if (!code || !name) continue;
     const list = software.get(code) ?? [];
-    list.push({ name: name.trim(), category: r["Element Name"] ?? "", hot: r["Hot Technology"] === "Y" });
+    list.push({
+      name: name.trim(),
+      category: r["Element Name"] ?? "",
+      hot: r["Hot Technology"] === "Y",
+    });
     software.set(code, list);
   }
 
@@ -171,7 +215,11 @@ export async function loadSurvey(raw: string): Promise<SurveyData> {
 export async function loadStackOverflow(raw: string): Promise<StackOverflowTag[]> {
   const file = await readTagsFile(STACKOVERFLOW.path(raw));
   if (!file) return [];
-  return file.tags.map((t) => ({ name: t.name, count: t.count, excerpt: file.wikis[t.name] ?? null }));
+  return file.tags.map((t) => ({
+    name: t.name,
+    count: t.count,
+    excerpt: file.wikis[t.name] ?? null,
+  }));
 }
 
 export interface SourceData {

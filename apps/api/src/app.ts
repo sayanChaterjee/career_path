@@ -7,6 +7,8 @@ import type { Logger } from "pino";
 import type { Env } from "./config/env";
 import { errorHandler, notFound } from "./lib/errors";
 import { ownerSession, sameOrigin } from "./lib/owner";
+import { resumeCareerRouter, rolesRouter } from "./modules/career/career.router";
+import type { CareerService } from "./modules/career/career.service";
 import { healthRouter } from "./modules/health/health.router";
 import type { HealthProbes } from "./modules/health/health.service";
 import { resumesRouter, type ResumesRouterDeps } from "./modules/resumes/resumes.router";
@@ -16,9 +18,10 @@ export interface AppDeps {
   logger: Logger;
   probes: HealthProbes;
   resumes?: ResumesRouterDeps;
+  career?: CareerService;
 }
 
-export function createApp({ env, logger, probes, resumes }: AppDeps): Express {
+export function createApp({ env, logger, probes, resumes, career }: AppDeps): Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -44,12 +47,14 @@ export function createApp({ env, logger, probes, resumes }: AppDeps): Express {
       sameOrigin(env.WEB_ORIGIN),
       ownerSession({ secure: env.NODE_ENV === "production" }),
       resumesRouter(resumes),
+      ...(career ? [resumeCareerRouter(career, resumes.repo)] : []),
     );
   }
 
   app.use(express.json({ limit: "100kb" }));
 
   app.use(healthRouter(probes, env.ROLE));
+  if (career) app.use(rolesRouter(career));
 
   app.use(notFound);
   app.use(errorHandler);

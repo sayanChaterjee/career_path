@@ -1,6 +1,6 @@
 import { createDb } from "@careerpath/db";
 import { downloadAll } from "./download";
-import { embedSkills } from "./embed";
+import { embedRoleTitles, embedSkills } from "./embed";
 import { runImport } from "./import/run";
 import { join } from "node:path";
 import { rawDir, repoRoot } from "./lib/paths";
@@ -25,7 +25,9 @@ async function main() {
         refreshStackOverflow: flags.has("--refresh-stackoverflow"),
       });
       for (const [name, entry] of Object.entries(manifest)) {
-        console.log(`${name.padEnd(10)} ${entry.version.padEnd(14)} sha256 ${entry.sha256.slice(0, 16)}`);
+        console.log(
+          `${name.padEnd(10)} ${entry.version.padEnd(14)} sha256 ${entry.sha256.slice(0, 16)}`,
+        );
       }
       return;
     }
@@ -34,7 +36,9 @@ async function main() {
       try {
         const started = Date.now();
         const result = await runImport(db, raw);
-        console.log(`import #${result.importId} done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+        console.log(
+          `import #${result.importId} done in ${((Date.now() - started) / 1000).toFixed(1)}s`,
+        );
         console.table(result.stats);
       } finally {
         await close();
@@ -45,6 +49,7 @@ async function main() {
       const { db, close } = createDb(databaseUrl());
       try {
         await embedSkills(db, raw);
+        await embedRoleTitles(db, raw);
       } finally {
         await close();
       }

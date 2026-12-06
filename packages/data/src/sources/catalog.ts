@@ -3,7 +3,8 @@ import { join } from "node:path";
 export const ONET = {
   version: "31.0",
   url: "https://www.onetcenter.org/dl_files/database/db_31_0_text.zip",
-  license: "CC BY 4.0, O*NET 31.0 Database, U.S. Department of Labor/Employment and Training Administration",
+  license:
+    "CC BY 4.0, O*NET 31.0 Database, U.S. Department of Labor/Employment and Training Administration",
   dir: (raw: string) => join(raw, "onet", "db_31_0_text"),
   files: {
     occupations: "Occupation Data.txt",
@@ -22,6 +23,7 @@ export const ESCO = {
     occupations: "occupations_en.csv",
     occupationSkills: "occupationSkillRelations_en.csv",
     occupationBroader: "broaderRelationsOccPillar_en.csv",
+    skillBroader: "broaderRelationsSkillPillar_en.csv",
     digital: "digitalSkillsCollection_en.csv",
   },
 } as const;

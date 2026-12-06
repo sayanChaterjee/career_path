@@ -50,7 +50,7 @@ with personal data removed before any LLM call.
 | 0 Foundation        | Monorepo, local infra, health, CI                                                 | **Done** (2026-12-04), deploy spikes deferred       |
 | 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04), role and move review pending |
 | 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05)                               |
-| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | Next                                                |
+| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | **Done** (2026-12-06)                               |
 | 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval                                   |                                                     |
 | 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               |                                                     |
 | 6 Hardening         | k6, integration tests, security pass                                              |                                                     |
@@ -221,3 +221,59 @@ end-to-end recall from 72.2 % to 81.3 %, without touching the extractor.
   programming".
 - Known upstream error: Wikidata gives the `retrofit` tag to "retrofitting", so the Android
   library Retrofit still resolves wrongly.
+
+## Gap and paths
+
+### Why a plain set difference is wrong
+
+Backend developer lists Python, JavaScript, C#, C++ and PHP as essential, because each is common
+among backend developers, not because one person needs all five. It also lists ESCO abilities
+such as "debug software" that no resume states. A set difference told a Java developer to learn
+four languages.
+
+### The gap
+
+- **Substitution groups** (22, hand-curated in `packages/data/src/seed/groups.ts`): a role's
+  skills from one group become one "any of" requirement. An unlisted skill from the same group
+  (Gradle for Maven, Go for the language slot) is `transferable` and earns partial credit (0.5).
+  Embeddings could not find these groups: JavaScript and Python have cosine 0.27.
+- **Hierarchy**: ESCO's skill-to-skill links plus links a group implies (every relational
+  database implies SQL, every backend framework "web services"). A resume skill satisfies its
+  ancestors up to 4 levels.
+- **Practices**: ESCO-only abilities (kind `skill`, no other source) are listed as expected
+  practices, not scored; they are about 40 % of essentials and no resume states them.
+- **Readiness** = earned essential importance / total essential importance.
+- **Fit across roles** = earned / (total + 16). Without the prior, roles with few requirements
+  win on little evidence (business analyst ranked above backend developer for a Java resume).
+
+### Current role
+
+Each role has job titles: the seed's (`packages/data/src/seed/titles.ts`, written from common job
+titles, not from the evaluation data) and the titles of ESCO occupations that map to only that
+role. The latest job title on the resume is embedded and compared with them; the score is title
+similarity + 2 × fit. A senior title never maps to a role titled junior, a junior title never to
+architect or manager level. Generic titles ("Senior Software Engineer") stay ambiguous, so the
+API returns `basis` (`given`, `title` or `skills`) and takes `from` to override it.
+
+### Paths
+
+A recursive CTE walks `role_transitions` up to 4 moves without revisiting a role, ordered by
+Σ −ln(strength), and returns 12 candidates (p50 2.8 ms over all 2,070 role pairs, so precomputing
+all pairs is not needed). With a resume, candidates are re-ranked by cost + 0.25 × Σ (1 −
+readiness) over intermediate roles. Raw candidates and each resume's skill profile are cached in
+Redis under the graph version.
+
+### Evaluation (docs/career-eval.md)
+
+40 anonymised career histories, split by a hash of the id into tuning and held-out test; every
+weight was chosen on the tuning split.
+
+- Current role: title + fit 63.6 % top-1, 80.7 % top-3; title only 63.6 % / 76.1 %; skills only
+  11.4 % / 30.7 %.
+- Next role: the transition graph puts the actual move in the top 3 39.4 % of the time against
+  21.2 % for skill Jaccard. Re-ranking by readiness did not help (36.4 %; tuning gain was under
+  one move), so next roles are ranked by the graph and readiness is shown beside each.
+- Paths: 88.9 % of journeys reachable within 4 moves; personalised ranking gets the first step
+  right 56.3 % vs 50 % (one journey of 16).
+- Weak points: histories mention 2-5 skills per role, so skill signals are thin; 15 of 52
+  observed moves are not in the graph; numbers move by a case or two between runs of the tuning.

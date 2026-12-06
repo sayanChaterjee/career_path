@@ -27,7 +27,8 @@
     "data:embed": "npm run embed -w @careerpath/data --",
     "data:verify": "npm run verify -w @careerpath/data --",
     "data:report": "npm run report -w @careerpath/data --",
-    "eval:extraction": "npm run eval:extraction -w @careerpath/api --"
+    "eval:extraction": "npm run eval:extraction -w @careerpath/api --",
+    "eval:career": "npm run eval:career -w @careerpath/api --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

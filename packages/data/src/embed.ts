@@ -37,9 +37,14 @@ export async function embedSkills(
 
   let done = 0;
   for (const batch of chunk(rows, batchSize)) {
-    const vectors = await embedTexts(raw, batch.map((r) => r.label));
+    const vectors = await embedTexts(
+      raw,
+      batch.map((r) => r.label),
+    );
     const values = sql.join(
-      batch.map((r, i) => sql`(${r.id}::int, ${`[${vectors[i]!.join(",")}]`}::vector, ${r.label}::text)`),
+      batch.map(
+        (r, i) => sql`(${r.id}::int, ${`[${vectors[i]!.join(",")}]`}::vector, ${r.label}::text)`,
+      ),
       sql`, `,
     );
     await db.execute(sql`
@@ -50,6 +55,37 @@ export async function embedSkills(
     `);
     done += batch.length;
     if (done % 2048 < batchSize || done === rows.length) log(`embedded ${done}/${rows.length}`);
+  }
+  return { embedded: rows.length };
+}
+
+export async function embedRoleTitles(
+  db: Database,
+  raw: string,
+  { batchSize = 128, log = console.log }: { batchSize?: number; log?: (m: string) => void } = {},
+) {
+  const pending = await db.execute<{ id: number; title: string }>(sql`
+    select id, title from role_titles
+    where embedding is null or embedding_model is distinct from ${EMBEDDING_MODEL}
+    order by id
+  `);
+  const rows = pending.rows;
+  log(`${rows.length} role titles need embeddings`);
+  for (const batch of chunk(rows, batchSize)) {
+    const vectors = await embedTexts(
+      raw,
+      batch.map((r) => r.title),
+    );
+    const values = sql.join(
+      batch.map((r, i) => sql`(${r.id}::int, ${`[${vectors[i]!.join(",")}]`}::vector)`),
+      sql`, `,
+    );
+    await db.execute(sql`
+      update role_titles as t
+      set embedding = v.embedding, embedding_model = ${EMBEDDING_MODEL}
+      from (values ${values}) as v(id, embedding)
+      where t.id = v.id
+    `);
   }
   return { embedded: rows.length };
 }

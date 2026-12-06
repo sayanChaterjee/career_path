@@ -1,13 +1,17 @@
 import type { Server } from "node:http";
 import { Queue, QueueEvents, type Worker } from "bullmq";
 import { createDb } from "@careerpath/db";
+import { embedTexts } from "@careerpath/data/embed";
+import { substitutionGroups } from "@careerpath/data/groups";
 import { createApp } from "./app";
 import { loadEnv } from "./config/env";
 import { createLogger } from "./lib/logger";
 import { rateLimit } from "./lib/rate-limit";
 import { createCacheRedis, createQueueRedis } from "./lib/redis";
+import { createCareerRepository } from "./modules/career/career.repository";
+import { createCareerService } from "./modules/career/career.service";
 import { configuredModels } from "./modules/resumes/extraction/llm";
-import { createPipelineDeps } from "./modules/resumes/extraction/runtime";
+import { createPipelineDeps, dataRawDir } from "./modules/resumes/extraction/runtime";
 import { createProgressHub } from "./modules/resumes/progress-hub";
 import { createResumeRepository } from "./modules/resumes/resumes.repository";
 import { createResumeService } from "./modules/resumes/resumes.service";
@@ -66,6 +70,14 @@ if (env.ROLE === "api" || env.ROLE === "all") {
     },
   });
 
+  const groupLabels = new Map(substitutionGroups.map((g) => [g.slug, g.label]));
+  const career = createCareerService({
+    repo: createCareerRepository(database.db),
+    cache: cacheRedis,
+    groupLabel: (slug) => groupLabels.get(slug) ?? slug,
+    embed: (texts) => embedTexts(dataRawDir(env), texts),
+  });
+
   const app = createApp({
     env,
     logger,
@@ -87,6 +99,7 @@ if (env.ROLE === "api" || env.ROLE === "all") {
         key: (req, res) => `${res.locals.ownerHash}:${req.ip}`,
       }),
     },
+    career,
   });
   server = app.listen(env.PORT, () => logger.info({ port: env.PORT }, "api listening"));
 }

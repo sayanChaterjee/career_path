@@ -16,6 +16,16 @@ describe("loadEsco", () => {
     expect(esco.digitalUris.has(esco.skills[0]!.uri)).toBe(true);
   });
 
+  it("keeps only skill-to-skill links from the skill hierarchy", async () => {
+    const esco = await loadEsco(raw);
+    expect(esco.skillBroader).toEqual([
+      {
+        narrower: "http://data.europa.eu/esco/skill/cv",
+        broader: "http://data.europa.eu/esco/skill/ai",
+      },
+    ]);
+  });
+
   it("keeps only occupation-to-occupation broader links", async () => {
     const esco = await loadEsco(raw);
     expect(esco.occupationBroader).toEqual([]);

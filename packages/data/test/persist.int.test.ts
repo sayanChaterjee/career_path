@@ -13,8 +13,11 @@ describe.skipIf(!safe)("persistTaxonomy against Postgres", () => {
   let handle: DbHandle;
 
   const ids = async () =>
-    (await handle.db.execute<{ source_key: string; id: number }>(sql`select source_key, id from skills order by id`))
-      .rows;
+    (
+      await handle.db.execute<{ source_key: string; id: number }>(
+        sql`select source_key, id from skills order by id`,
+      )
+    ).rows;
 
   beforeAll(async () => {
     handle = createDb(url!, { max: 2 });
@@ -34,7 +37,10 @@ describe.skipIf(!safe)("persistTaxonomy against Postgres", () => {
     expect(graphVersion).toBe(1);
 
     expect((await resolveSkill(handle.db, "Postgres"))?.label).toBe("PostgreSQL");
-    expect(await resolveSkill(handle.db, "tensorflow")).toMatchObject({ label: "TensorFlow", kind: "technology" });
+    expect(await resolveSkill(handle.db, "tensorflow")).toMatchObject({
+      label: "TensorFlow",
+      kind: "technology",
+    });
     expect((await resolveSkill(handle.db, "k8s"))?.label).toBe("Kubernetes");
   });
 
@@ -46,9 +52,28 @@ describe.skipIf(!safe)("persistTaxonomy against Postgres", () => {
     expect(await ids()).toEqual(before);
   });
 
+  it("stores substitution groups and the skill hierarchy", async () => {
+    await persistTaxonomy(
+      handle.db,
+      buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions),
+    );
+    const groups = await handle.db.execute<{ label: string; substitution_group: string }>(
+      sql`select label, substitution_group from skills where substitution_group is not null order by label`,
+    );
+    expect(groups.rows.map((r) => r.label)).toEqual(["Docker", "Kubernetes", "PostgreSQL"]);
+    const broader = await handle.db.execute<{ narrower: string; broader: string }>(sql`
+      select n.label as narrower, b.label as broader from skill_broader sb
+      join skills n on n.id = sb.skill_id join skills b on b.id = sb.broader_id order by 1`);
+    expect(broader.rows).toEqual([
+      { narrower: "PostgreSQL", broader: "SQL" },
+      { narrower: "Python (computer programming)", broader: "computer programming" },
+    ]);
+  });
+
   it("retires roles and skills that disappear from the sources instead of deleting them", async () => {
     const seeds = fixtureSeeds();
     seeds.roles = seeds.roles.filter((r) => r.slug !== "software-architect");
+    seeds.groups = seeds.groups!.filter((g) => g.slug !== "container");
     const sources = fixtureSources();
     sources.wikidata = sources.wikidata.filter((w) => w.label !== "Kubernetes");
 
@@ -73,10 +98,15 @@ describe.skipIf(!safe)("persistTaxonomy against Postgres", () => {
 
   it("brings a retired skill back with the same id when it reappears", async () => {
     const before = (await ids()).find((r) => r.source_key === "wd:Q22661306")?.id;
-    await persistTaxonomy(handle.db, buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions));
-    const after = (await handle.db.execute<{ id: number; retired: boolean }>(
-      sql`select id, retired_at is not null as retired from skills where source_key = 'wd:Q22661306'`,
-    )).rows[0];
+    await persistTaxonomy(
+      handle.db,
+      buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions),
+    );
+    const after = (
+      await handle.db.execute<{ id: number; retired: boolean }>(
+        sql`select id, retired_at is not null as retired from skills where source_key = 'wd:Q22661306'`,
+      )
+    ).rows[0];
     expect(after).toEqual({ id: before, retired: false });
   });
 });

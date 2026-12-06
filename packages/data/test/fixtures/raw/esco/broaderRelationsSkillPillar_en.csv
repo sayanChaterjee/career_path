@@ -1,0 +1,3 @@
+conceptType,conceptUri,conceptLabel,broaderType,broaderUri,broaderLabel
+KnowledgeSkillCompetence,http://data.europa.eu/esco/skill/cv,computer vision,KnowledgeSkillCompetence,http://data.europa.eu/esco/skill/ai,artificial intelligence
+KnowledgeSkillCompetence,http://data.europa.eu/esco/skill/cv,computer vision,SkillGroup,http://data.europa.eu/esco/isced-f/0613,"software and applications development and analysis"

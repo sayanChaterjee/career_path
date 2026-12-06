@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./embed": "./src/embed.ts",
+    "./groups": "./src/seed/groups.ts",
     "./normalize": "./src/lib/normalize.ts"
   },
   "scripts": {

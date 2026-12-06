@@ -32,8 +32,17 @@ export interface AliasSeed {
   skill: string;
 }
 
+export interface SubstitutionGroupSeed {
+  slug: string;
+  label: string;
+  skills: string[];
+  implies?: string[];
+}
+
 export interface Seeds {
   roles: RoleSeed[];
   transitions: TransitionSeed[];
   aliases: AliasSeed[];
+  groups?: SubstitutionGroupSeed[];
+  titles?: Record<string, string[]>;
 }
