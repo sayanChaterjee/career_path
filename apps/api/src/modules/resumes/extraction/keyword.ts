@@ -10,6 +10,7 @@ export type DictionaryEntry = {
   kind: SkillKind;
   surface: string;
   caseSensitive: boolean;
+  proseWord: boolean;
   confidence: number;
 };
 
@@ -86,7 +87,12 @@ const GENERIC = new Set([
   "design",
 ]);
 
-export function buildDictionary(rows: DictionaryRow[]): KeywordDictionary {
+const PLAIN_WORD_MIN = 3;
+
+export function buildDictionary(
+  rows: DictionaryRow[],
+  plainWords: ReadonlySet<string> = new Set(),
+): KeywordDictionary {
   const entries = new Map<string, DictionaryEntry>();
   let maxTokens = 1;
   for (const row of rows) {
@@ -98,9 +104,10 @@ export function buildDictionary(rows: DictionaryRow[]): KeywordDictionary {
     const surface = row.alias.trim();
     const hasUpper = /\p{Lu}/u.test(surface);
     const plainLower = single && !hasUpper && /^[\p{Ll}]+$/u.test(key);
-    if (plainLower && (!CURATED.has(row.source) || GENERIC.has(key))) continue;
+    const plainWord = single && plainWords.has(key);
+    if (plainLower && (!CURATED.has(row.source) || GENERIC.has(key) || plainWord)) continue;
     const shortCaps = single && /^[\p{Lu}\p{N}]{2,5}$/u.test(surface);
-    const risky = single && (key.length <= 2 || COMMON_WORDS.has(key) || shortCaps);
+    const risky = single && (key.length <= 2 || COMMON_WORDS.has(key) || plainWord || shortCaps);
     if (risky && !hasUpper) continue;
     const candidate: DictionaryEntry = {
       skillId: row.skillId,
@@ -108,6 +115,7 @@ export function buildDictionary(rows: DictionaryRow[]): KeywordDictionary {
       kind: row.kind,
       surface,
       caseSensitive: risky,
+      proseWord: risky && /^\p{Lu}\p{Ll}+$/u.test(surface),
       confidence: row.confidence,
     };
     const existing = entries.get(key);
@@ -118,6 +126,11 @@ export function buildDictionary(rows: DictionaryRow[]): KeywordDictionary {
 }
 
 export async function loadDictionary(db: Database): Promise<KeywordDictionary> {
+  const words = await db.execute<{ w: string }>(sql`
+    select w from skills s, regexp_split_to_table(s.description, '[^A-Za-z]+') w
+    where s.source_key like 'esco:%' and s.retired_at is null and w ~ '^[a-z]{3,}$'
+    group by w having count(*) >= ${PLAIN_WORD_MIN}
+  `);
   const { rows } = await db.execute<DictionaryRow>(sql`
     select s.id as "skillId", s.label, s.kind, a.alias, a.source, a.confidence
     from skill_aliases a
@@ -128,7 +141,7 @@ export async function loadDictionary(db: Database): Promise<KeywordDictionary> {
       and a.source <> 'esco_hidden'
       and length(a.alias) between 1 and 60
   `);
-  return buildDictionary(rows);
+  return buildDictionary(rows, new Set(words.rows.map((r) => r.w)));
 }
 
 const TOKEN = /\.?[\p{L}\p{N}](?:[\p{L}\p{N}+#.'&]*[\p{L}\p{N}+#])?/gu;
@@ -147,6 +160,14 @@ const BREAK = /[\n.;:!?•|]/;
 
 const PLACEHOLDER = /\[(?:email|phone|link)\]/g;
 
+function startsProse(text: string, token: Token, next: Token | undefined): boolean {
+  const before = text.slice(0, token.start);
+  const atStart = /(^|[\n.!?•|:;]|^\s*[-*•])\s*[-*•]?\s*$/.test(before);
+  if (!atStart || !next) return false;
+  const gap = text.slice(token.end, next.start);
+  return /^\s+$/.test(gap) && !gap.includes("\n") && /^\p{Ll}/u.test(next.text);
+}
+
 export function scanKeywords(input: string, dictionary: KeywordDictionary): KeywordHit[] {
   const text = input.replace(PLACEHOLDER, (m) => " ".repeat(m.length));
   const tokens = tokenize(text);
@@ -162,6 +183,7 @@ export function scanKeywords(input: string, dictionary: KeywordDictionary): Keyw
       const entry = dictionary.entries.get(keyOf(surfaceText));
       if (!entry) continue;
       if (entry.caseSensitive && surfaceText !== entry.surface) continue;
+      if (entry.proseWord && n === 1 && startsProse(text, span[0]!, tokens[i + 1])) continue;
       const start = span[0]!.start;
       const end = span[n - 1]!.end;
       if (!hits.has(entry.skillId)) {

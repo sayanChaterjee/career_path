@@ -80,3 +80,34 @@ describe("scanKeywords", () => {
     expect(text.slice(hit.start, hit.start + 7)).toBe("Node.js");
   });
 });
+
+describe("plain English words", () => {
+  const plain = new Set(["requests", "payment", "monitor", "react"]);
+  const dict = buildDictionary(
+    [
+      row(1, "REQUESTS", "REQUESTS"),
+      row(2, "payment", "payment"),
+      row(3, "Monitor", "Monitor"),
+      row(4, "React", "React"),
+      row(5, "Apache Kafka", "Kafka"),
+    ],
+    plain,
+  );
+  const found = (text: string) =>
+    scanKeywords(text, dict)
+      .map((h) => h.label)
+      .sort();
+
+  it("drops lowercase-only aliases and matches the rest only in their own case", () => {
+    expect(found("Served 2M requests per day and payment events through Kafka")).toEqual([
+      "Apache Kafka",
+    ]);
+    expect(found("Wrapped the REQUESTS client")).toEqual(["REQUESTS"]);
+  });
+
+  it("ignores a capitalised plain word that opens a sentence but keeps list items", () => {
+    expect(found("- Monitor services and alerts\nReact applications were rebuilt.")).toEqual([]);
+    expect(found("Skills: React, Kafka\nReact Native apps")).toEqual(["Apache Kafka", "React"]);
+    expect(found("Built dashboards in React and a Monitor plugin")).toEqual(["Monitor", "React"]);
+  });
+});

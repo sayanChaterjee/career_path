@@ -186,13 +186,21 @@ labels pinned to exact taxonomy labels (an `A|B` entry accepts duplicates such a
 
 | Mode    | Precision | Recall | F1     | p50   |
 | ------- | --------- | ------ | ------ | ----- |
-| keyword | 85.9 %    | 89.7 % | 87.8 % | 1 ms  |
-| llm     | 96.5 %    | 80.1 % | 87.6 % | 1.2 s |
-| hybrid  | 84.8 %    | 94.1 % | 89.2 % | 1.3 s |
+| keyword | 91.0 %    | 89.7 % | 90.4 % | 2 ms  |
+| llm     | 96.5 %    | 80.9 % | 88.0 % | 1.2 s |
+| hybrid  | 89.5 %    | 94.1 % | 91.8 % | 1.1 s |
 
 LLM: Groq `openai/gpt-oss-20b`, about 1,300 tokens a resume. The LLM alone is the most precise but
 skips skills it judges minor; keywords catch those, so hybrid (the default) has the best recall and
-F1. Hybrid's extra false positives come from keywords ("Set", "server", "UI").
+F1. Hybrid's extra false positives come from keywords ("SDK", "UI", "Computer Science").
+
+Many taxonomy entries are plain English words ("requests" for the Python library, "payment",
+"office", "server"). Words used in lowercase at least 3 times across ESCO's skill descriptions
+count as plain words: an alias that is only lowercase is dropped, any other must match its exact
+case, and a capitalised one that opens a sentence followed by a lowercase word ("Monitor services")
+is skipped while list items ("React, Kafka") still count. The list comes from the descriptions,
+not from the evaluation set; it lifted keyword precision from 85.9 % to 91.0 % and hybrid from
+84.8 % to 89.5 % with no loss of recall.
 
 `gpt-oss-20b` at its default reasoning effort returned empty or off-schema JSON (Groq 400
 `json_validate_failed`) on every resume; `GROQ_REASONING_EFFORT=low` fixed it. Groq's validation
