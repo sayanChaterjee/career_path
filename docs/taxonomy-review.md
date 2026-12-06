@@ -1,6 +1,6 @@
 # Taxonomy review
 
-Generated from import #13 (esco 1.2.1, onet 31.0, survey 2026, wikidata live query, crosswalk 1 (Sep 2022), stackoverflow tags >= 500 questions, listed 2026-12-05, 1975 excerpts pending). Regenerate with `npm run data:report`.
+Generated from import #16 (esco 1.2.1, onet 31.0, survey 2026, wikidata live query, crosswalk 1 (Sep 2022), stackoverflow tags >= 500 questions, listed 2026-12-05, 1975 excerpts pending). Regenerate with `npm run data:report`.
 
 For each role: the 12 most important essential skills, and every career move out of it.
 Sources: `esco` occupation links, `onet` hot technologies, `survey` share of Stack Overflow respondents
@@ -28,7 +28,7 @@ in that role using it, `manual` seed file. Moves: `manual`, `onet_related`, `sha
 | integrated development environment software | 0.65       | esco               |
 | tools for software configuration management | 0.65       | esco               |
 
-Moves to: Backend Developer (0.90, manual) · Full-Stack Developer (0.90, manual) · Mobile Developer (0.85, manual) · Frontend Developer (0.84, manual) · Test Automation Engineer (0.68, manual) · Blockchain Developer (0.51) · AI Application Developer (0.50) · Cloud Engineer (0.50) · Database Administrator (0.50) · Desktop / Enterprise Applications Developer (0.50) · IT Business Analyst (0.50)
+Moves to: Backend Developer (0.90, manual) · Full-Stack Developer (0.90, manual) · Mobile Developer (0.85, manual) · Frontend Developer (0.84, manual) · Test Automation Engineer (0.68, manual) · Blockchain Developer (0.51) · AI Application Developer (0.50) · Desktop / Enterprise Applications Developer (0.50) · Embedded Software Engineer (0.50) · Game Developer (0.50) · Solutions Engineer (0.50)
 
 ### AI Application Developer
 
@@ -49,7 +49,7 @@ Moves to: Backend Developer (0.90, manual) · Full-Stack Developer (0.90, manual
 | algorithms                    | 0.55       | esco               |
 | analyse big data              | 0.55       | esco               |
 
-Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50)
+Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cloud Architect (0.50) · Cloud Engineer (0.50) · DevOps Engineer (0.50) · Software Architect (0.50)
 
 ### Backend Developer
 
@@ -70,7 +70,7 @@ Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cl
 | C#                              | 0.55       | esco, onet, survey |
 | analyse software specifications | 0.55       | esco               |
 
-Moves to: Full-Stack Developer (0.85, manual) · DevOps Engineer (0.80, manual) · Software Architect (0.80, manual) · Site Reliability Engineer (0.75, manual) · Data Engineer (0.74, manual) · AI Application Developer (0.70, manual) · Embedded Software Engineer (0.51) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50) · Platform Engineer (0.50)
+Moves to: Full-Stack Developer (0.85, manual) · DevOps Engineer (0.80, manual) · Software Architect (0.80, manual) · Site Reliability Engineer (0.75, manual) · Data Engineer (0.74, manual) · AI Application Developer (0.70, manual) · Solutions Engineer (0.70, manual) · Engineering Manager (0.52, manual) · Machine Learning Engineer (0.52, manual) · Embedded Software Engineer (0.51) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Test Automation Engineer (0.50) · Product Manager (0.44, manual) · Blockchain Developer (0.40) · Frontend Developer (0.35)
 
 ### Blockchain Developer
 
@@ -91,7 +91,7 @@ Moves to: Full-Stack Developer (0.85, manual) · DevOps Engineer (0.80, manual) 
 | blockchain design patterns                  | 0.65       | esco    |
 | blockchain history                          | 0.65       | esco    |
 
-Moves to: Backend Developer (0.63) · Full-Stack Developer (0.63) · AI Application Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Data Engineer (0.50)
+Moves to: Backend Developer (0.63) · Full-Stack Developer (0.63) · Desktop / Enterprise Applications Developer (0.50) · Embedded Software Engineer (0.50) · Game Developer (0.50) · Mobile Developer (0.50)
 
 ### Desktop / Enterprise Applications Developer
 
@@ -112,7 +112,7 @@ Moves to: Backend Developer (0.63) · Full-Stack Developer (0.63) · AI Applicat
 | develop software prototype          | 0.55       | esco               |
 | ICT debugging tools                 | 0.55       | esco               |
 
-Moves to: Embedded Software Engineer (0.63) · Full-Stack Developer (0.51) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50)
+Moves to: Embedded Software Engineer (0.63) · Full-Stack Developer (0.51) · IT Business Analyst (0.50) · Software Architect (0.50) · Solutions Engineer (0.50) · Mobile Developer (0.44)
 
 ### Embedded Software Engineer
 
@@ -154,7 +154,7 @@ Moves to: Desktop / Enterprise Applications Developer (0.72) · AI Application D
 | computer programming            | 0.55       | esco               |
 | content development processes   | 0.55       | esco               |
 
-Moves to: Full-Stack Developer (0.93, manual) · UX / UI Designer (0.70, manual) · AI Application Developer (0.50) · Backend Developer (0.50) · Database Administrator (0.50) · Desktop / Enterprise Applications Developer (0.50) · Embedded Software Engineer (0.50) · Game Developer (0.50)
+Moves to: Full-Stack Developer (0.93, manual) · UX / UI Designer (0.70, manual) · AI Application Developer (0.50) · Backend Developer (0.50) · Desktop / Enterprise Applications Developer (0.50) · Embedded Software Engineer (0.50) · Game Developer (0.50) · Mobile Developer (0.50)
 
 ### Full-Stack Developer
 
@@ -217,7 +217,7 @@ Moves to: Full-Stack Developer (0.63) · AI Application Developer (0.51) · Back
 | machine learning                 | 0.65       | esco    |
 | perform dimensionality reduction | 0.65       | esco    |
 
-Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50)
+Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · AI Application Developer (0.25) · Backend Developer (0.25) · Desktop / Enterprise Applications Developer (0.25) · Game Developer (0.25)
 
 ### Mobile Developer
 
@@ -238,7 +238,7 @@ Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cl
 | integrated development environment software | 0.55       | esco               |
 | Internet of Things                          | 0.55       | esco               |
 
-Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50)
+Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Software Architect (0.50) · Solutions Engineer (0.50) · Desktop / Enterprise Applications Developer (0.44) · Frontend Developer (0.35)
 
 ### Solutions Engineer
 
@@ -259,7 +259,7 @@ Moves to: Embedded Software Engineer (0.51) · Full-Stack Developer (0.51) · Cl
 | analyse network bandwidth requirements | 0.55       | esco               |
 | apply ICT system usage policies        | 0.55       | esco               |
 
-Moves to: Cloud Engineer (0.63) · DevOps Engineer (0.63) · Site Reliability Engineer (0.63) · AI Application Developer (0.50) · Backend Developer (0.50) · Blockchain Developer (0.50)
+Moves to: Cloud Engineer (0.63) · DevOps Engineer (0.63) · Site Reliability Engineer (0.63) · AI Application Developer (0.50) · Backend Developer (0.50) · Desktop / Enterprise Applications Developer (0.50)
 
 ### Software Architect
 
@@ -280,7 +280,7 @@ Moves to: Cloud Engineer (0.63) · DevOps Engineer (0.63) · Site Reliability En
 | align software with system architectures | 0.55       | esco               |
 | analyse software specifications          | 0.55       | esco               |
 
-Moves to: Enterprise Architect (0.70, manual) · Engineering Manager (0.60, manual) · Network Architect (0.50) · Chief Technology Officer (0.44, manual) · Data Warehouse Architect (0.35) · QA Manager (0.35) · Cloud Architect (0.25) · Chief Information Security Officer (0.20)
+Moves to: Enterprise Architect (0.70, manual) · Engineering Manager (0.60, manual) · Chief Technology Officer (0.44, manual) · Cloud Architect (0.25) · Network Architect (0.13) · Data Warehouse Architect (0.09) · QA Manager (0.09) · Chief Information Security Officer (0.05)
 
 ### Enterprise Architect
 
@@ -301,7 +301,7 @@ Moves to: Enterprise Architect (0.70, manual) · Engineering Manager (0.60, manu
 | acquire system component                 | 0.55       | esco               |
 | align software with system architectures | 0.55       | esco               |
 
-Moves to: Chief Information Security Officer (0.20) · Chief Technology Officer (0.20)
+Moves to: Chief Technology Officer (0.20) · Chief Information Security Officer (0.05)
 
 ## data
 
@@ -324,7 +324,7 @@ Moves to: Chief Information Security Officer (0.20) · Chief Technology Officer 
 | data engineering                      | 0.55       | esco                 |
 | data mining                           | 0.55       | esco                 |
 
-Moves to: Data Scientist (0.85, manual) · IT Business Analyst (0.80, manual) · Data Engineer (0.68, manual) · Computer Vision Engineer (0.50) · Machine Learning Engineer (0.50) · AI Application Developer (0.20) · Backend Developer (0.20) · Blockchain Developer (0.20) · Cloud Engineer (0.20)
+Moves to: Data Scientist (0.85, manual) · IT Business Analyst (0.80, manual) · Data Engineer (0.68, manual) · Machine Learning Engineer (0.50) · AI Application Developer (0.20) · Database Administrator (0.20) · Database Developer (0.20) · Computer Vision Engineer (0.13) · Backend Developer (0.05)
 
 ### Computer Vision Engineer
 
@@ -345,7 +345,7 @@ Moves to: Data Scientist (0.85, manual) · IT Business Analyst (0.80, manual) ·
 | digital image processing              | 0.65       | esco       |
 | digital twin technology               | 0.65       | esco       |
 
-Moves to: Data Scientist (0.63) · Machine Learning Engineer (0.63) · Applied Scientist (0.51) · AI Application Developer (0.50) · Backend Developer (0.50) · Desktop / Enterprise Applications Developer (0.50)
+Moves to: Data Scientist (0.63) · Machine Learning Engineer (0.63) · Applied Scientist (0.51) · AI Application Developer (0.13) · Backend Developer (0.13) · Desktop / Enterprise Applications Developer (0.13)
 
 ### Database Administrator
 
@@ -366,7 +366,7 @@ Moves to: Data Scientist (0.63) · Machine Learning Engineer (0.63) · Applied S
 | data models                   | 0.55       | esco                 |
 | data quality assessment       | 0.55       | esco                 |
 
-Moves to: Database Developer (0.75, manual) · AI Application Developer (0.50) · Backend Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Data Engineer (0.50) · IT Business Analyst (0.50)
+Moves to: Database Developer (0.75, manual) · Data Engineer (0.50) · Data Warehouse Architect (0.50) · IT Business Analyst (0.50) · System Administrator (0.50) · AI Application Developer (0.13) · Backend Developer (0.13)
 
 ### Database Developer
 
@@ -387,7 +387,7 @@ Moves to: Database Developer (0.75, manual) · AI Application Developer (0.50) �
 | create database diagrams      | 0.55       | esco                       |
 | create data models            | 0.55       | esco                       |
 
-Moves to: Data Engineer (0.85, manual) · Data Warehouse Architect (0.63) · AI Application Developer (0.50) · Backend Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · IT Business Analyst (0.50)
+Moves to: Data Engineer (0.85, manual) · Data Warehouse Architect (0.63) · AI Application Developer (0.50) · Database Administrator (0.50) · Desktop / Enterprise Applications Developer (0.50) · Full-Stack Developer (0.50) · IT Business Analyst (0.50)
 
 ### Data Engineer
 
@@ -408,7 +408,7 @@ Moves to: Data Engineer (0.85, manual) · Data Warehouse Architect (0.63) · AI 
 | data models                   | 0.55       | esco                 |
 | data storage                  | 0.55       | esco                 |
 
-Moves to: Data Warehouse Architect (0.85, manual) · Machine Learning Engineer (0.68, manual) · Database Developer (0.63) · AI Application Developer (0.50) · Backend Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · IT Business Analyst (0.50)
+Moves to: Data Warehouse Architect (0.85, manual) · Machine Learning Engineer (0.68, manual) · Database Developer (0.63) · AI Application Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50)
 
 ### Data Scientist
 
@@ -447,7 +447,7 @@ Moves to: Machine Learning Engineer (0.85, manual) · Computer Vision Engineer (
 | translate requirements into visual design  | 0.55       | esco         |
 | MySQL                                      | 0.52       | onet, survey |
 
-Moves to: AI Application Developer (0.50) · Backend Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Data Engineer (0.50) · Data Warehouse Architect (0.50) · IT Project Manager (0.50, manual) · Product Manager (0.50, manual)
+Moves to: Cloud Architect (0.50) · Database Administrator (0.50) · Database Developer (0.50) · Data Engineer (0.50) · Data Warehouse Architect (0.50) · Desktop / Enterprise Applications Developer (0.50) · IT Project Manager (0.50, manual) · Product Manager (0.50, manual)
 
 ### Machine Learning Engineer
 
@@ -468,7 +468,7 @@ Moves to: AI Application Developer (0.50) · Backend Developer (0.50) · Cloud A
 | apply ICT systems theory      | 0.55       | esco               |
 | artificial neural networks    | 0.55       | esco               |
 
-Moves to: AI Application Developer (0.75, manual) · Applied Scientist (0.71, manual) · Computer Vision Engineer (0.63) · Data Scientist (0.63) · Backend Developer (0.50) · Desktop / Enterprise Applications Developer (0.50) · Embedded Software Engineer (0.50) · Full-Stack Developer (0.50)
+Moves to: AI Application Developer (0.75, manual) · Applied Scientist (0.71, manual) · Computer Vision Engineer (0.63) · Data Scientist (0.63) · Backend Developer (0.50) · Cloud Architect (0.35) · Cloud Engineer (0.35) · IT Business Analyst (0.35)
 
 ### Applied Scientist
 
@@ -489,7 +489,7 @@ Moves to: AI Application Developer (0.75, manual) · Applied Scientist (0.71, ma
 | manage research data                                       | 0.55       | esco               |
 | operate open source software                               | 0.55       | esco               |
 
-Moves to: Cloud Architect (0.35) · Data Warehouse Architect (0.35) · Enterprise Architect (0.35) · Software Architect (0.35) · Chief Information Security Officer (0.20) · Chief Technology Officer (0.20)
+Moves to: Cloud Architect (0.35) · Data Warehouse Architect (0.35) · Chief Technology Officer (0.20) · Engineering Manager (0.20) · Enterprise Architect (0.09) · Software Architect (0.09)
 
 ### Data Warehouse Architect
 
@@ -510,7 +510,7 @@ Moves to: Cloud Architect (0.35) · Data Warehouse Architect (0.35) · Enterpris
 | design database scheme              | 0.65       | esco         |
 | develop automated migration methods | 0.65       | esco         |
 
-Moves to: Cloud Architect (0.50) · Enterprise Architect (0.50) · Software Architect (0.50) · Network Architect (0.35) · QA Manager (0.35) · Chief Information Security Officer (0.20)
+Moves to: Enterprise Architect (0.50) · Cloud Architect (0.13) · Software Architect (0.13) · Network Architect (0.09) · QA Manager (0.09) · Chief Information Security Officer (0.05)
 
 ## infrastructure
 
@@ -596,7 +596,7 @@ Moves to: Cloud Engineer (0.89, manual) · Platform Engineer (0.89, manual) · S
 | design computer network                       | 0.65       | esco    |
 | develop automated migration methods           | 0.65       | esco    |
 
-Moves to: Site Reliability Engineer (0.72) · System Administrator (0.72) · DevOps Engineer (0.63) · Cloud Architect (0.50) · Cloud Engineer (0.50) · IT Business Analyst (0.50)
+Moves to: Site Reliability Engineer (0.72) · System Administrator (0.72) · DevOps Engineer (0.63) · Cloud Engineer (0.50) · Network Architect (0.50) · Platform Engineer (0.50)
 
 ### Platform Engineer
 
@@ -617,7 +617,7 @@ Moves to: Site Reliability Engineer (0.72) · System Administrator (0.72) · Dev
 | design cloud networks                                 | 0.65       | esco         |
 | design database in the cloud                          | 0.65       | esco         |
 
-Moves to: Cloud Engineer (0.72) · DevOps Engineer (0.63) · Site Reliability Engineer (0.63) · AI Application Developer (0.50) · Backend Developer (0.50) · Blockchain Developer (0.50)
+Moves to: Cloud Engineer (0.72) · DevOps Engineer (0.63) · Site Reliability Engineer (0.63) · Network Engineer (0.50) · System Administrator (0.50) · Cloud Architect (0.25)
 
 ### Site Reliability Engineer
 
@@ -659,7 +659,7 @@ Moves to: Cloud Engineer (0.72) · Network Engineer (0.72) · Cloud Architect (0
 | digital systems                      | 0.55       | esco         |
 | domain name service                  | 0.55       | esco         |
 
-Moves to: DevOps Engineer (0.89, manual) · Cloud Engineer (0.80, manual) · Network Engineer (0.72) · Site Reliability Engineer (0.63) · Cloud Architect (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50) · Network Architect (0.50)
+Moves to: DevOps Engineer (0.89, manual) · Cloud Engineer (0.80, manual) · Network Engineer (0.72) · Site Reliability Engineer (0.63) · Cloud Architect (0.50) · Database Administrator (0.50) · IT Business Analyst (0.50) · Platform Engineer (0.50)
 
 ### Cloud Architect
 
@@ -680,7 +680,7 @@ Moves to: DevOps Engineer (0.89, manual) · Cloud Engineer (0.80, manual) · Net
 | JavaScript                    | 0.56       | onet, survey |
 | cloud technologies            | 0.55       | esco         |
 
-Moves to: Network Architect (0.50) · Data Warehouse Architect (0.35) · QA Manager (0.35) · Enterprise Architect (0.25) · Software Architect (0.25) · Chief Information Security Officer (0.20)
+Moves to: Enterprise Architect (0.25) · Software Architect (0.25) · Chief Technology Officer (0.20) · Engineering Manager (0.20) · Network Architect (0.13) · Data Warehouse Architect (0.09)
 
 ### Network Architect
 
@@ -701,7 +701,7 @@ Moves to: Network Architect (0.50) · Data Warehouse Architect (0.35) · QA Mana
 | ICT network security risks             | 0.65       | esco    |
 | ICT security legislation               | 0.65       | esco    |
 
-Moves to: Cloud Architect (0.50) · Enterprise Architect (0.50) · Software Architect (0.50) · Data Warehouse Architect (0.35) · Chief Information Security Officer (0.20) · Chief Technology Officer (0.20)
+Moves to: Cloud Architect (0.13) · Enterprise Architect (0.13) · Software Architect (0.13) · Data Warehouse Architect (0.09) · Chief Information Security Officer (0.05) · Chief Technology Officer (0.05)
 
 ## security
 
@@ -724,7 +724,7 @@ Moves to: Cloud Architect (0.50) · Enterprise Architect (0.50) · Software Arch
 | ICT security legislation                  | 0.65       | esco    |
 | ICT security standards                    | 0.65       | esco    |
 
-Moves to: Penetration Tester (0.50) · Security Analyst (0.50) · Security Engineer (0.50) · IT Business Analyst (0.35) · Cloud Engineer (0.20) · Data Engineer (0.20)
+Moves to: Penetration Tester (0.50) · Security Analyst (0.50) · Security Engineer (0.13) · IT Business Analyst (0.09) · Cloud Engineer (0.05) · Data Engineer (0.05)
 
 ### Penetration Tester
 
@@ -745,7 +745,7 @@ Moves to: Penetration Tester (0.50) · Security Analyst (0.50) · Security Engin
 | execute social engineering tests       | 0.65       | esco    |
 | execute software tests                 | 0.65       | esco    |
 
-Moves to: Cloud Architect (0.50) · Cloud Engineer (0.50) · DevOps Engineer (0.50) · IT Business Analyst (0.50) · Platform Engineer (0.50) · QA Manager (0.50)
+Moves to: Security Analyst (0.50) · Security Engineer (0.50) · Digital Forensics Analyst (0.20) · Cloud Architect (0.13) · Cloud Engineer (0.13) · IT Business Analyst (0.13)
 
 ### Security Analyst
 
@@ -766,7 +766,7 @@ Moves to: Cloud Architect (0.50) · Cloud Engineer (0.50) · DevOps Engineer (0.
 | attend to ICT systems quality          | 0.55       | esco               |
 | building systems monitoring technology | 0.55       | esco               |
 
-Moves to: Security Engineer (0.85, manual) · Penetration Tester (0.75, manual) · DevOps Engineer (0.50) · Digital Forensics Analyst (0.50) · IT Business Analyst (0.50) · Network Engineer (0.50) · Site Reliability Engineer (0.50) · System Administrator (0.50)
+Moves to: Security Engineer (0.85, manual) · Penetration Tester (0.75, manual) · DevOps Engineer (0.50) · Digital Forensics Analyst (0.50) · Site Reliability Engineer (0.50) · System Administrator (0.50) · Cloud Architect (0.35) · Cloud Engineer (0.35)
 
 ### Security Engineer
 
@@ -787,7 +787,7 @@ Moves to: Security Engineer (0.85, manual) · Penetration Tester (0.75, manual) 
 | cyber attack counter-measures | 0.55       | esco         |
 | database development tools    | 0.55       | esco         |
 
-Moves to: Cloud Architect (0.50) · Cloud Engineer (0.50) · DevOps Engineer (0.50) · Network Engineer (0.50) · Penetration Tester (0.50) · Platform Engineer (0.50) · Chief Information Security Officer (0.30, manual)
+Moves to: Cloud Architect (0.50) · Cloud Engineer (0.50) · Penetration Tester (0.50) · Security Analyst (0.50) · Site Reliability Engineer (0.50) · System Administrator (0.50) · Chief Information Security Officer (0.30, manual)
 
 ## quality
 
@@ -810,7 +810,7 @@ Moves to: Cloud Architect (0.50) · Cloud Engineer (0.50) · DevOps Engineer (0.
 | provide software testing documentation | 0.55       | esco               |
 | replicate customer software issues     | 0.55       | esco               |
 
-Moves to: Test Automation Engineer (0.89, manual) · AI Application Developer (0.50) · Backend Developer (0.50) · Cloud Engineer (0.50) · Desktop / Enterprise Applications Developer (0.50) · DevOps Engineer (0.50) · IT Business Analyst (0.50) · Junior Software Developer (0.50, manual)
+Moves to: Test Automation Engineer (0.89, manual) · AI Application Developer (0.50) · Backend Developer (0.50) · Desktop / Enterprise Applications Developer (0.50) · Full-Stack Developer (0.50) · IT Business Analyst (0.50) · Junior Software Developer (0.50, manual) · Solutions Engineer (0.50)
 
 ### Test Automation Engineer
 
@@ -831,7 +831,7 @@ Moves to: Test Automation Engineer (0.89, manual) · AI Application Developer (0
 | levels of software testing     | 0.55       | esco         |
 | manage system testing          | 0.55       | esco         |
 
-Moves to: Backend Developer (0.75, manual) · QA Manager (0.63, manual) · AI Application Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Desktop / Enterprise Applications Developer (0.50) · DevOps Engineer (0.50) · IT Business Analyst (0.50)
+Moves to: Backend Developer (0.75, manual) · QA Manager (0.63, manual) · Cloud Architect (0.50) · Cloud Engineer (0.50) · IT Business Analyst (0.50) · Software Architect (0.50) · Data Engineer (0.35) · Security Engineer (0.35)
 
 ### QA Manager
 
@@ -852,7 +852,7 @@ Moves to: Backend Developer (0.75, manual) · QA Manager (0.63, manual) · AI Ap
 | implement strategic planning               | 0.50       | esco    |
 | oversee quality control                    | 0.50       | esco    |
 
-Moves to: Cloud Architect (0.50) · Enterprise Architect (0.50) · Software Architect (0.50) · Data Warehouse Architect (0.35) · IT Project Manager (0.35) · Network Architect (0.35)
+Moves to: Chief Information Security Officer (0.25) · Chief Technology Officer (0.25) · Engineering Manager (0.25) · Cloud Architect (0.13) · Enterprise Architect (0.13) · Software Architect (0.13)
 
 ## design & product
 
@@ -875,7 +875,7 @@ Moves to: Cloud Architect (0.50) · Enterprise Architect (0.50) · Software Arch
 | ICT system user requirements                           | 0.55       | esco         |
 | systems development life-cycle                         | 0.55       | esco         |
 
-Moves to: AI Application Developer (0.50) · Backend Developer (0.50) · Desktop / Enterprise Applications Developer (0.50) · Embedded Software Engineer (0.50) · Engineering Manager (0.50) · IT Business Analyst (0.50)
+Moves to: Engineering Manager (0.50) · IT Business Analyst (0.50) · Cloud Architect (0.35) · Database Administrator (0.35) · Database Developer (0.35) · Data Engineer (0.35)
 
 ### UX / UI Designer
 
@@ -896,7 +896,7 @@ Moves to: AI Application Developer (0.50) · Backend Developer (0.50) · Desktop
 | ICT security legislation                        | 0.65       | esco       |
 | interactive media                               | 0.65       | esco       |
 
-Moves to: AI Application Developer (0.50) · Backend Developer (0.50) · Cloud Architect (0.50) · Cloud Engineer (0.50) · Desktop / Enterprise Applications Developer (0.50) · DevOps Engineer (0.50)
+Moves to: Data Warehouse Architect (0.35) · Network Engineer (0.20) · AI Application Developer (0.13) · Backend Developer (0.13) · Cloud Architect (0.13) · Cloud Engineer (0.13)
 
 ## management
 
@@ -919,7 +919,7 @@ Moves to: AI Application Developer (0.50) · Backend Developer (0.50) · Cloud A
 | apply system organisational policies | 0.55       | esco         |
 | create software design               | 0.55       | esco         |
 
-Moves to: Chief Technology Officer (0.55, manual) · Cloud Architect (0.50) · Enterprise Architect (0.50) · Software Architect (0.50) · QA Manager (0.40) · Data Warehouse Architect (0.35) · IT Project Manager (0.35)
+Moves to: Chief Technology Officer (0.55, manual) · Cloud Architect (0.50) · Enterprise Architect (0.50) · Software Architect (0.50) · QA Manager (0.40) · IT Project Manager (0.35) · Chief Information Security Officer (0.25)
 
 ### IT Project Manager
 
@@ -940,7 +940,7 @@ Moves to: Chief Technology Officer (0.55, manual) · Cloud Architect (0.50) · E
 | Microsoft SQL Server                          | 0.53       | onet, survey |
 | Amazon Web Services                           | 0.50       | onet, survey |
 
-Moves to: Chief Information Security Officer (0.50) · Chief Technology Officer (0.50) · Engineering Manager (0.50) · QA Manager (0.50) · Cloud Architect (0.35) · Data Warehouse Architect (0.35)
+Moves to: Chief Information Security Officer (0.50) · Chief Technology Officer (0.50) · Engineering Manager (0.50) · Cloud Architect (0.35) · Enterprise Architect (0.35) · Software Architect (0.35)
 
 ### Chief Information Security Officer
 
@@ -961,7 +961,7 @@ Moves to: Chief Information Security Officer (0.50) · Chief Technology Officer 
 | ethical hacking principles                          | 0.65       | esco    |
 | ICT network security risks                          | 0.65       | esco    |
 
-Moves to: Enterprise Architect (0.50) · Chief Technology Officer (0.25)
+Moves to: Chief Technology Officer (0.25) · Enterprise Architect (0.13)
 
 ### Chief Technology Officer
 

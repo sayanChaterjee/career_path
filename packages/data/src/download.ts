@@ -59,6 +59,14 @@ async function fetchWikidata(raw: string, log: Log, refresh: boolean) {
     const head = (await readFile(path, "utf8")).slice(0, 40);
     if (!head.startsWith("item,label")) throw new Error("Wikidata returned an unexpected response");
   }
+  const typedPath = WIKIDATA.typedPath(raw);
+  if (refresh || !(await exists(typedPath))) {
+    log("querying Wikidata for which of them are typed as technology");
+    const url = `${WIKIDATA.url}?query=${encodeURIComponent(WIKIDATA.typedQuery)}`;
+    await download(url, typedPath, { headers: { accept: "text/csv" } });
+    const head = (await readFile(typedPath, "utf8")).slice(0, 10);
+    if (!head.startsWith("item")) throw new Error("Wikidata returned an unexpected response");
+  }
   return sha256File(path);
 }
 

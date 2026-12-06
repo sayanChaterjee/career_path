@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTaxonomy, type BuiltTaxonomy } from "../src/import/build";
+import { buildTaxonomy, plainWords, skillOverlap, type BuiltTaxonomy } from "../src/import/build";
 import { fixtureOptions, fixtureSeeds, fixtureSources } from "./fixtures/sources";
 
 const build = (mutate?: (s: ReturnType<typeof fixtureSeeds>) => void) => {
@@ -246,5 +246,34 @@ describe("buildTaxonomy: seed validation", () => {
     expect(() =>
       build((s) => void s.transitions.push({ from: "qa-tester", to: "ghost", strength: 0.5 })),
     ).toThrow(/unknown role ghost/);
+  });
+});
+
+describe("buildTaxonomy: plain English words", () => {
+  const sources = fixtureSources();
+  sources.esco.skills[0]!.description = "Make a payment, make a payment and make another payment.";
+  sources.wikidata.push(
+    { id: "Q1148747", label: "payment", aliases: [], stackoverflowTag: "payment", typed: false },
+    { id: "Q300867", label: "make", aliases: [], stackoverflowTag: "makefile", typed: true },
+  );
+  const built = buildTaxonomy(sources, fixtureSeeds(), fixtureOptions);
+
+  it("counts words used in lowercase at least three times", () => {
+    expect([...plainWords(["a payment and a payment", "the payment, Payment"])]).toEqual([
+      "payment",
+    ]);
+  });
+
+  it("skips a Wikidata item named by a plain word unless Wikidata types it as technology", () => {
+    expect(built.skills.some((s) => s.wikidataId === "Q1148747")).toBe(false);
+    expect(built.skills.some((s) => s.wikidataId === "Q300867")).toBe(true);
+    expect(built.stats.wikidata_plain_words_skipped).toBe(1);
+  });
+});
+
+describe("skillOverlap", () => {
+  it("is the Jaccard index of two essential skill sets", () => {
+    expect(skillOverlap(new Set(["a", "b", "c"]), new Set(["b", "c", "d"]))).toBe(0.5);
+    expect(skillOverlap(new Set(["a"]), undefined)).toBe(0);
   });
 });

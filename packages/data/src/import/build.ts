@@ -150,6 +150,10 @@ const TIER_WEIGHT: Record<string, number> = {
   Supplemental: 0.2,
 };
 const SHARED_OCCUPATION_WEIGHT = 0.25;
+const ONET_ONLY_MIN_OVERLAP = 0.2;
+const ONET_ONLY_MIN_OVERLAP_SAME_FAMILY = 0.1;
+const ONET_ONLY_WEAK_FACTOR = 0.25;
+const PLAIN_WORD_MIN = 3;
 const ESCO_BROADER_WEIGHT = 0.25;
 
 interface Candidate {
@@ -278,8 +282,13 @@ export function buildTaxonomy(
     bump("esco_skills");
   }
 
+  const plain = plainWords(sources.esco.skills.map((sk) => sk.description));
   const wikidataByBase = new Map<string, string>();
   for (const item of sources.wikidata) {
+    if (!item.typed && plain.has(item.label)) {
+      bump("wikidata_plain_words_skipped");
+      continue;
+    }
     const base = baseLabel(item.label);
     const escoKey = escoDigitalByBase.get(base);
     let key: string;
@@ -526,7 +535,17 @@ export function buildTaxonomy(
 
   assignRoleTitles(roles, seeds, sources, stats);
 
-  const transitions = buildTransitions(sources, seeds, roles);
+  const essentials = new Map<string, Set<string>>();
+  for (const rs of roleSkills) {
+    if (rs.relation !== "essential") continue;
+    const practice =
+      index.skills.get(rs.skillKey)?.kind === "skill" &&
+      rs.sources.length === 1 &&
+      rs.sources[0] === "esco";
+    if (practice) continue;
+    essentials.set(rs.roleSlug, (essentials.get(rs.roleSlug) ?? new Set()).add(rs.skillKey));
+  }
+  const transitions = buildTransitions(sources, seeds, roles, essentials, stats);
 
   stats.skills = index.skills.size;
   stats.roles = roles.length;
@@ -595,10 +614,29 @@ function assignRoleTitles(
   stats.role_titles = roles.reduce((n, r) => n + r.titles.length, 0);
 }
 
+export function plainWords(descriptions: string[], min = PLAIN_WORD_MIN): Set<string> {
+  const counts = new Map<string, number>();
+  for (const d of descriptions) {
+    for (const w of d.split(/[^A-Za-z]+/)) {
+      if (/^[a-z]{3,}$/.test(w)) counts.set(w, (counts.get(w) ?? 0) + 1);
+    }
+  }
+  return new Set([...counts].filter(([, n]) => n >= min).map(([w]) => w));
+}
+
+export function skillOverlap(a: Set<string> | undefined, b: Set<string> | undefined): number {
+  if (!a || !b || a.size + b.size === 0) return 0;
+  let shared = 0;
+  for (const k of a) if (b.has(k)) shared++;
+  return shared / (a.size + b.size - shared);
+}
+
 function buildTransitions(
   sources: SourceData,
   seeds: Seeds,
   roles: RoleRecord[],
+  essentials: Map<string, Set<string>>,
+  stats: Record<string, number>,
 ): TransitionRecord[] {
   const bySlug = new Map(roles.map((r) => [r.slug, r]));
   const edges = new Map<string, { from: string; to: string; weights: Record<string, number> }>();
@@ -660,12 +698,24 @@ function buildTransitions(
     put(t.from, t.to, "manual", t.strength);
   }
 
-  const scored = [...edges.values()].map((e) => ({
-    from: e.from,
-    to: e.to,
-    strength: noisyOr(Object.values(e.weights)),
-    sources: Object.keys(e.weights).sort(),
-  }));
+  let weak = 0;
+  const scored = [...edges.values()].map((e) => {
+    const sourceList = Object.keys(e.weights).sort();
+    let strength = noisyOr(Object.values(e.weights));
+    if (sourceList.length === 1 && sourceList[0] === "onet_related") {
+      const overlap = skillOverlap(essentials.get(e.from), essentials.get(e.to));
+      const sameFamily = bySlug.get(e.from)!.family === bySlug.get(e.to)!.family;
+      const related =
+        overlap >= ONET_ONLY_MIN_OVERLAP ||
+        (sameFamily && overlap >= ONET_ONLY_MIN_OVERLAP_SAME_FAMILY);
+      if (!related) {
+        strength *= ONET_ONLY_WEAK_FACTOR;
+        weak++;
+      }
+    }
+    return { from: e.from, to: e.to, strength, sources: sourceList };
+  });
+  stats.transitions_onet_only_weak = weak;
 
   const kept: TransitionRecord[] = [];
   const byFrom = new Map<string, TransitionRecord[]>();

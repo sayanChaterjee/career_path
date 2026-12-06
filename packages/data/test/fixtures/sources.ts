@@ -92,17 +92,18 @@ export function fixtureSources(): SourceData {
       ],
     },
     wikidata: [
-      { id: "Q192490", label: "PostgreSQL", aliases: [], stackoverflowTag: "postgresql" },
-      { id: "Q21447895", label: "TensorFlow", aliases: [], stackoverflowTag: "tensorflow" },
+      { id: "Q192490", label: "PostgreSQL", aliases: [], stackoverflowTag: "postgresql", typed: true },
+      { id: "Q21447895", label: "TensorFlow", aliases: [], stackoverflowTag: "tensorflow", typed: true },
       {
         id: "Q15206305",
         label: "Docker",
         aliases: ["Docker software"],
         stackoverflowTag: "docker",
+        typed: true,
       },
-      { id: "Q186055", label: "Git", aliases: [], stackoverflowTag: "git" },
-      { id: "Q749568", label: "REST", aliases: [], stackoverflowTag: "rest" },
-      { id: "Q22661306", label: "Kubernetes", aliases: ["K8s"], stackoverflowTag: "kubernetes" },
+      { id: "Q186055", label: "Git", aliases: [], stackoverflowTag: "git", typed: true },
+      { id: "Q749568", label: "REST", aliases: [], stackoverflowTag: "rest", typed: true },
+      { id: "Q22661306", label: "Kubernetes", aliases: ["K8s"], stackoverflowTag: "kubernetes", typed: true },
     ],
     survey: {
       totalRespondents: 10,

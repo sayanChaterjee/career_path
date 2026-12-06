@@ -51,7 +51,7 @@ with personal data removed before any LLM call.
 | 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04), role and move review pending |
 | 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05)                               |
 | 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | **Done** (2026-12-06)                               |
-| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval                                   |                                                     |
+| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval; seniority level per profile      |                                                     |
 | 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               |                                                     |
 | 6 Hardening         | k6, integration tests, security pass                                              |                                                     |
 | 7 Results           | README results table, resume bullets from measured numbers                        |                                                     |
@@ -89,6 +89,13 @@ with personal data removed before any LLM call.
 
 ### Matching rules
 
+- Wikidata's Stack Overflow link also covers plain concepts ("payment", "bank", "map"). An item
+  whose label is a plain English word (lowercase at least 3 times in ESCO skill descriptions) is
+  skipped unless Wikidata types it as technology: an instance or subclass of software, hardware,
+  programming language, protocol, file format, data structure, algorithm and similar, or studied
+  by computer science, IT, machine learning or security (`typed_items.csv`). This keeps `make`
+  and `fish` and drops 86 items; wider type filters dropped real concepts such as "regular
+  expression" and "eventual consistency", because Wikidata types them inconsistently.
 - A Wikidata technology merges into an ESCO skill when their base labels match and the ESCO skill
   is in ESCO's digital collection (70 merges, e.g. PostgreSQL, SQL, Python).
 - Alias confidence: label 1.0 and manual 1.0 > Wikidata 0.9–0.95 > ESCO alternative 0.8 > O\*NET
@@ -121,6 +128,12 @@ Each link stores its per-source evidence, so the UI can explain why a skill matt
 - Derived moves: O\*NET related occupations (0.5 / 0.35 / 0.2 by tier), roles sharing an O\*NET
   occupation (0.25), ESCO broader/narrower occupations (0.25).
 - Derived moves never go into an entry-level role, and only go sideways or one seniority level up.
+- A move backed only by O\*NET related occupations is kept at full strength only when the two
+  roles share at least 20 % of their essential skills (Jaccard; 10 % within one family);
+  otherwise it keeps a quarter of its strength, as a fallback. O\*NET maps several of the 46 roles
+  to one occupation, which produced moves like Data Analyst → Blockchain Developer. The cut-off is
+  about the lower quartile of overlap among manual moves (median 0.29), not tuned on the
+  histories.
 - Each role keeps at most 6 derived moves; every manual move is kept.
 
 ### Import guarantees
@@ -287,7 +300,10 @@ weight was chosen on the tuning split.
 - Next role: the transition graph puts the actual move in the top 3 39.4 % of the time against
   21.2 % for skill Jaccard. Re-ranking by readiness did not help (36.4 %; tuning gain was under
   one move), so next roles are ranked by the graph and readiness is shown beside each.
-- Paths: 88.9 % of journeys reachable within 4 moves; personalised ranking gets the first step
+- Paths: 94.4 % of journeys reachable within 4 moves (88.9 % before the O\*NET filter and the
+  Backend moves to ML engineer, engineering manager, product manager and solutions engineer;
+  next-role accuracy was unchanged); personalised ranking gets the first step
   right 56.3 % vs 50 % (one journey of 16).
-- Weak points: histories mention 2-5 skills per role, so skill signals are thin; 15 of 52
-  observed moves are not in the graph; numbers move by a case or two between runs of the tuning.
+- Weak points: histories mention 2-5 skills per role, so skill signals are thin; 25 of 63
+  observed moves are not a direct transition in the graph (curated moves come from general knowledge, never from these
+  histories, so the test stays fair); numbers move by a case or two between runs of the tuning.

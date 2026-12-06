@@ -58,12 +58,20 @@ export const WIKIDATA = {
   url: "https://query.wikidata.org/sparql",
   license: "CC0 1.0, Wikidata",
   path: (raw: string) => join(raw, "wikidata", "tech_items.csv"),
+  typedPath: (raw: string) => join(raw, "wikidata", "typed_items.csv"),
   query: `SELECT ?item ?label (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?alts) (SAMPLE(?tag) AS ?soTag) WHERE {
   ?item wdt:P1482 ?tag .
   FILTER(STRSTARTS(STR(?tag), "https://stackoverflow.com/tags/"))
   ?item rdfs:label ?label . FILTER(LANG(?label) = "en")
   OPTIONAL { ?item skos:altLabel ?alt . FILTER(LANG(?alt) = "en") }
 } GROUP BY ?item ?label`,
+  typedQuery: `SELECT DISTINCT ?item WHERE {
+  ?item wdt:P1482 ?tag .
+  FILTER(STRSTARTS(STR(?tag), "https://stackoverflow.com/tags/"))
+  { VALUES ?root { wd:Q7397 wd:Q3966 wd:Q8513 wd:Q9143 wd:Q181156 wd:Q165194 wd:Q175263 wd:Q8366 wd:Q235557 wd:Q241317 wd:Q15836568 wd:Q1668024 wd:Q188267 wd:Q317623 } ?item wdt:P31/wdt:P279* ?root . }
+  UNION { VALUES ?root { wd:Q7397 wd:Q3966 wd:Q8513 wd:Q9143 wd:Q181156 wd:Q165194 wd:Q175263 wd:Q8366 wd:Q235557 wd:Q241317 wd:Q15836568 wd:Q1668024 wd:Q188267 wd:Q317623 } ?item wdt:P279+ ?root . }
+  UNION { VALUES ?field { wd:Q21198 wd:Q11661 wd:Q2539 wd:Q11660 wd:Q3510521 wd:Q80006 wd:Q638608 wd:Q131476 } ?item (wdt:P2579|wdt:P1269|wdt:P361) ?field . }
+}`,
 } as const;
 
 export const STACKOVERFLOW = {

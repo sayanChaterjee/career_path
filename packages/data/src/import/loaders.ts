@@ -161,9 +161,19 @@ export interface WikidataItem {
   label: string;
   aliases: string[];
   stackoverflowTag: string | null;
+  typed: boolean;
 }
 
 export async function loadWikidata(raw: string): Promise<WikidataItem[]> {
+  const typedPath = WIKIDATA.typedPath(raw);
+  let typed: Set<string> | undefined;
+  if (existsSync(typedPath)) {
+    typed = new Set();
+    for await (const r of readCsv(typedPath)) {
+      const id = r.item?.split("/").pop();
+      if (id) typed.add(id);
+    }
+  }
   const items: WikidataItem[] = [];
   for await (const r of readCsv(WIKIDATA.path(raw))) {
     const id = r.item?.split("/").pop();
@@ -174,6 +184,7 @@ export async function loadWikidata(raw: string): Promise<WikidataItem[]> {
       label: r.label.trim(),
       aliases: splitMulti(r.alts),
       stackoverflowTag: tag ? decodeURIComponent(tag) : null,
+      typed: typed ? typed.has(id) : true,
     });
   }
   return items.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
