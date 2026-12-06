@@ -253,7 +253,13 @@ titles, not from the evaluation data) and the titles of ESCO occupations that ma
 role. The latest job title on the resume is embedded and compared with them; the score is title
 similarity + 2 × fit. A senior title never maps to a role titled junior, a junior title never to
 architect or manager level. Generic titles ("Senior Software Engineer") stay ambiguous, so the
-API returns `basis` (`given`, `title` or `skills`) and takes `from` to override it.
+API returns `basis` (`given`, `title` or `skills`) and `confident`, and takes `from` to override
+the guess. A guess is confident when the top role leads the runner-up by at least 0.06; the margin
+was chosen on the tuning split as the smallest giving 80% top-1 accuracy (held out: 69% of guesses
+confident, 79% of those right). A guess from skills alone is never confident. Otherwise
+`/resumes/:id/current-role` lists the top five candidates and the agent and UI ask the user to
+pick. The right role is among them for only 63% of held-out unsure cases, so the picker must also
+offer every role.
 
 ### Paths
 

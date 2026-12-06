@@ -2,6 +2,7 @@ import type { Redis } from "ioredis";
 import type {
   StartBasis,
   CareerPath,
+  CurrentRole,
   FitList,
   Gap,
   NextRoles,
@@ -30,6 +31,7 @@ export type CareerSettings = {
   transferCredit: number;
   maxHops: number;
   candidatePaths: number;
+  confidentMargin: number;
 };
 
 export const DEFAULT_CAREER_SETTINGS: CareerSettings = {
@@ -40,6 +42,7 @@ export const DEFAULT_CAREER_SETTINGS: CareerSettings = {
   transferCredit: 0.5,
   maxHops: 4,
   candidatePaths: 12,
+  confidentMargin: 0.06,
 };
 
 export type CareerServiceDeps = {
@@ -156,22 +159,39 @@ export function createCareerService({
     return sims;
   }
 
+  type Start = {
+    role: RoleRow;
+    basis: StartBasis;
+    confident: boolean;
+    candidates: { role: RoleRow; score: number }[];
+  };
+
   async function startRole(
     g: Loaded,
     profile: Profile | undefined,
     slug: string | undefined,
-  ): Promise<{ role: RoleRow; basis: StartBasis }> {
-    if (slug) return { role: roleOf(g, slug), basis: "given" };
+  ): Promise<Start> {
+    if (slug) {
+      const role = roleOf(g, slug);
+      return { role, basis: "given", confident: true, candidates: [{ role, score: 1 }] };
+    }
     if (!profile) throw new AppError(400, "invalid_request", "from is required");
     const fit = fitAll(g, profile);
     const sims = profile.title && embed ? await titleSimilarity(g, profile.title) : undefined;
     const score = (id: number) =>
       (sims?.get(id) ?? 0) + (sims ? settings.titleFitWeight : 1) * fit.get(id)!;
     const allowed = g.roles.filter((r) => seniorityAllows(profile.title, r));
-    const role = [...(allowed.length > 0 ? allowed : g.roles)].sort(
-      (a, b) => score(b.id) - score(a.id) || a.slug.localeCompare(b.slug),
-    )[0]!;
-    return { role, basis: sims ? "title" : "skills" };
+    const ranked = [...(allowed.length > 0 ? allowed : g.roles)]
+      .map((role) => ({ role, score: score(role.id) }))
+      .sort((a, b) => b.score - a.score || a.role.slug.localeCompare(b.role.slug));
+    const [top, second] = ranked;
+    const margin = second ? top!.score - second.score : Infinity;
+    return {
+      role: top!.role,
+      basis: sims ? "title" : "skills",
+      confident: Boolean(sims) && margin >= settings.confidentMargin,
+      candidates: ranked.slice(0, 5),
+    };
   }
 
   async function rawPaths(g: Loaded, from: RoleRow, to: RoleRow): Promise<RawPath[]> {
@@ -204,10 +224,19 @@ export function createCareerService({
       return buildProfile(rows.skills, rows.ancestors);
     },
 
-    async inferRole(profile: Profile) {
+    async currentRole(profile: Profile): Promise<CurrentRole> {
       const g = await graph();
-      const { role, basis } = await startRole(g, profile, undefined);
-      return { role: summary(role), basis };
+      const { role, basis, confident, candidates } = await startRole(g, profile, undefined);
+      return {
+        role: summary(role),
+        basis,
+        confident,
+        title: profile.title ?? null,
+        candidates: candidates.map((c) => ({
+          ...summary(c.role),
+          score: Math.round(c.score * 1000) / 1000,
+        })),
+      };
     },
 
     async profileForResume(resumeId: string): Promise<Profile> {
@@ -242,7 +271,7 @@ export function createCareerService({
 
     async nextRoles(profile: Profile, fromSlug?: string, limit = 5): Promise<NextRoles> {
       const g = await graph();
-      const { role: from, basis } = await startRole(g, profile, fromSlug);
+      const { role: from, basis, confident } = await startRole(g, profile, fromSlug);
       const ranked = rankNextRoles(
         from.id,
         g.roles.map((r) => r.id),
@@ -254,6 +283,7 @@ export function createCareerService({
         from: summary(from),
         inferred: !fromSlug,
         basis,
+        confident,
         items: ranked.slice(0, limit).map((s) => ({
           ...summary(g.byId.get(s.roleId)!),
           score: Math.round(s.score * 1000) / 1000,
@@ -272,10 +302,9 @@ export function createCareerService({
     ): Promise<PathList> {
       const g = await graph();
       const to = roleOf(g, toSlug);
-      const { role: from, basis } = await startRole(g, profile, fromSlug);
-      if (from.id === to.id) {
-        return { from: summary(from), to: summary(to), inferred: !fromSlug, basis, items: [] };
-      }
+      const { role: from, basis, confident } = await startRole(g, profile, fromSlug);
+      const head = { from: summary(from), to: summary(to), inferred: !fromSlug, basis, confident };
+      if (from.id === to.id) return { ...head, items: [] };
       const readiness = profile ? readinessAll(g, profile) : undefined;
       const ranked = rankPaths(await rawPaths(g, from, to), readiness, settings.lambda);
       const items: CareerPath[] = ranked.slice(0, limit).map((p) => ({
@@ -288,7 +317,7 @@ export function createCareerService({
         likelihood: Math.round(p.likelihood * 1000) / 1000,
         score: Math.round(p.score * 1000) / 1000,
       }));
-      return { from: summary(from), to: summary(to), inferred: !fromSlug, basis, items };
+      return { ...head, items };
     },
   };
 }

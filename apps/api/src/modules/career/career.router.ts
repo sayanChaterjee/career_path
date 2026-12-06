@@ -46,6 +46,10 @@ export function resumeCareerRouter(career: CareerService, repo: ResumeRepository
     return career.profileForResume(id.data);
   }
 
+  router.get("/:id/current-role", async (req, res) => {
+    res.json(await career.currentRole(await profile(req, res)));
+  });
+
   router.get("/:id/fit", async (req, res) => {
     res.json(await career.fit(await profile(req, res)));
   });

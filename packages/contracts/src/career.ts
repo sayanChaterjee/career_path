@@ -87,10 +87,23 @@ export type NextRole = z.infer<typeof NextRole>;
 export const StartBasis = z.enum(["given", "title", "skills"]);
 export type StartBasis = z.infer<typeof StartBasis>;
 
+export const RoleCandidate = RoleSummary.extend({ score: z.number() });
+export type RoleCandidate = z.infer<typeof RoleCandidate>;
+
+export const CurrentRole = z.object({
+  role: RoleSummary,
+  basis: StartBasis,
+  confident: z.boolean(),
+  title: z.string().nullable(),
+  candidates: z.array(RoleCandidate),
+});
+export type CurrentRole = z.infer<typeof CurrentRole>;
+
 export const NextRoles = z.object({
   from: RoleSummary,
   inferred: z.boolean(),
   basis: StartBasis,
+  confident: z.boolean(),
   items: z.array(NextRole),
 });
 export type NextRoles = z.infer<typeof NextRoles>;
@@ -113,6 +126,7 @@ export const PathList = z.object({
   to: RoleSummary,
   inferred: z.boolean(),
   basis: StartBasis,
+  confident: z.boolean(),
   items: z.array(CareerPath),
 });
 export type PathList = z.infer<typeof PathList>;

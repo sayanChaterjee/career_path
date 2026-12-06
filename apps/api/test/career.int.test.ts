@@ -1,7 +1,15 @@
 import { pino } from "pino";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FitList, Gap, NextRoles, PathList, RoleDetail, RoleList } from "@careerpath/contracts";
+import {
+  CurrentRole,
+  FitList,
+  Gap,
+  NextRoles,
+  PathList,
+  RoleDetail,
+  RoleList,
+} from "@careerpath/contracts";
 import type { DbHandle } from "@careerpath/db";
 import { createApp } from "../src/app";
 import { hashOwnerToken, OWNER_COOKIE } from "../src/lib/owner";
@@ -248,6 +256,20 @@ describe.skipIf(!hasTestDb)("career API", () => {
     );
     expect(next.inferred).toBe(true);
     expect(next.basis).toBe("skills");
+    expect(next.confident).toBe(false);
+
+    const current = CurrentRole.parse(
+      (
+        await request(app)
+          .get(`/resumes/${resumeId}/current-role`)
+          .set("Cookie", COOKIE)
+          .expect(200)
+      ).body,
+    );
+    expect(current).toMatchObject({ basis: "skills", confident: false, title: null });
+    expect(current.role.slug).toBe("backend-developer");
+    expect(current.candidates[0]!.slug).toBe("backend-developer");
+    expect(current.candidates.length).toBeGreaterThan(1);
     expect(next.from.slug).toBe("backend-developer");
     expect(next.items.map((i) => i.slug).slice(0, 2)).toEqual([
       "software-architect",
@@ -290,8 +312,24 @@ describe.skipIf(!hasTestDb)("career API", () => {
     });
     const profile = await career.profileForResume(resumeId);
     expect(profile.title).toBe("Platform SRE");
-    const inferred = await career.inferRole(profile);
-    expect(inferred).toMatchObject({ basis: "title", role: { slug: "devops-engineer" } });
+    const inferred = await career.currentRole(profile);
+    expect(inferred).toMatchObject({
+      basis: "title",
+      confident: true,
+      title: "Platform SRE",
+      role: { slug: "devops-engineer" },
+    });
+    expect(inferred.candidates[0]!.score).toBeGreaterThan(inferred.candidates[1]!.score);
+
+    const strict = createCareerService({
+      repo: createCareerRepository(handle.db),
+      groupLabel: (s) => s,
+      embed: async (texts) => texts.map(() => vec(1)),
+      settings: { confidentMargin: 100 },
+    });
+    expect((await strict.currentRole(profile)).confident).toBe(false);
+    const given = await strict.nextRoles(profile, "junior-developer");
+    expect(given).toMatchObject({ basis: "given", confident: true, inferred: false });
   });
 
   it("hides other people's resumes and refuses unfinished ones", async () => {

@@ -161,6 +161,7 @@ query over the career moves (p50 under 3 ms). How it was measured is in
 | GET    | `/resumes/:id`                  | Status, skills with evidence, unmatched mentions, jobs                                                              |
 | GET    | `/resumes/:id/events`           | Server-sent events: one `status` event per change, closes when done                                                 |
 | DELETE | `/resumes/:id`                  | Delete the resume and everything extracted from it                                                                  |
+| GET    | `/resumes/:id/current-role`     | The inferred current role, the top candidates, and whether the guess is confident enough to use without asking      |
 | GET    | `/resumes/:id/fit`              | Every role ranked by how well the resume fits it                                                                    |
 | GET    | `/resumes/:id/gap?role=`        | The role's requirements, each met, transferable or missing, with the resume skills that show it                     |
 | GET    | `/resumes/:id/next-roles?from=` | Likely next roles from the current role (inferred from the latest job title if `from` is left out)                  |

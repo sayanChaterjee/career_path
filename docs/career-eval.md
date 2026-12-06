@@ -16,6 +16,15 @@ Each labelled role in the histories (88 test, 80 tuning) is a job title plus the
 
 Fit score = earned importance / (total essential importance + prior): the prior keeps roles with few requirements from winning on little evidence. Prior and title weight chosen by MRR on the tuning split.
 
+### When to ask the user
+
+The guess counts as confident when the top role's score leads the runner-up by at least the margin; otherwise the app shows the top five and asks. Margin chosen on the tuning split as the smallest giving at least 80.0% top-1 accuracy among confident guesses: 0.06.
+
+| Split  | Confident share | Top-1 when confident | Asked | Right role in the top 5 when asked |
+| ------ | --------------- | -------------------- | ----- | ---------------------------------- |
+| tuning | 71.3%           | 80.7%                | 23    | 91.3%                              |
+| test   | 69.3%           | 78.7%                | 27    | 63.0%                              |
+
 ## Next role: top-3 prediction
 
 Given the current role and the skills so far, rank all other roles; the actual next role should be near the top.
@@ -40,7 +49,7 @@ Path hit counts only journeys of at most 4 moves (16 test, 20 tuning). Lambda we
 
 ## Path query latency
 
-Recursive CTE over 311 transitions, all 2070 ordered role pairs, up to 4 moves, 12 candidates: p50 2.6 ms, p95 5.2 ms, max 9.2 ms.
+Recursive CTE over 311 transitions, all 2070 ordered role pairs, up to 4 moves, 12 candidates: p50 2.7 ms, p95 5.3 ms, max 10.9 ms.
 
 ## Tuning grid (MRR on the tuning split)
 

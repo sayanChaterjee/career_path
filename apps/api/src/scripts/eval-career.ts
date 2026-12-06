@@ -42,6 +42,8 @@ const TRANSFER = [0.25, 0.5, 0.75];
 const LAMBDAS = [0, 0.25, 0.5, 1, 2, 4];
 const PRIORS = [0, 0.5, 1, 2, 4, 8, 16];
 const TITLE_WEIGHTS = [0, 0.25, 0.5, 1, 2, 4];
+const MARGINS = Array.from({ length: 41 }, (_, i) => i / 100);
+const TARGET_PRECISION = 0.8;
 
 function isTuning(id: string): boolean {
   return createHash("sha256").update(id).digest()[0]! % 8 < 5;
@@ -256,6 +258,42 @@ async function main() {
     test: inferAccuracy(sightings.test, m.score),
   }));
 
+  const chosen = (s: Sighting, id: number) =>
+    titleSims.get(s)!.get(id)! + bestWeight.weight * fitOf(s.skills, bestPrior.prior).get(id)!;
+  const marginOf = (s: Sighting) => {
+    const allowed = roleIds.filter((id) => seniorityAllows(s.title, roleById.get(id)!));
+    const ranked = [...(allowed.length > 0 ? allowed : roleIds)].sort(
+      (a, b) => chosen(s, b) - chosen(s, a) || a - b,
+    );
+    return {
+      margin: chosen(s, ranked[0]!) - chosen(s, ranked[1]!),
+      right: ranked[0] === s.role,
+      top5: ranked.slice(0, 5).includes(s.role),
+    };
+  };
+  const confidence = (list: Sighting[], threshold: number) => {
+    const all = list.map(marginOf);
+    const sure = all.filter((m) => m.margin >= threshold);
+    const unsure = all.filter((m) => m.margin < threshold);
+    return {
+      coverage: sure.length / (all.length || 1),
+      precision: sure.filter((m) => m.right).length / (sure.length || 1),
+      unsureTop5: unsure.filter((m) => m.top5).length / (unsure.length || 1),
+      unsure: unsure.length,
+    };
+  };
+  let confidentMargin = Infinity;
+  for (const t of MARGINS) {
+    if (confidence(sightings.tune, t).precision >= TARGET_PRECISION) {
+      confidentMargin = t;
+      break;
+    }
+  }
+  const confidenceRows = [
+    { name: "tuning", ...confidence(sightings.tune, confidentMargin) },
+    { name: "test", ...confidence(sightings.test, confidentMargin) },
+  ];
+
   const readinessCache = new Map<string, Map<number, number>>();
   const readinessOf = (ids: number[], transferCredit: number) => {
     const key = `${transferCredit}|${[...ids].sort((a, b) => a - b).join(",")}`;
@@ -409,6 +447,17 @@ async function main() {
     ),
     "",
     `Fit score = earned importance / (total essential importance + prior): the prior keeps roles with few requirements from winning on little evidence. Prior and title weight chosen by MRR on the tuning split.`,
+    "",
+    "### When to ask the user",
+    "",
+    `The guess counts as confident when the top role's score leads the runner-up by at least the margin; otherwise the app shows the top five and asks. Margin chosen on the tuning split as the smallest giving at least ${pct(TARGET_PRECISION)} top-1 accuracy among confident guesses: ${confidentMargin}.`,
+    "",
+    "| Split | Confident share | Top-1 when confident | Asked | Right role in the top 5 when asked |",
+    "| --- | --- | --- | --- | --- |",
+    ...confidenceRows.map(
+      (r) =>
+        `| ${r.name} | ${pct(r.coverage)} | ${pct(r.precision)} | ${r.unsure} | ${pct(r.unsureTop5)} |`,
+    ),
     "",
     "## Next role: top-3 prediction",
     "",
