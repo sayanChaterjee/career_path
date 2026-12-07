@@ -1,6 +1,6 @@
 # Taxonomy review
 
-Generated from import #16 (esco 1.2.1, onet 31.0, survey 2026, wikidata live query, crosswalk 1 (Sep 2022), stackoverflow tags >= 500 questions, listed 2026-12-05, 1975 excerpts pending). Regenerate with `npm run data:report`.
+Generated from import #17 (esco 1.2.1, onet 31.0, survey 2026, wikidata live query, crosswalk 1 (Sep 2022), stackoverflow tags >= 500 questions, listed 2026-12-07, 1274 excerpts pending). Regenerate with `npm run data:report`.
 
 For each role: the 12 most important essential skills, and every career move out of it.
 Sources: `esco` occupation links, `onet` hot technologies, `survey` share of Stack Overflow respondents

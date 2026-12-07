@@ -81,7 +81,7 @@ with personal data removed before any LLM call.
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
 | ESCO                                       | Base skills, alternative labels, occupation-to-skill links (essential/optional)     |
 | Wikidata (items with a Stack Overflow tag) | ~3,250 concrete technologies and their aliases                                      |
-| Stack Overflow tags (≥ 500 questions)      | ~1,300 technologies Wikidata misses (Grafana, Redux, Mockito, dbt), plus aliases    |
+| Stack Overflow tags (≥ 500 questions)      | ~1,750 technologies Wikidata misses (Grafana, Redux, Mockito, dbt), plus aliases    |
 | O\*NET 31.0 Software Skills                | "Hot Technology" tools per occupation                                               |
 | Stack Overflow survey 2026                 | Share of respondents in each role who use each technology                           |
 | Seed files (`packages/data/src/seed`)      | Role catalog, seniority levels, extra/excluded skills, manual aliases, manual moves |
@@ -199,9 +199,9 @@ labels pinned to exact taxonomy labels (an `A|B` entry accepts duplicates such a
 
 | Mode    | Precision | Recall | F1     | p50   |
 | ------- | --------- | ------ | ------ | ----- |
-| keyword | 91.0 %    | 89.7 % | 90.4 % | 2 ms  |
-| llm     | 96.5 %    | 80.9 % | 88.0 % | 1.2 s |
-| hybrid  | 89.5 %    | 94.1 % | 91.8 % | 1.1 s |
+| keyword | 91.1 %    | 89.1 % | 90.1 % | 1 ms  |
+| llm     | 96.6 %    | 81.2 % | 88.2 % | 1.0 s |
+| hybrid  | 89.7 %    | 94.2 % | 91.9 % | 1.2 s |
 
 LLM: Groq `openai/gpt-oss-20b`, about 1,300 tokens a resume. The LLM alone is the most precise but
 skips skills it judges minor; keywords catch those, so hybrid (the default) has the best recall and
