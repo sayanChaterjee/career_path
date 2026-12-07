@@ -1,0 +1,122 @@
+import { and, desc, eq } from "drizzle-orm";
+import { plans, type Database } from "@careerpath/db";
+import type {
+  Plan,
+  PlanBody,
+  PlanIssue,
+  PlanMode,
+  PlanStatus,
+  PlanUsage,
+  Seniority,
+} from "@careerpath/contracts";
+
+export type NewPlan = {
+  resumeId: string;
+  ownerHash: string;
+  mode: PlanMode;
+  fromRole: string | null;
+  targetRole: string;
+  weeks: number;
+  hoursPerWeek: number;
+};
+
+type Row = typeof plans.$inferSelect;
+
+function view(row: Row): Plan {
+  return {
+    id: row.id,
+    resumeId: row.resumeId,
+    status: row.status,
+    step: row.step,
+    mode: row.mode,
+    degraded: row.degraded,
+    from: row.fromRole,
+    target: row.targetRole,
+    weeks: row.weeks,
+    hoursPerWeek: row.hoursPerWeek,
+    seniority: (row.seniority as Seniority | null) ?? null,
+    plan: (row.plan as PlanBody | null) ?? null,
+    issues: (row.issues as PlanIssue[]) ?? [],
+    usage: (row.usage as PlanUsage | null) ?? null,
+    error: row.errorCode !== null ? { code: row.errorCode, message: row.errorMessage ?? "" } : null,
+    createdAt: row.createdAt.toISOString(),
+    completedAt: row.completedAt?.toISOString() ?? null,
+  };
+}
+
+export function createPlanRepository(db: Database) {
+  return {
+    async insert(input: NewPlan): Promise<{ id: string; status: PlanStatus }> {
+      const [row] = await db
+        .insert(plans)
+        .values(input)
+        .returning({ id: plans.id, status: plans.status });
+      return row!;
+    },
+
+    async forOwner(id: string, ownerHash: string): Promise<Plan | undefined> {
+      const [row] = await db
+        .select()
+        .from(plans)
+        .where(and(eq(plans.id, id), eq(plans.ownerHash, ownerHash)));
+      return row ? view(row) : undefined;
+    },
+
+    async listForResume(resumeId: string, ownerHash: string) {
+      const rows = await db
+        .select({
+          id: plans.id,
+          status: plans.status,
+          target: plans.targetRole,
+          mode: plans.mode,
+          createdAt: plans.createdAt,
+        })
+        .from(plans)
+        .where(and(eq(plans.resumeId, resumeId), eq(plans.ownerHash, ownerHash)))
+        .orderBy(desc(plans.createdAt))
+        .limit(20);
+      return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+    },
+
+    async loadForJob(id: string) {
+      const [row] = await db.select().from(plans).where(eq(plans.id, id));
+      return row;
+    },
+
+    async setStep(id: string, step: string, status: PlanStatus = "running") {
+      await db.update(plans).set({ status, step }).where(eq(plans.id, id));
+    },
+
+    async complete(
+      id: string,
+      result: {
+        seniority: Seniority | null;
+        plan: PlanBody;
+        issues: PlanIssue[];
+        usage: PlanUsage;
+        degraded: boolean;
+        trace: unknown;
+      },
+    ) {
+      await db
+        .update(plans)
+        .set({ ...result, status: "succeeded", step: null, completedAt: new Date() })
+        .where(eq(plans.id, id));
+    },
+
+    async fail(id: string, code: string, message: string) {
+      await db
+        .update(plans)
+        .set({
+          status: "failed",
+          step: null,
+          errorCode: code,
+          errorMessage: message.slice(0, 500),
+          completedAt: new Date(),
+        })
+        .where(eq(plans.id, id));
+    },
+  };
+}
+
+export type PlanRepository = ReturnType<typeof createPlanRepository>;

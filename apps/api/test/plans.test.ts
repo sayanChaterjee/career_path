@@ -1,0 +1,396 @@
+import { APICallError } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { describe, expect, it } from "vitest";
+import type { Gap, GapItem, RoleSummary } from "@careerpath/contracts";
+import { estimateSeniority, experienceYears } from "../src/modules/career/seniority";
+import { baselinePlan } from "../src/modules/plans/baseline";
+import { buildScope, type PlanContext } from "../src/modules/plans/context";
+import { runAgent } from "../src/modules/plans/llm-planner";
+import { runPlanner } from "../src/modules/plans/runner";
+import { noopTracer } from "../src/modules/plans/tracer";
+import { validatePlan, type PlanDraft } from "../src/modules/plans/validate";
+import { failingModel } from "./helpers/llm";
+
+const now = new Date("2026-12-01");
+
+describe("seniority", () => {
+  it("adds up job spans without double counting overlaps", () => {
+    expect(
+      experienceYears(
+        [
+          { title: "Dev", startDate: "2020-01", endDate: "2022-01", isCurrent: false },
+          { title: "Dev", startDate: "2021-01", endDate: "2023-01", isCurrent: false },
+          { title: "Dev", startDate: "2024", endDate: null, isCurrent: true },
+        ],
+        now,
+      ),
+    ).toBe(5.9);
+    expect(
+      experienceYears([{ title: "Dev", startDate: null, endDate: null, isCurrent: true }]),
+    ).toBe(null);
+  });
+
+  it("levels by years, raised by senior or lead titles, lowered only for junior titles early on", () => {
+    const job = (title: string, startDate: string) => ({
+      title,
+      startDate,
+      endDate: null,
+      isCurrent: true,
+    });
+    expect(estimateSeniority([job("Backend Engineer", "2025-06")], now)).toMatchObject({
+      level: "junior",
+      basis: "experience",
+    });
+    expect(estimateSeniority([job("Backend Engineer", "2023-01")], now).level).toBe("mid");
+    expect(estimateSeniority([job("Senior Backend Engineer", "2024-01")], now)).toMatchObject({
+      level: "senior",
+      basis: "experience_and_title",
+    });
+    expect(estimateSeniority([job("Tech Lead", "2010-01")], now).level).toBe("lead");
+    expect(estimateSeniority([job("Junior Developer", "2025-01")], now).level).toBe("junior");
+    expect(
+      estimateSeniority([
+        { title: "Staff Engineer", startDate: null, endDate: null, isCurrent: true },
+      ]),
+    ).toEqual({ level: "lead", years: null, basis: "title" });
+    expect(estimateSeniority([])).toEqual({ level: null, years: null, basis: "unknown" });
+  });
+});
+
+const role = (slug: string, level = 2): RoleSummary => ({
+  slug,
+  title: slug,
+  family: "engineering",
+  level,
+  isEntryLevel: false,
+});
+
+const item = (
+  key: string,
+  status: GapItem["status"],
+  options: [number, string][],
+  importance = 0.7,
+  relation: GapItem["relation"] = "essential",
+): GapItem => ({
+  key,
+  label: options[0]![1],
+  group: null,
+  relation,
+  importance,
+  options: options.map(([skillId, label]) => ({ skillId, label })),
+  status,
+  credit: status === "met" ? 1 : status === "transferable" ? 0.5 : 0,
+  evidence: [],
+});
+
+const backend = role("backend-developer");
+const devops = role("devops-engineer");
+const gaps: Record<string, Gap> = {
+  "devops-engineer": {
+    role: devops,
+    readiness: 0.3,
+    essential: { met: 1, transferable: 1, missing: 2 },
+    items: [
+      item("docker", "met", [[1, "Docker"]]),
+      item("k8s", "missing", [[2, "Kubernetes"]], 0.8),
+      item("iac", "transferable", [
+        [3, "Terraform"],
+        [4, "Pulumi"],
+      ]),
+      item("linux", "missing", [[5, "Linux"]], 0.6),
+      item("prom", "missing", [[6, "Prometheus"]], 0.45, "optional"),
+    ],
+    practices: [],
+  },
+};
+
+const ctx = (weeks = 4, hoursPerWeek = 8): PlanContext => ({
+  input: { target: "devops-engineer", weeks, hoursPerWeek },
+  profile: { skills: new Map([[1, { label: "Docker", group: null }]]), covers: new Map() },
+  current: {
+    role: backend,
+    basis: "title",
+    confident: true,
+    title: null,
+    seniority: { level: "mid", years: 3, basis: "experience" },
+    candidates: [],
+  },
+  from: backend,
+  target: devops,
+  paths: {
+    from: backend,
+    to: devops,
+    inferred: true,
+    basis: "title",
+    confident: true,
+    items: [
+      {
+        steps: [
+          { ...backend, strength: null, readiness: null },
+          { ...devops, strength: 0.6, readiness: 0.3 },
+        ],
+        hops: 1,
+        likelihood: 0.6,
+        score: 0.5,
+      },
+    ],
+  },
+  moves: new Set(["backend-developer>devops-engineer"]),
+  roles: new Map([
+    [backend.slug, backend],
+    [devops.slug, devops],
+  ]),
+  gap: async (slug) => gaps[slug]!,
+});
+
+const draft = (over: Partial<PlanDraft> = {}): PlanDraft => ({
+  summary: "Plan",
+  path: ["backend-developer", "devops-engineer"],
+  weeks: [
+    { week: 1, title: "IaC", hours: 8, skillIds: [3], tasks: ["Write a module"] },
+    { week: 2, title: "K8s", hours: 8, skillIds: [2], tasks: ["Deploy an app"] },
+    { week: 3, title: "Linux", hours: 6, skillIds: [5], tasks: ["Harden a VM"] },
+  ],
+  deferred: [],
+  ...over,
+});
+
+describe("validatePlan", () => {
+  it("accepts a grounded plan and fills labels from the data", async () => {
+    const c = ctx();
+    const v = validatePlan(draft(), c, await buildScope(c));
+    expect(v.issues).toEqual([]);
+    expect(v.body!.weeks[1]!.skills).toEqual([{ skillId: 2, label: "Kubernetes" }]);
+    expect(v.body!.path.map((r) => r.slug)).toEqual(["backend-developer", "devops-engineer"]);
+  });
+
+  it("rejects known, unknown and missing essentials, links, bad paths and budgets", async () => {
+    const c = ctx(2, 6);
+    const v = validatePlan(
+      draft({
+        path: ["backend-developer", "software-architect", "devops-engineer"],
+        weeks: [
+          {
+            week: 1,
+            title: "x",
+            hours: 9,
+            skillIds: [1, 99],
+            tasks: ["Read docs at https://x.io"],
+          },
+          { week: 3, title: "y", hours: 6, skillIds: [2], tasks: ["Deploy"] },
+          { week: 4, title: "z", hours: 6, skillIds: [6], tasks: ["Measure"] },
+        ],
+      }),
+      c,
+      await buildScope(c),
+    );
+    const codes = new Set(v.issues.map((i) => i.code));
+    expect([...codes].sort()).toEqual(
+      [
+        "already_known",
+        "hours",
+        "link",
+        "missing_essential",
+        "path_invalid",
+        "too_many_weeks",
+        "unknown_skill",
+        "week_numbers",
+      ].sort(),
+    );
+    expect(v.body).toBeNull();
+  });
+
+  it("counts a deferred essential as covered", async () => {
+    const c = ctx();
+    const v = validatePlan(
+      draft({
+        weeks: draft().weeks.slice(0, 2),
+        deferred: [{ skillId: 5, reason: "No time" }],
+      }),
+      c,
+      await buildScope(c),
+    );
+    expect(v.issues).toEqual([]);
+    expect(v.body!.deferred).toEqual([{ skillId: 5, label: "Linux", reason: "No time" }]);
+  });
+});
+
+describe("baselinePlan", () => {
+  it("schedules the most important open essentials within the budget and defers the rest", async () => {
+    const c = ctx(2, 8);
+    const scope = await buildScope(c);
+    const plan = await baselinePlan(c, scope);
+    const v = validatePlan(plan, c, scope);
+    expect(v.issues).toEqual([]);
+    expect(plan.weeks.flatMap((w) => w.skillIds)).toEqual([2, 2]);
+    expect(plan.deferred.map((d) => d.skillId).sort()).toEqual([3, 5]);
+  });
+
+  it("fits everything when there is time, transferable skills taking half the effort", async () => {
+    const c = ctx(8, 10);
+    const scope = await buildScope(c);
+    const plan = await baselinePlan(c, scope);
+    expect(validatePlan(plan, c, scope).issues).toEqual([]);
+    expect(plan.deferred).toEqual([]);
+    expect(new Set(plan.weeks.flatMap((w) => w.skillIds))).toEqual(new Set([2, 3, 5, 6]));
+    expect(plan.weeks.reduce((n, w) => n + w.hours, 0)).toBe(16 + 8 + 16 + 8);
+  });
+});
+
+const usage = {
+  inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 20, text: 20, reasoning: 0 },
+};
+
+function scripted(calls: { tool: string; input: unknown }[][]) {
+  let i = 0;
+  const seen: unknown[] = [];
+  const model = new MockLanguageModelV4({
+    modelId: "mock-agent",
+    doGenerate: async (options) => {
+      seen.push(options.prompt);
+      const step = calls[Math.min(i++, calls.length - 1)]!;
+      return {
+        content: step.map((c, k) => ({
+          type: "tool-call" as const,
+          toolCallId: `c${i}-${k}`,
+          toolName: c.tool,
+          input: JSON.stringify(c.input),
+        })),
+        finishReason: { unified: "tool-calls" as const, raw: "tool_calls" },
+        usage,
+        warnings: [],
+      };
+    },
+  });
+  return { model, seen };
+}
+
+const candidate = (languageModel: MockLanguageModelV4) => ({
+  provider: "groq" as const,
+  model: languageModel.modelId,
+  languageModel,
+});
+
+describe("runAgent", () => {
+  it("gathers data with tools, repairs a rejected plan, and returns the accepted one", async () => {
+    const c = ctx();
+    const bad = draft({ weeks: [{ week: 1, title: "x", hours: 8, skillIds: [1], tasks: ["t"] }] });
+    const { model, seen } = scripted([
+      [
+        { tool: "get_profile", input: {} },
+        { tool: "get_paths", input: {} },
+      ],
+      [{ tool: "get_gap", input: { role: "devops-engineer" } }],
+      [{ tool: "submit_plan", input: bad }],
+      [{ tool: "submit_plan", input: draft() }],
+    ]);
+    const result = await runAgent(
+      c,
+      await buildScope(c),
+      candidate(model),
+      noopTracer.trace("t", {}),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.firstTryValid).toBe(false);
+    expect(result.usage).toMatchObject({ llmCalls: 4, toolCalls: 5, repairs: 1, inputTokens: 400 });
+    expect(result.body!.weeks).toHaveLength(3);
+    const lastPrompt = JSON.stringify(seen.at(-1));
+    expect(lastPrompt).toContain("already known");
+    expect(lastPrompt).toContain("Kubernetes");
+  });
+
+  it("retries a step whose tool call the provider rejected, counting it as a repair", async () => {
+    const c = ctx();
+    const inner = scripted([[{ tool: "submit_plan", input: draft() }]]);
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      modelId: "mock-slip",
+      doGenerate: async (options) => {
+        if (calls++ === 0)
+          throw new APICallError({
+            message: "bad tool call",
+            url: "http://mock",
+            requestBodyValues: {},
+            statusCode: 400,
+            responseBody: '{"error":{"code":"tool_use_failed","failed_generation":"submit_plan"}}',
+            isRetryable: false,
+          });
+        return inner.model.doGenerate(options);
+      },
+    });
+    const result = await runAgent(
+      c,
+      await buildScope(c),
+      candidate(model),
+      noopTracer.trace("t", {}),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.firstTryValid).toBe(false);
+    expect(result.firstIssues.map((i) => i.code)).toEqual(["schema"]);
+    expect(result.usage).toMatchObject({ llmCalls: 2, repairs: 1 });
+  });
+
+  it("refuses gaps for roles off the path", async () => {
+    const c = ctx();
+    const { model, seen } = scripted([
+      [{ tool: "get_gap", input: { role: "chief-technology-officer" } }],
+      [{ tool: "submit_plan", input: draft() }],
+    ]);
+    await runAgent(c, await buildScope(c), candidate(model), noopTracer.trace("t", {}));
+    expect(JSON.stringify(seen.at(-1))).toContain(
+      "Use the target role or a role on one of the paths",
+    );
+  });
+});
+
+describe("runPlanner", () => {
+  it("falls back to the baseline plan, marked degraded, when every model fails", async () => {
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [candidate(failingModel(503)), candidate(failingModel(429))],
+      tracer: noopTracer,
+    });
+    expect(outcome.degraded).toBe(true);
+    expect(outcome.attempts).toHaveLength(2);
+    expect(outcome.body.weeks.length).toBeGreaterThan(0);
+  });
+
+  it("falls back when the agent cannot produce a valid plan within its repairs", async () => {
+    const bad = draft({ weeks: [{ week: 1, title: "x", hours: 8, skillIds: [99], tasks: ["t"] }] });
+    const { model } = scripted([[{ tool: "submit_plan", input: bad }]]);
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(outcome.degraded).toBe(true);
+    expect(outcome.issues.map((i) => i.code)).toContain("unknown_skill");
+    expect(outcome.usage.repairs).toBe(3);
+  });
+
+  it("records a one-shot answer in the wrong shape as a schema issue, then falls back", async () => {
+    const model = new MockLanguageModelV4({
+      modelId: "mock-oneshot",
+      doGenerate: async () => ({
+        content: [{ type: "text" as const, text: '{"summary":"x","weeks":[]}' }],
+        finishReason: { unified: "stop" as const, raw: "stop" },
+        usage,
+        warnings: [],
+      }),
+    });
+    const outcome = await runPlanner(ctx(), {
+      mode: "oneshot",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(outcome).toMatchObject({ degraded: true, firstTryValid: false });
+    expect(outcome.firstIssues.map((i) => i.code)).toEqual(["schema"]);
+    expect(outcome.attempts).toEqual([]);
+  });
+
+  it("builds the baseline directly without any model", async () => {
+    const outcome = await runPlanner(ctx(), { mode: "baseline", models: [], tracer: noopTracer });
+    expect(outcome).toMatchObject({ degraded: false, issues: [], firstTryValid: true });
+  });
+});

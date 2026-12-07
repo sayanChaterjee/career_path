@@ -7,6 +7,9 @@ import {
   Gap,
   NextRoles,
   PathList,
+  Plan,
+  PlanAccepted,
+  PlanList,
   RoleDetail,
   RoleList,
 } from "@careerpath/contracts";
@@ -15,6 +18,10 @@ import { createApp } from "../src/app";
 import { hashOwnerToken, OWNER_COOKIE } from "../src/lib/owner";
 import { createCareerRepository } from "../src/modules/career/career.repository";
 import { createCareerService } from "../src/modules/career/career.service";
+import { createPlanRepository } from "../src/modules/plans/plans.repository";
+import { createPlanService } from "../src/modules/plans/plans.service";
+import { noopTracer } from "../src/modules/plans/tracer";
+import { createPlanProcessor } from "../src/worker/plan";
 import { createResumeRepository } from "../src/modules/resumes/resumes.repository";
 import { createResumeService } from "../src/modules/resumes/resumes.service";
 import { apiTestDb, hasTestDb, seedSkills } from "./helpers/db";
@@ -30,6 +37,8 @@ describe.skipIf(!hasTestDb)("career API", () => {
   let role: Map<string, number>;
   let resumeId: string;
   let pendingId: string;
+  let career: ReturnType<typeof createCareerService>;
+  const queued: string[] = [];
 
   beforeAll(async () => {
     handle = await apiTestDb();
@@ -136,7 +145,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
       );
     }
 
-    const career = createCareerService({
+    career = createCareerService({
       repo: createCareerRepository(handle.db),
       groupLabel: (s) => (s === "general_purpose_language" ? "a programming language" : s),
     });
@@ -156,6 +165,20 @@ describe.skipIf(!hasTestDb)("career API", () => {
         uploadLimiter: (_req, _res, next) => next(),
       },
       career,
+      plans: {
+        service: createPlanService({
+          plans: createPlanRepository(handle.db),
+          resumes: repo,
+          career,
+          enqueue: async (id) => {
+            queued.push(id);
+          },
+          defaultMode: "agent",
+        }),
+        repo: createPlanRepository(handle.db),
+        hub: { subscribe: () => () => {} },
+        limiter: (_req, _res, next) => next(),
+      },
     });
   });
 
@@ -305,7 +328,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
        values ($1, 0, 'Platform SRE', null, null, null, true, 'Platform SRE')`,
       [resumeId],
     );
-    const career = createCareerService({
+    career = createCareerService({
       repo: createCareerRepository(handle.db),
       groupLabel: (s) => s,
       embed: async (texts) => texts.map(() => vec(1)),
@@ -341,5 +364,86 @@ describe.skipIf(!hasTestDb)("career API", () => {
       .expect(409);
     expect(pending.body.error.code).toBe("resume_not_ready");
     await request(app).get(`/resumes/${resumeId}/gap?role=nope`).set("Cookie", COOKIE).expect(404);
+  });
+
+  it("queues a plan, builds it in the worker, and serves it to its owner only", async () => {
+    const accepted = PlanAccepted.parse(
+      (
+        await request(app)
+          .post(`/resumes/${resumeId}/plans`)
+          .set("Cookie", COOKIE)
+          .set("Origin", ORIGIN)
+          .send({ target: "software-architect", weeks: 4, hoursPerWeek: 8 })
+          .expect(202)
+      ).body,
+    );
+    expect(queued).toEqual([accepted.id]);
+
+    const process = createPlanProcessor({
+      plans: createPlanRepository(handle.db),
+      career,
+      models: [],
+      tracer: noopTracer,
+      logger: pino({ level: "silent" }),
+      llmTimeoutMs: 1000,
+    });
+    const job = {
+      id: accepted.id,
+      data: { planId: accepted.id },
+      attemptsMade: 0,
+      opts: { attempts: 2 },
+      updateProgress: async () => undefined,
+    };
+    expect(await process(job as never)).toEqual({ status: "succeeded" });
+
+    const plan = Plan.parse(
+      (
+        await request(app)
+          .get(`/resumes/${resumeId}/plans/${accepted.id}`)
+          .set("Cookie", COOKIE)
+          .expect(200)
+      ).body,
+    );
+    expect(plan).toMatchObject({ status: "succeeded", mode: "agent", degraded: true, issues: [] });
+    expect(plan.seniority).toEqual({ level: null, years: null, basis: "unknown" });
+    expect(plan.plan!.path.map((r) => r.slug).at(-1)).toBe("software-architect");
+    expect(plan.plan!.weeks).toEqual([]);
+    expect(plan.plan!.summary).toContain("already have every essential skill");
+    expect(plan.usage).toMatchObject({ llmCalls: 0 });
+
+    const list = PlanList.parse(
+      (await request(app).get(`/resumes/${resumeId}/plans`).set("Cookie", COOKIE).expect(200)).body,
+    );
+    expect(list.items.map((i) => i.id)).toEqual([accepted.id]);
+
+    const events = await request(app)
+      .get(`/resumes/${resumeId}/plans/${accepted.id}/events`)
+      .set("Cookie", COOKIE)
+      .expect(200);
+    expect(events.text).toContain('"status":"succeeded"');
+
+    await request(app).get(`/resumes/${resumeId}/plans/${accepted.id}`).expect(404);
+    expect(await process(job as never)).toEqual({ status: "skipped" });
+  });
+
+  it("refuses plans for unfinished resumes, unknown roles and bad budgets", async () => {
+    const post = (id: string, body: object) =>
+      request(app)
+        .post(`/resumes/${id}/plans`)
+        .set("Cookie", COOKIE)
+        .set("Origin", ORIGIN)
+        .send(body);
+    expect((await post(pendingId, { target: "devops-engineer" }).expect(409)).body.error.code).toBe(
+      "resume_not_ready",
+    );
+    await post(resumeId, { target: "Not A Slug!" }).expect(400);
+    await post(resumeId, { target: "no-such-role" }).expect(404);
+    await post(resumeId, { target: "devops-engineer", weeks: 100 }).expect(400);
+    await request(app)
+      .post(`/resumes/${resumeId}/plans`)
+      .set("Origin", "https://evil.example")
+      .set("Cookie", COOKIE)
+      .send({ target: "devops-engineer" })
+      .expect(403);
   });
 });

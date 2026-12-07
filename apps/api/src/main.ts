@@ -13,6 +13,9 @@ import { createCareerRepository } from "./modules/career/career.repository";
 import { createCareerService } from "./modules/career/career.service";
 import { configuredModels } from "./modules/resumes/extraction/llm";
 import { createPipelineDeps, dataRawDir } from "./modules/resumes/extraction/runtime";
+import { createPlanRepository } from "./modules/plans/plans.repository";
+import { createPlanService } from "./modules/plans/plans.service";
+import { langfuseTracer, noopTracer } from "./modules/plans/tracer";
 import { createProgressHub } from "./modules/resumes/progress-hub";
 import { createResumeRepository } from "./modules/resumes/resumes.repository";
 import { createResumeService } from "./modules/resumes/resumes.service";
@@ -20,9 +23,12 @@ import { startWorkers } from "./worker/index";
 import {
   CLEANUP_JOB,
   EXTRACTION_JOB_OPTIONS,
+  PLAN_JOB,
+  PLAN_JOB_OPTIONS,
   QUEUES,
   SWEEP_JOB,
   type ExtractionJob,
+  type PlanJob,
 } from "./worker/queues";
 
 const env = loadEnv();
@@ -42,7 +48,9 @@ for (const [name, client] of [
 }
 
 const repo = createResumeRepository(database.db);
-const extractionQueue = new Queue<ExtractionJob>(QUEUES.extraction, { connection: queueRedis });
+const extractionQueue = new Queue<ExtractionJob | PlanJob>(QUEUES.extraction, {
+  connection: queueRedis,
+});
 const systemQueue = new Queue(QUEUES.system, { connection: queueRedis });
 
 const enqueueExtraction = async (resumeId: string) => {
@@ -52,6 +60,27 @@ const enqueueExtraction = async (resumeId: string) => {
     { ...EXTRACTION_JOB_OPTIONS, jobId: resumeId },
   );
 };
+
+const groupLabels = new Map(substitutionGroups.map((g) => [g.slug, g.label]));
+const career = createCareerService({
+  repo: createCareerRepository(database.db),
+  cache: cacheRedis,
+  groupLabel: (slug) => groupLabels.get(slug) ?? slug,
+  embed: (texts) => embedTexts(dataRawDir(env), texts),
+});
+const planRepo = createPlanRepository(database.db);
+const enqueuePlan = async (planId: string) => {
+  await extractionQueue.add(PLAN_JOB, { planId }, { ...PLAN_JOB_OPTIONS, jobId: planId });
+};
+const tracer =
+  env.LANGFUSE_PUBLIC_KEY && env.LANGFUSE_SECRET_KEY
+    ? langfuseTracer({
+        host: env.LANGFUSE_HOST,
+        publicKey: env.LANGFUSE_PUBLIC_KEY,
+        secretKey: env.LANGFUSE_SECRET_KEY,
+        logger,
+      })
+    : noopTracer;
 
 let server: Server | undefined;
 let workers: Worker[] = [];
@@ -69,14 +98,6 @@ if (env.ROLE === "api" || env.ROLE === "all") {
         if (job && !(await job.isActive())) await job.remove();
       },
     },
-  });
-
-  const groupLabels = new Map(substitutionGroups.map((g) => [g.slug, g.label]));
-  const career = createCareerService({
-    repo: createCareerRepository(database.db),
-    cache: cacheRedis,
-    groupLabel: (slug) => groupLabels.get(slug) ?? slug,
-    embed: (texts) => embedTexts(dataRawDir(env), texts),
   });
 
   const app = createApp({
@@ -101,6 +122,24 @@ if (env.ROLE === "api" || env.ROLE === "all") {
       }),
     },
     career,
+    plans: {
+      service: createPlanService({
+        plans: planRepo,
+        resumes: repo,
+        career,
+        enqueue: enqueuePlan,
+        defaultMode: env.PLAN_MODE,
+      }),
+      repo: planRepo,
+      hub: createProgressHub(queueEvents),
+      limiter: rateLimit({
+        redis: cacheRedis,
+        prefix: "plan",
+        limit: env.PLANS_PER_HOUR,
+        windowSeconds: 3600,
+        key: (req, res) => `${res.locals.ownerHash}:${clientIp(req, res)}`,
+      }),
+    },
   });
   server = app.listen(env.PORT, () => logger.info({ port: env.PORT }, "api listening"));
 }
@@ -119,6 +158,13 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
     repo,
     pipeline,
     requeue: enqueueExtraction,
+    plan: {
+      plans: planRepo,
+      career,
+      models: configuredModels(env),
+      tracer,
+      llmTimeoutMs: env.LLM_TIMEOUT_MS,
+    },
   });
   const schedules = [
     systemQueue.upsertJobScheduler(

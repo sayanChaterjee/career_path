@@ -51,7 +51,7 @@ with personal data removed before any LLM call.
 | 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04), role and move review pending |
 | 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05)                               |
 | 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | **Done** (2026-12-06)                               |
-| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval; seniority level per profile      |                                                     |
+| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval; seniority level per profile      | **Done** (2026-12-07)                               |
 | 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               |                                                     |
 | 6 Hardening         | k6, integration tests, security pass                                              |                                                     |
 | 7 Results           | README results table, resume bullets from measured numbers                        |                                                     |
@@ -307,3 +307,43 @@ weight was chosen on the tuning split.
 - Weak points: histories mention 2-5 skills per role, so skill signals are thin; 25 of 63
   observed moves are not a direct transition in the graph (curated moves come from general knowledge, never from these
   histories, so the test stays fair); numbers move by a case or two between runs of the tuning.
+
+## Learning plans
+
+### Flow
+
+`POST /resumes/:id/plans` checks the resume and roles, stores a `queued` plan and adds a `plan` job
+to the extraction queue (jobId = plan id), so no second worker or queue polls Upstash. The worker
+builds a context (profile, seniority, current role, paths, moves, cached gaps) and runs the
+planner; progress steps go to the row and out over SSE.
+
+### Planner
+
+- Agent: a hand-written loop over `generateText` with `toolChoice: "required"` and tools without
+  `execute` (`get_profile`, `get_paths`, `get_gap`, `submit_plan`), at most 8 steps. `get_gap` only
+  answers for the start role and roles on the paths, so the model cannot wander the graph.
+- Validator: every scheduled skill must come from the gap data and not be known already; every open
+  essential of the target is scheduled or deferred with a reason; the path is a chain of real moves
+  (or a direct jump when no route exists); week numbers, week count and hours (10 % slack) fit the
+  budget; no links. Labels in the stored plan come from the database, not the model.
+- Repairs: rejected drafts go back with the issues, up to 2 times. A tool call the provider
+  rejects (Groq `tool_use_failed`) is retried with a correction and counted as a repair.
+- Fallback: if the model fails or runs out of repairs, the deterministic baseline is served with
+  `degraded: true`. Baseline: open essentials by importance (16 h missing, 8 h transferable),
+  then important optional skills, packed into weeks; what does not fit is deferred.
+- One-shot (eval only by default): the same data in one prompt with a JSON schema, no repair.
+- Tracing: Langfuse ingestion API, optional, batched and fail-open.
+
+### Seniority
+
+Years from merged job intervals: under 2 junior, under 5 mid, under 9 senior, then lead. A senior,
+lead or staff title raises the level; a junior title lowers it only in the first years. Shown with
+its basis (experience, title or both).
+
+### Evaluation (docs/plan-eval.md)
+
+8 eval resumes, Groq `gpt-oss-20b`, 8 weeks at 8 hours: the agent served a valid plan 87.5 % of
+the time (25 % on the first draft) and scheduled 77 % of open essentials; one-shot never passed
+validation (wrong JSON shape or essentials left out); the baseline is always valid but fits 26 %.
+No mode used a skill outside the gap data. Weak point: the validator checks hours, not whether a
+skill fits in them, so the agent's coverage is optimistic.

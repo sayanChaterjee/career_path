@@ -51,6 +51,11 @@ const EnvSchema = z
       .positive()
       .default(2 * 1024 * 1024),
     UPLOADS_PER_HOUR: z.coerce.number().int().positive().default(10),
+    PLANS_PER_HOUR: z.coerce.number().int().positive().default(6),
+    PLAN_MODE: z.enum(["agent", "oneshot", "baseline"]).default("agent"),
+    LANGFUSE_PUBLIC_KEY: optional(z.string()),
+    LANGFUSE_SECRET_KEY: optional(z.string()),
+    LANGFUSE_HOST: z.url().default("https://cloud.langfuse.com"),
     RESUME_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.ROLE === "worker" || env.INTERNAL_API_KEY, {

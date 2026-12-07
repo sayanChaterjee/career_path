@@ -150,29 +150,48 @@ gives partial credit for an unlisted skill from the same group. Paths come from 
 query over the career moves (p50 under 3 ms). How it was measured is in
 [docs/career-eval.md](docs/career-eval.md); the design is in [docs/DESIGN.md](docs/DESIGN.md#gap-and-paths).
 
+## Learning plans
+
+```bash
+npm run eval:plans -- --write   # baseline vs one-shot vs agent on the eval resumes; writes docs/plan-eval.md
+```
+
+A plan request (`target`, optional `from`, `weeks`, `hoursPerWeek`) is queued and built by the
+worker. In `agent` mode the model calls tools for the profile, the paths and each role's gap, then
+submits a plan; a validator rejects skills that are not in the gap data or already known, open
+essentials neither scheduled nor deferred, links, and plans over the time budget, and the model
+gets up to two repairs. If it still fails, or every model is down, the deterministic baseline plan
+is served, marked `degraded`. Each profile also gets a seniority level from its job dates and
+titles. Traces go to Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set.
+Results are in [docs/plan-eval.md](docs/plan-eval.md).
+
 ## API
 
-| Method | Path                            | Purpose                                                                                                             |
-| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/health/live`                  | Liveness: the process is up (never touches dependencies)                                                            |
-| GET    | `/health`                       | Readiness: Postgres and both Redis; `503` if any are down                                                           |
-| POST   | `/resumes`                      | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded |
-| GET    | `/resumes`                      | Your recent resumes                                                                                                 |
-| GET    | `/resumes/:id`                  | Status, skills with evidence, unmatched mentions, jobs                                                              |
-| GET    | `/resumes/:id/events`           | Server-sent events: one `status` event per change, closes when done                                                 |
-| DELETE | `/resumes/:id`                  | Delete the resume and everything extracted from it                                                                  |
-| GET    | `/resumes/:id/current-role`     | The inferred current role, the top candidates, and whether the guess is confident enough to use without asking      |
-| GET    | `/resumes/:id/fit`              | Every role ranked by how well the resume fits it                                                                    |
-| GET    | `/resumes/:id/gap?role=`        | The role's requirements, each met, transferable or missing, with the resume skills that show it                     |
-| GET    | `/resumes/:id/next-roles?from=` | Likely next roles from the current role (inferred from the latest job title if `from` is left out)                  |
-| GET    | `/resumes/:id/paths?to=&from=`  | Top 3 paths to a target role, ranked with the skill gap of each step                                                |
-| GET    | `/roles`                        | The 46 roles                                                                                                        |
-| GET    | `/roles/:slug`                  | A role's grouped requirements, expected practices and next moves                                                    |
-| GET    | `/paths?from=&to=`              | Top 3 paths between two roles by transition strength                                                                |
+| Method | Path                                | Purpose                                                                                                             |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health/live`                      | Liveness: the process is up (never touches dependencies)                                                            |
+| GET    | `/health`                           | Readiness: Postgres and both Redis; `503` if any are down                                                           |
+| POST   | `/resumes`                          | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded |
+| GET    | `/resumes`                          | Your recent resumes                                                                                                 |
+| GET    | `/resumes/:id`                      | Status, skills with evidence, unmatched mentions, jobs                                                              |
+| GET    | `/resumes/:id/events`               | Server-sent events: one `status` event per change, closes when done                                                 |
+| DELETE | `/resumes/:id`                      | Delete the resume and everything extracted from it                                                                  |
+| GET    | `/resumes/:id/current-role`         | The inferred current role, the top candidates, and whether the guess is confident enough to use without asking      |
+| GET    | `/resumes/:id/fit`                  | Every role ranked by how well the resume fits it                                                                    |
+| GET    | `/resumes/:id/gap?role=`            | The role's requirements, each met, transferable or missing, with the resume skills that show it                     |
+| GET    | `/resumes/:id/next-roles?from=`     | Likely next roles from the current role (inferred from the latest job title if `from` is left out)                  |
+| GET    | `/resumes/:id/paths?to=&from=`      | Top 3 paths to a target role, ranked with the skill gap of each step                                                |
+| POST   | `/resumes/:id/plans`                | Queue a learning plan: `{ "target", "from"?, "weeks"?, "hoursPerWeek"? }`. `202` with links                         |
+| GET    | `/resumes/:id/plans`                | The resume's recent plans                                                                                           |
+| GET    | `/resumes/:id/plans/:planId`        | Status, current step, the plan, validator issues, usage, and whether the baseline was served                        |
+| GET    | `/resumes/:id/plans/:planId/events` | Server-sent events: `status` and `step` changes, closes when done                                                   |
+| GET    | `/roles`                            | The 46 roles                                                                                                        |
+| GET    | `/roles/:slug`                      | A role's grouped requirements, expected practices and next moves                                                    |
+| GET    | `/paths?from=&to=`                  | Top 3 paths between two roles by transition strength                                                                |
 
 Through the web app these are under `/api/...`. Resumes belong to an anonymous, HttpOnly
 `cp_owner` cookie until accounts exist; another cookie gets `404`. Uploads are limited to 10 an
-hour, and resumes are deleted after 30 days.
+hour and plans to 6 an hour (`PLANS_PER_HOUR`), and resumes are deleted after 30 days.
 
 Every error response has the shape `{ "error": { "code", "message", "requestId" } }`, and every
 response carries an `x-request-id` header.
@@ -194,14 +213,15 @@ shared `INTERNAL_API_KEY` and the caller's IP; the API answers 404 to anything w
 except `/health/live`, and refuses to start in production without one. Generate the key with
 `openssl rand -hex 32` and set the same value on both services.
 
-| Render variable                      | Value                                   |
-| ------------------------------------ | --------------------------------------- |
-| `DATABASE_URL`                       | Neon connection string                  |
-| `REDIS_QUEUE_URL`, `REDIS_CACHE_URL` | Upstash `rediss://` URL (same for both) |
-| `INTERNAL_API_KEY`                   | the shared key                          |
-| `WEB_ORIGIN`                         | the Vercel URL                          |
-| `GROQ_API_KEY`, `LLM_PROVIDERS=groq` | LLM for extraction                      |
-| `BULLMQ_DRAIN_DELAY_SECONDS=30`      | keeps Upstash under its monthly limit   |
+| Render variable                              | Value                                   |
+| -------------------------------------------- | --------------------------------------- |
+| `DATABASE_URL`                               | Neon connection string                  |
+| `REDIS_QUEUE_URL`, `REDIS_CACHE_URL`         | Upstash `rediss://` URL (same for both) |
+| `INTERNAL_API_KEY`                           | the shared key                          |
+| `WEB_ORIGIN`                                 | the Vercel URL                          |
+| `GROQ_API_KEY`, `LLM_PROVIDERS=groq`         | LLM for extraction and plans            |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | optional: plan traces in Langfuse       |
+| `BULLMQ_DRAIN_DELAY_SECONDS=30`              | keeps Upstash under its monthly limit   |
 
 | Vercel variable    | Value               |
 | ------------------ | ------------------- |

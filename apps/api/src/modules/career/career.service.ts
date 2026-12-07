@@ -22,6 +22,7 @@ import {
   type Profile,
 } from "./gap";
 import { rankNextRoles, rankPaths, type RawPath } from "./graph";
+import { estimateSeniority } from "./seniority";
 
 export type CareerSettings = {
   fitPrior: number;
@@ -203,6 +204,11 @@ export function createCareerService({
   return {
     settings,
 
+    async moves(): Promise<Set<string>> {
+      const g = await graph();
+      return new Set(g.edges.map((e) => `${g.byId.get(e.from)!.slug}>${g.byId.get(e.to)!.slug}`));
+    },
+
     async roles(): Promise<RoleList> {
       const g = await graph();
       return { items: g.roles.map(summary) };
@@ -232,6 +238,7 @@ export function createCareerService({
         basis,
         confident,
         title: profile.title ?? null,
+        seniority: profile.seniority ?? { level: null, years: null, basis: "unknown" },
         candidates: candidates.map((c) => ({
           ...summary(c.role),
           score: Math.round(c.score * 1000) / 1000,
@@ -241,11 +248,16 @@ export function createCareerService({
 
     async profileForResume(resumeId: string): Promise<Profile> {
       const v = await currentVersion();
-      const rows = await cached(`career:profile:v${v}:${resumeId}`, async () => ({
+      const rows = await cached(`career:profile:v${v}:p2:${resumeId}`, async () => ({
         ...(await repo.profileRows(await repo.resumeSkillIds(resumeId))),
         title: await repo.latestTitle(resumeId),
+        seniority: estimateSeniority(await repo.experiences(resumeId)),
       }));
-      return { ...buildProfile(rows.skills, rows.ancestors), title: rows.title };
+      return {
+        ...buildProfile(rows.skills, rows.ancestors),
+        title: rows.title,
+        seniority: rows.seniority,
+      };
     },
 
     async gap(profile: Profile, slug: string): Promise<Gap> {

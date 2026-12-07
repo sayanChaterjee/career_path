@@ -1,0 +1,102 @@
+import type { PlanBody, PlanIssue, PlanMode, PlanUsage } from "@careerpath/contracts";
+import type { LlmCandidate } from "../resumes/extraction/llm";
+import { baselinePlan } from "./baseline";
+import { buildScope, type PlanContext } from "./context";
+import { runAgent, runOneShot, type PlannerResult } from "./llm-planner";
+import type { Tracer } from "./tracer";
+import { validatePlan } from "./validate";
+
+export type PlanOutcome = {
+  mode: PlanMode;
+  degraded: boolean;
+  body: PlanBody;
+  issues: PlanIssue[];
+  usage: PlanUsage;
+  firstTryValid: boolean;
+  firstIssues: PlanIssue[];
+  attempts: { model: string; error: string }[];
+};
+
+export type RunOptions = {
+  mode: PlanMode;
+  models: LlmCandidate[];
+  tracer: Tracer;
+  timeoutMs?: number;
+  onStep?: (step: string) => void;
+};
+
+const zero: PlanUsage = { llmCalls: 0, toolCalls: 0, repairs: 0, inputTokens: 0, outputTokens: 0 };
+
+const add = (a: PlanUsage, b: PlanUsage): PlanUsage => ({
+  llmCalls: a.llmCalls + b.llmCalls,
+  toolCalls: a.toolCalls + b.toolCalls,
+  repairs: a.repairs + b.repairs,
+  inputTokens: a.inputTokens + b.inputTokens,
+  outputTokens: a.outputTokens + b.outputTokens,
+});
+
+export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise<PlanOutcome> {
+  const { mode, models, tracer, timeoutMs, onStep } = options;
+  const trace = tracer.trace(`plan:${mode}`, {
+    from: ctx.from.slug,
+    target: ctx.target.slug,
+    weeks: ctx.input.weeks,
+    hoursPerWeek: ctx.input.hoursPerWeek,
+  });
+  const scope = await buildScope(ctx);
+  const attempts: PlanOutcome["attempts"] = [];
+  let usage = zero;
+  let llmIssues: PlanIssue[] = [];
+  let firstIssues: PlanIssue[] = [];
+
+  const baseline = async (degraded: boolean): Promise<PlanOutcome> => {
+    onStep?.("building the plan");
+    const v = validatePlan(await baselinePlan(ctx, scope), ctx, scope);
+    if (!v.body) throw new Error(`baseline plan failed validation: ${JSON.stringify(v.issues)}`);
+    const outcome: PlanOutcome = {
+      mode,
+      degraded,
+      body: v.body,
+      issues: llmIssues,
+      usage,
+      firstTryValid: !degraded,
+      firstIssues,
+      attempts,
+    };
+    await trace.end({ degraded, issues: llmIssues, weeks: v.body.weeks.length });
+    return outcome;
+  };
+
+  if (mode === "baseline") return baseline(false);
+
+  for (const candidate of models) {
+    let result: PlannerResult;
+    try {
+      result =
+        mode === "agent"
+          ? await runAgent(ctx, scope, candidate, trace, { timeoutMs, onStep })
+          : await runOneShot(ctx, scope, candidate, trace, { timeoutMs });
+    } catch (err) {
+      attempts.push({ model: candidate.model, error: (err as Error).message.slice(0, 300) });
+      continue;
+    }
+    usage = add(usage, result.usage);
+    if (result.body) {
+      await trace.end({ accepted: true, repairs: result.usage.repairs });
+      return {
+        mode,
+        degraded: false,
+        body: result.body,
+        issues: [],
+        usage,
+        firstTryValid: result.firstTryValid,
+        firstIssues: result.firstIssues,
+        attempts,
+      };
+    }
+    llmIssues = result.issues;
+    firstIssues = result.firstIssues;
+    break;
+  }
+  return baseline(true);
+}

@@ -90,11 +90,22 @@ export type StartBasis = z.infer<typeof StartBasis>;
 export const RoleCandidate = RoleSummary.extend({ score: z.number() });
 export type RoleCandidate = z.infer<typeof RoleCandidate>;
 
+export const SeniorityLevel = z.enum(["junior", "mid", "senior", "lead"]);
+export type SeniorityLevel = z.infer<typeof SeniorityLevel>;
+
+export const Seniority = z.object({
+  level: SeniorityLevel.nullable(),
+  years: z.number().nullable(),
+  basis: z.enum(["experience", "experience_and_title", "title", "unknown"]),
+});
+export type Seniority = z.infer<typeof Seniority>;
+
 export const CurrentRole = z.object({
   role: RoleSummary,
   basis: StartBasis,
   confident: z.boolean(),
   title: z.string().nullable(),
+  seniority: Seniority,
   candidates: z.array(RoleCandidate),
 });
 export type CurrentRole = z.infer<typeof CurrentRole>;

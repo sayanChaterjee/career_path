@@ -1,4 +1,11 @@
-import type { Gap, GapItem, Requirement, RoleSummary, SkillRef } from "@careerpath/contracts";
+import type {
+  Gap,
+  GapItem,
+  Requirement,
+  RoleSummary,
+  Seniority,
+  SkillRef,
+} from "@careerpath/contracts";
 
 export type RequirementRow = {
   roleId: number;
@@ -15,6 +22,7 @@ export type Profile = {
   skills: Map<number, { label: string; group: string | null }>;
   covers: Map<number, number[]>;
   title?: string | null;
+  seniority?: Seniority;
 };
 
 export type GapOptions = { transferCredit: number; groupLabel: (slug: string) => string };

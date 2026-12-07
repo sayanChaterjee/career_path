@@ -4,13 +4,16 @@ import type { Logger } from "pino";
 import type { Env } from "../config/env";
 import type { ResumeRepository } from "../modules/resumes/resumes.repository";
 import { createExtractionProcessor, type ExtractionProcessorDeps } from "./extraction";
+import { createPlanProcessor, type PlanProcessorDeps } from "./plan";
 import {
   CLEANUP_JOB,
   QUEUES,
   STUCK_AFTER_MS,
   SWEEP_JOB,
+  PLAN_JOB,
   type ExtractionJob,
   type PingJob,
+  type PlanJob,
   type PingResult,
 } from "./queues";
 
@@ -27,6 +30,7 @@ export interface WorkerDeps {
   repo: ResumeRepository;
   pipeline: ExtractionProcessorDeps["pipeline"];
   requeue: (resumeId: string) => Promise<void>;
+  plan?: Omit<PlanProcessorDeps, "logger">;
 }
 
 export type SystemResult = PingResult | { deleted: number } | { requeued: number };
@@ -69,6 +73,7 @@ export function startWorkers({
   repo,
   pipeline,
   requeue,
+  plan,
 }: WorkerDeps): Worker[] {
   const log = logger.child({ component: "worker" });
   const common = {
@@ -82,9 +87,17 @@ export function startWorkers({
     concurrency: 1,
   });
 
-  const extraction = new Worker<ExtractionJob>(
+  const extract = createExtractionProcessor({ repo, pipeline, logger: log });
+  const planner = plan ? createPlanProcessor({ ...plan, logger: log }) : undefined;
+  const extraction = new Worker<ExtractionJob | PlanJob>(
     QUEUES.extraction,
-    createExtractionProcessor({ repo, pipeline, logger: log }),
+    async (job) => {
+      if (job.name === PLAN_JOB) {
+        if (!planner) throw new Error("plan jobs are not enabled on this worker");
+        return planner(job as Job<PlanJob>);
+      }
+      return extract(job as Job<ExtractionJob>);
+    },
     {
       ...common,
       concurrency: env.EXTRACTION_CONCURRENCY,

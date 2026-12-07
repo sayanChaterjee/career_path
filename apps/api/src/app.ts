@@ -11,6 +11,7 @@ import { ownerSession, sameOrigin } from "./lib/owner";
 import { resumeCareerRouter, rolesRouter } from "./modules/career/career.router";
 import type { CareerService } from "./modules/career/career.service";
 import { healthRouter } from "./modules/health/health.router";
+import { plansRouter, type PlansRouterDeps } from "./modules/plans/plans.router";
 import type { HealthProbes } from "./modules/health/health.service";
 import { resumesRouter, type ResumesRouterDeps } from "./modules/resumes/resumes.router";
 
@@ -20,9 +21,10 @@ export interface AppDeps {
   probes: HealthProbes;
   resumes?: ResumesRouterDeps;
   career?: CareerService;
+  plans?: PlansRouterDeps;
 }
 
-export function createApp({ env, logger, probes, resumes, career }: AppDeps): Express {
+export function createApp({ env, logger, probes, resumes, career, plans }: AppDeps): Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -50,6 +52,7 @@ export function createApp({ env, logger, probes, resumes, career }: AppDeps): Ex
       ownerSession({ secure: env.NODE_ENV === "production" }),
       resumesRouter(resumes),
       ...(career ? [resumeCareerRouter(career, resumes.repo)] : []),
+      ...(plans ? [plansRouter(plans)] : []),
     );
   }
 

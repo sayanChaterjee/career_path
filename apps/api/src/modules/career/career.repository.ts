@@ -3,6 +3,7 @@ import type { Database } from "@careerpath/db";
 import type { RoleSummary } from "@careerpath/contracts";
 import type { RequirementRow } from "./gap";
 import type { Edge, RawPath } from "./graph";
+import type { Experience } from "./seniority";
 
 export type RoleRow = RoleSummary & { id: number; description: string };
 
@@ -81,6 +82,15 @@ export function createCareerRepository(db: Database) {
         order by is_current desc, position asc limit 1
       `);
       return rows[0]?.title ?? null;
+    },
+
+    async experiences(resumeId: string): Promise<Experience[]> {
+      const { rows } = await db.execute<Experience>(sql`
+        select title, start_date as "startDate", end_date as "endDate", is_current as "isCurrent"
+        from resume_experiences where resume_id = ${resumeId}
+        order by is_current desc, position asc
+      `);
+      return rows;
     },
 
     async titleSimilarity(embedding: number[]): Promise<Map<number, number>> {
