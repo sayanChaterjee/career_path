@@ -25,11 +25,14 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
     const log = logger.child({ planId, jobId: job.id, attempt: job.attemptsMade + 1 });
     const row = await plans.loadForJob(planId);
     if (!row || row.status === "succeeded" || row.status === "failed") return { status: "skipped" };
-    const step = (s: string) =>
-      plans
-        .setStep(planId, s)
+    let pending: Promise<unknown> = Promise.resolve();
+    const step = (s: string) => {
+      pending = pending
+        .then(() => plans.setStep(planId, s))
         .then(() => job.updateProgress({ step: s }))
         .catch(() => undefined);
+      return pending;
+    };
     try {
       await step("starting");
       const profile = await career.profileForResume(row.resumeId);
@@ -46,6 +49,7 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
         timeoutMs: llmTimeoutMs,
         onStep: (s) => void step(s),
       });
+      await pending;
       await plans.complete(planId, {
         seniority: profile.seniority ?? null,
         plan: outcome.body,
@@ -61,6 +65,7 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
       return { status: "succeeded" };
     } catch (err) {
       const last = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+      await pending;
       if (err instanceof AppError || last) {
         const code = err instanceof AppError ? err.code : "plan_failed";
         await plans.fail(planId, code, (err as Error).message);

@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { plans, type Database } from "@careerpath/db";
 import type {
   Plan,
@@ -84,7 +84,10 @@ export function createPlanRepository(db: Database) {
     },
 
     async setStep(id: string, step: string, status: PlanStatus = "running") {
-      await db.update(plans).set({ status, step }).where(eq(plans.id, id));
+      await db
+        .update(plans)
+        .set({ status, step })
+        .where(and(eq(plans.id, id), inArray(plans.status, ["queued", "running"])));
     },
 
     async complete(

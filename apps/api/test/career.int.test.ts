@@ -395,6 +395,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
       updateProgress: async () => undefined,
     };
     expect(await process(job as never)).toEqual({ status: "succeeded" });
+    await createPlanRepository(handle.db).setStep(accepted.id, "late step");
 
     const plan = Plan.parse(
       (
