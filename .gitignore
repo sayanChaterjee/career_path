@@ -31,3 +31,6 @@ Thumbs.db
 
 *.log
 npm-debug.log*
+
+load/.sessions.json
+load/results/

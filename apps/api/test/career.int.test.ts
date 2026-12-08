@@ -515,4 +515,41 @@ describe.skipIf(!hasTestDb)("career API", () => {
       .send({ target: "devops-engineer" })
       .expect(403);
   });
+  it("answers 401 to anonymous callers and 404 to other users on every resume route", async () => {
+    const { rows } = await handle.pool.query("select id from plans where resume_id = $1 limit 1", [
+      resumeId,
+    ]);
+    const planId = rows[0].id as string;
+    const base = `/resumes/${resumeId}`;
+    const routes: [string, string, object?][] = [
+      ["get", base],
+      ["get", `${base}/events`],
+      ["delete", base],
+      ["get", `${base}/current-role`],
+      ["get", `${base}/fit`],
+      ["get", `${base}/gap?role=backend-developer`],
+      ["get", `${base}/next-roles`],
+      ["get", `${base}/paths?to=backend-developer`],
+      ["post", `${base}/plans`, { target: "backend-developer" }],
+      ["get", `${base}/plans`],
+      ["get", `${base}/plans/${planId}`],
+      ["get", `${base}/plans/${planId}/events`],
+      ["post", `${base}/plans/${planId}/revise`, { message: "make it 6 weeks" }],
+    ];
+    const call = (method: string, path: string, body?: object, cookie?: string) => {
+      const r = (request(app) as unknown as Record<string, (p: string) => request.Test>)[method]!(
+        path,
+      ).set("Origin", ORIGIN);
+      if (cookie) r.set("Cookie", cookie);
+      return body ? r.send(body) : r;
+    };
+    for (const [method, path, body] of routes) {
+      const anon = await call(method, path, body);
+      expect([method, path, anon.status]).toEqual([method, path, 401]);
+      const stranger = await call(method, path, body, STRANGER);
+      expect([method, path, stranger.status]).toEqual([method, path, 404]);
+    }
+    expect((await call("get", "/resumes", undefined, STRANGER)).body).toEqual({ items: [] });
+    expect((await call("get", `${base}/fit`, undefined, COOKIE)).status).toBe(200);
+  });
 });

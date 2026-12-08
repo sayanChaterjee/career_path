@@ -54,7 +54,7 @@ with personal data removed before any LLM call.
 | 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | **Done** (2026-12-06) |
 | 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval; seniority level per profile      | **Done** (2026-12-07) |
 | 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               | **Done** (2026-12-08) |
-| 6 Hardening         | k6, integration tests, security pass                                              |                       |
+| 6 Hardening         | k6, integration tests, security pass                                              | **Done** (2026-12-08) |
 | 7 Results           | README results table, resume bullets from measured numbers                        |                       |
 
 ### Phase 0 notes
@@ -406,3 +406,34 @@ skill, which was not a realistic plan.
   strings and redact cookies and `Set-Cookie`.
 - The web proxy sends pages without a session cookie to `/signin`; this is only for the user
   experience, since the API checks every request. A 401 in the browser also leads to `/signin`.
+
+## Hardening (Phase 6)
+
+Load: see [load-test.md](load-test.md). The profile found the all-roles gap computation was the
+CPU limit; scoring without evidence raised the most served reads from about 392 to 666 a second on
+a laptop, with p95 at 400/s from 789 ms to 25 ms.
+
+Security review, 2026-12-08:
+
+| Area           | Check                                                                    | Result                                                                                                          |
+| -------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Access control | Every resume and plan route, anonymous and as another user (one test)    | Found `GET /resumes/:id/plans` answered `200` with an empty list to other users; now `404` like the rest        |
+| Authentication | OAuth state, PKCE, nonce, token signature, open redirect, session expiry | Covered by tests with real RS256 tokens and forged ones                                                         |
+| Resource use   | Live streams per user                                                    | Unlimited before; now 6 per user (`429 too_many_streams`, the page falls back to polling)                       |
+| Request size   | JSON 100 kB (10 kB for plans), uploads 2 MB and one file                 | Already in place                                                                                                |
+| Browser        | CSP, frame-ancestors none, nosniff, referrer policy, HSTS, COOP          | Added to the web app; every page checked under the CSP                                                          |
+| Secrets        | gitleaks over the full history; `.env` and keys git-ignored              | No leaks in 21 commits                                                                                          |
+| Logs           | Cookies, `Set-Cookie`, internal key, OAuth code in URLs                  | Redacted or dropped                                                                                             |
+| Errors         | 500 responses                                                            | Generic message and request id only                                                                             |
+| Dependencies   | `npm audit`                                                              | 0 in production dependencies; one moderate in esbuild inside drizzle-kit (dev tool, its dev server is not used) |
+| Personal data  | Contact details removed before storage or LLM; resumes expire in 30 days | Already in place; account deletion removes everything                                                           |
+
+Known trade-offs:
+
+- The CSP allows inline scripts: Next.js needs them, and nonces would make every page dynamic,
+  losing the static shells. Mitigated by React's escaping and no HTML from users.
+- Rate limits and the stream cap fail open or live in one process: if Redis is down, requests are
+  allowed, and the stream count is per instance (Render runs one).
+- A resume's text goes to the LLM, so prompt injection is possible; its output can only name
+  skills that exist in the taxonomy and quote lines that exist in the resume, which the evidence
+  check verifies.

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildProfile,
   computeGap,
+  fitOf,
+  fitScore,
   groupRequirements,
+  readinessOf,
+  summarizeGap,
   isPractice,
   seniorityAllows,
   type RequirementRow,
@@ -132,6 +136,33 @@ describe("computeGap", () => {
     const gap = computeGap(role, grouped, all, { transferCredit: 0.5 });
     expect(gap.readiness).toBe(1);
     expect(gap.essential.missing).toBe(0);
+  });
+});
+
+describe("summarizeGap", () => {
+  it("scores every profile exactly as the full gap does", () => {
+    const profiles = [
+      buildProfile([], []),
+      buildProfile([{ skillId: goId, label: "Go", group: "general_purpose_language" }], []),
+      buildProfile(
+        [
+          { skillId: mysqlId, label: "MySQL", group: "relational_database" },
+          { skillId: java.skillId, label: "Java", group: "general_purpose_language" },
+        ],
+        [{ skillId: mysqlId, ancestorId: sql.skillId }],
+      ),
+      buildProfile(
+        rows.map((r) => ({ skillId: r.skillId, label: r.label, group: r.group })),
+        [],
+      ),
+    ];
+    for (const profile of profiles) {
+      const gap = computeGap(role, grouped, profile, { transferCredit: 0.5 });
+      const summary = summarizeGap(grouped, profile, 0.5);
+      expect(readinessOf(summary)).toBe(gap.readiness);
+      expect(summary.missing).toBe(gap.essential.missing);
+      for (const prior of [0, 0.5, 2]) expect(fitOf(summary, prior)).toBe(fitScore(gap, prior));
+    }
   });
 });
 

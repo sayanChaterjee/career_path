@@ -16,7 +16,11 @@ import type { CareerRepository, Graph, RoleRow } from "./career.repository";
 import {
   buildProfile,
   computeGap,
-  fitScore,
+  fitOf,
+  profileGroups,
+  readinessOf,
+  summarizeGap,
+  type GapSummary,
   groupRequirements,
   seniorityAllows,
   type Profile,
@@ -138,12 +142,22 @@ export function createCareerService({
     return computeGap(summary(role), g.grouped.get(role.id)!, profile, settings);
   }
 
+  function summaries(g: Loaded, profile: Profile): Map<number, GapSummary> {
+    const groups = profileGroups(profile);
+    return new Map(
+      g.roles.map((r) => [
+        r.id,
+        summarizeGap(g.grouped.get(r.id)!, profile, settings.transferCredit, groups),
+      ]),
+    );
+  }
+
   function readinessAll(g: Loaded, profile: Profile): Map<number, number> {
-    return new Map(g.roles.map((r) => [r.id, gapFor(g, r, profile).readiness]));
+    return new Map([...summaries(g, profile)].map(([id, s]) => [id, readinessOf(s)]));
   }
 
   function fitAll(g: Loaded, profile: Profile): Map<number, number> {
-    return new Map(g.roles.map((r) => [r.id, fitScore(gapFor(g, r, profile), settings.fitPrior)]));
+    return new Map([...summaries(g, profile)].map(([id, s]) => [id, fitOf(s, settings.fitPrior)]));
   }
 
   const titleCache = new Map<string, Map<number, number>>();
@@ -267,14 +281,15 @@ export function createCareerService({
 
     async fit(profile: Profile): Promise<FitList> {
       const g = await graph();
+      const all = summaries(g, profile);
       const items = g.roles
         .map((r) => {
-          const gap = gapFor(g, r, profile);
+          const s = all.get(r.id)!;
           return {
             ...summary(r),
-            score: fitScore(gap, settings.fitPrior),
-            readiness: gap.readiness,
-            missingEssential: gap.essential.missing,
+            score: fitOf(s, settings.fitPrior),
+            readiness: readinessOf(s),
+            missingEssential: s.missing,
           };
         })
         .sort((a, b) => b.score - a.score || a.slug.localeCompare(b.slug));

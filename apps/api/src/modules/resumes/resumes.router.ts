@@ -9,6 +9,7 @@ import {
 } from "@careerpath/contracts";
 import { AppError } from "../../lib/errors";
 import { ownerHashOf } from "../../lib/owner";
+import type { StreamSlots } from "../../lib/streams";
 import type { ProgressHub } from "./progress-hub";
 import type { ResumeRepository } from "./resumes.repository";
 import type { ResumeService } from "./resumes.service";
@@ -20,6 +21,7 @@ export type ResumesRouterDeps = {
   uploadMaxBytes: number;
   uploadLimiter: RequestHandler;
   sse?: { heartbeatMs?: number; pollMs?: number; maxMs?: number };
+  streams: StreamSlots;
 };
 
 const Id = z.uuid();
@@ -37,6 +39,7 @@ export function resumesRouter({
   uploadMaxBytes,
   uploadLimiter,
   sse = {},
+  streams,
 }: ResumesRouterDeps): Router {
   const router = Router();
   const upload = multer({
@@ -113,6 +116,7 @@ export function resumesRouter({
     const owner = ownerHashOf(res);
     const first = await repo.statusForOwner(id, owner);
     if (!first) throw new AppError(404, "not_found", "Resume not found");
+    const release = streams.acquire(owner);
 
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -130,6 +134,7 @@ export function resumesRouter({
     const close = () => {
       if (closed) return;
       closed = true;
+      release();
       unsubscribe();
       timers.forEach(clearInterval);
       res.end();

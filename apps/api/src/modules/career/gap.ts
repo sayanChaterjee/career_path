@@ -126,6 +126,41 @@ export function computeGap(
   };
 }
 
+export type GapSummary = { total: number; earned: number; missing: number };
+
+export function profileGroups(profile: Profile): Set<string> {
+  const groups = new Set<string>();
+  for (const skill of profile.skills.values()) if (skill.group) groups.add(skill.group);
+  return groups;
+}
+
+export function summarizeGap(
+  grouped: ReturnType<typeof groupRequirements>,
+  profile: Profile,
+  transferCredit: number,
+  groups: Set<string> = profileGroups(profile),
+): GapSummary {
+  let total = 0;
+  let earned = 0;
+  let missing = 0;
+  for (const req of grouped.requirements) {
+    if (req.relation !== "essential") continue;
+    total += req.importance;
+    if (req.options.some((o) => profile.covers.has(o.skillId))) earned += req.importance;
+    else if (req.group && groups.has(req.group)) earned += req.importance * transferCredit;
+    else missing += 1;
+  }
+  return { total, earned, missing };
+}
+
+export function readinessOf({ total, earned }: GapSummary): number {
+  return total === 0 ? 0 : round(earned / total);
+}
+
+export function fitOf({ total, earned }: GapSummary, prior: number): number {
+  return total + prior === 0 ? 0 : round(earned / (total + prior));
+}
+
 export function buildProfile(
   skills: { skillId: number; label: string; group: string | null }[],
   ancestors: { skillId: number; ancestorId: number }[],

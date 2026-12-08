@@ -33,6 +33,12 @@ export function createPlanService({
   }
 
   return {
+    async list(resumeId: string, ownerHash: string) {
+      if (!(await resumes.statusForOwner(resumeId, ownerHash)))
+        throw new AppError(404, "not_found", "Resume not found");
+      return { items: await plans.listForResume(resumeId, ownerHash) };
+    },
+
     async create(resumeId: string, ownerHash: string, input: PlanRequest): Promise<PlanAccepted> {
       const resume = await resumes.statusForOwner(resumeId, ownerHash);
       if (!resume) throw new AppError(404, "not_found", "Resume not found");

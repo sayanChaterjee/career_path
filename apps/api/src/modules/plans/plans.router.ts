@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PlanRequest, PlanRevision, type Plan, type PlanStatus } from "@careerpath/contracts";
 import { AppError } from "../../lib/errors";
 import { ownerHashOf } from "../../lib/owner";
+import type { StreamSlots } from "../../lib/streams";
 import type { ProgressHub } from "../resumes/progress-hub";
 import type { PlanRepository } from "./plans.repository";
 import type { PlanService } from "./plans.service";
@@ -13,6 +14,7 @@ export type PlansRouterDeps = {
   hub: ProgressHub;
   limiter: RequestHandler;
   sse?: { heartbeatMs?: number; pollMs?: number; maxMs?: number };
+  streams: StreamSlots;
 };
 
 const Id = z.uuid();
@@ -24,7 +26,14 @@ function parseId(raw: unknown, what: string): string {
   return parsed.data;
 }
 
-export function plansRouter({ service, repo, hub, limiter, sse = {} }: PlansRouterDeps): Router {
+export function plansRouter({
+  service,
+  repo,
+  hub,
+  limiter,
+  sse = {},
+  streams,
+}: PlansRouterDeps): Router {
   const router = Router();
 
   router.post("/:id/plans", express.json({ limit: "10kb" }), limiter, async (req, res) => {
@@ -49,7 +58,7 @@ export function plansRouter({ service, repo, hub, limiter, sse = {} }: PlansRout
 
   router.get("/:id/plans", async (req, res) => {
     const resumeId = parseId(req.params.id, "Resume");
-    res.json({ items: await repo.listForResume(resumeId, ownerHashOf(res)) });
+    res.json(await service.list(resumeId, ownerHashOf(res)));
   });
 
   async function load(req: express.Request, res: express.Response): Promise<Plan> {
@@ -67,6 +76,7 @@ export function plansRouter({ service, repo, hub, limiter, sse = {} }: PlansRout
   router.get("/:id/plans/:planId/events", async (req, res) => {
     const first = await load(req, res);
     const owner = ownerHashOf(res);
+    const release = streams.acquire(owner);
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
@@ -82,6 +92,7 @@ export function plansRouter({ service, repo, hub, limiter, sse = {} }: PlansRout
     const close = () => {
       if (closed) return;
       closed = true;
+      release();
       unsubscribe();
       timers.forEach(clearInterval);
       res.end();

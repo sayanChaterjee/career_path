@@ -14,7 +14,8 @@
     "ping:queue": "tsx --env-file-if-exists=../../.env src/scripts/ping-queue.ts",
     "eval:extraction": "tsx --env-file-if-exists=../../.env src/scripts/eval-extraction.ts",
     "eval:career": "tsx --env-file-if-exists=../../.env src/scripts/eval-career.ts",
-    "eval:plans": "tsx --env-file-if-exists=../../.env src/scripts/eval-plans.ts"
+    "eval:plans": "tsx --env-file-if-exists=../../.env src/scripts/eval-plans.ts",
+    "load:sessions": "tsx --env-file-if-exists=../../.env src/scripts/load-sessions.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.132",

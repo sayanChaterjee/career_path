@@ -216,11 +216,19 @@ extraction confidence, not calibrated probabilities.
 
 Through the web app these are under `/api/...`. Everything except `/health/live` and the sign-in
 routes needs a session and answers `401` without one; another user's resume or plan answers
-`404`. Uploads are limited to 10 an
+`404`. Each user can hold 6 live streams open at once (`429` beyond that). Uploads are limited to 10 an
 hour and plans to 6 an hour (`PLANS_PER_HOUR`), and resumes are deleted after 30 days.
 
 Every error response has the shape `{ "error": { "code", "message", "requestId" } }`, and every
 response carries an `x-request-id` header.
+
+## Load and security
+
+On a laptop (2-core i3), the API serves 400 reads a second at 25 ms p95 and up to about 666 a
+second, with no failed requests; a CPU profile found the bottleneck and the fix raised that limit by
+70 %. Mixed load with uploads and plans has 0 failures and every job finished. Method, numbers and
+limits: [docs/load-test.md](docs/load-test.md). The security review and its findings are in
+[docs/DESIGN.md](docs/DESIGN.md#hardening-phase-6).
 
 ## Deploy
 

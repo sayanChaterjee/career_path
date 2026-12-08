@@ -290,6 +290,42 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
     }
   });
 
+  it("caps how many live streams one user can hold open", async () => {
+    const { cookie } = signIn();
+    const { res } = await upload(request.agent(app).set("Cookie", cookie));
+    const server = app.listen(0);
+    const controllers: AbortController[] = [];
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const open = async () => {
+        const controller = new AbortController();
+        controllers.push(controller);
+        return fetch(`http://127.0.0.1:${port}/resumes/${res.body.id}/events`, {
+          headers: { cookie },
+          signal: controller.signal,
+        });
+      };
+      for (let i = 0; i < 6; i++) expect((await open()).status).toBe(200);
+      const refused = await open();
+      expect(refused.status).toBe(429);
+      expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
+        "too_many_streams",
+      );
+
+      controllers[0]!.abort();
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await open()).status).toBe(200);
+      const other = signIn();
+      expect(
+        (await request(app).get(`/resumes/${res.body.id}/events`).set("Cookie", other.cookie))
+          .status,
+      ).toBe(404);
+    } finally {
+      controllers.forEach((c) => c.abort());
+      server.close();
+    }
+  });
+
   it("deletes a resume with its skills, and expired resumes are swept", async () => {
     const { agent, res } = await upload();
     await process(job(res.body.id));

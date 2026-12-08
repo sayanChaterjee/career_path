@@ -8,6 +8,7 @@ import type { Env } from "./config/env";
 import { errorHandler, notFound } from "./lib/errors";
 import { internalOnly } from "./lib/internal";
 import { requireUser, sameOrigin } from "./lib/owner";
+import { streamSlots } from "./lib/streams";
 import { authRouter, type AuthDeps } from "./modules/auth/auth.router";
 import { resumeCareerRouter, rolesRouter } from "./modules/career/career.router";
 import type { CareerService } from "./modules/career/career.service";
@@ -20,13 +21,23 @@ export interface AppDeps {
   env: Pick<Env, "ROLE" | "WEB_ORIGIN"> & Partial<Pick<Env, "NODE_ENV" | "INTERNAL_API_KEY">>;
   logger: Logger;
   probes: HealthProbes;
-  resumes?: ResumesRouterDeps;
+  resumes?: Omit<ResumesRouterDeps, "streams">;
   career?: CareerService;
-  plans?: PlansRouterDeps;
+  plans?: Omit<PlansRouterDeps, "streams">;
   auth?: AuthDeps;
+  streamsPerUser?: number;
 }
 
-export function createApp({ env, logger, probes, resumes, career, plans, auth }: AppDeps): Express {
+export function createApp({
+  env,
+  logger,
+  probes,
+  resumes,
+  career,
+  plans,
+  auth,
+  streamsPerUser = 6,
+}: AppDeps): Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -53,15 +64,16 @@ export function createApp({ env, logger, probes, resumes, career, plans, auth }:
 
   const secure = env.NODE_ENV === "production";
   const guard = requireUser(auth?.repo.findSession, secure);
+  const streams = streamSlots(streamsPerUser);
   if (auth) app.use("/auth", sameOrigin(env.WEB_ORIGIN), authRouter(auth, guard, secure));
   if (resumes) {
     app.use(
       "/resumes",
       sameOrigin(env.WEB_ORIGIN),
       guard,
-      resumesRouter(resumes),
+      resumesRouter({ ...resumes, streams }),
       ...(career ? [resumeCareerRouter(career, resumes.repo)] : []),
-      ...(plans ? [plansRouter(plans)] : []),
+      ...(plans ? [plansRouter({ ...plans, streams })] : []),
     );
   }
 
