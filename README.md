@@ -167,29 +167,45 @@ deterministic baseline plan is served, marked `degraded`. Each profile also gets
 titles. Traces go to Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set.
 Results are in [docs/plan-eval.md](docs/plan-eval.md).
 
+## Web app
+
+`apps/web` has three screens:
+
+- **Home**: upload a file or paste text, and see your recent resumes.
+- **Profile** (`/resumes/:id`): live progress while the resume is processed, then your current role
+  (with a picker when the guess is unsure), seniority, skills with the resume line behind each,
+  likely next moves and best-fitting roles.
+- **Role** (`/resumes/:id/roles/:slug`): the routes from your role as a graph, the skill gap, and the
+  learning plan as a chat: the agent's steps stream in while it works, and each message you send
+  produces a new checked version of the plan.
+
+Skill dots read strong (≥ 0.85), medium (≥ 0.6) or weak. They are display thresholds on the
+extraction confidence, not calibrated probabilities.
+
 ## API
 
-| Method | Path                                | Purpose                                                                                                             |
-| ------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/health/live`                      | Liveness: the process is up (never touches dependencies)                                                            |
-| GET    | `/health`                           | Readiness: Postgres and both Redis; `503` if any are down                                                           |
-| POST   | `/resumes`                          | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded |
-| GET    | `/resumes`                          | Your recent resumes                                                                                                 |
-| GET    | `/resumes/:id`                      | Status, skills with evidence, unmatched mentions, jobs                                                              |
-| GET    | `/resumes/:id/events`               | Server-sent events: one `status` event per change, closes when done                                                 |
-| DELETE | `/resumes/:id`                      | Delete the resume and everything extracted from it                                                                  |
-| GET    | `/resumes/:id/current-role`         | The inferred current role, the top candidates, and whether the guess is confident enough to use without asking      |
-| GET    | `/resumes/:id/fit`                  | Every role ranked by how well the resume fits it                                                                    |
-| GET    | `/resumes/:id/gap?role=`            | The role's requirements, each met, transferable or missing, with the resume skills that show it                     |
-| GET    | `/resumes/:id/next-roles?from=`     | Likely next roles from the current role (inferred from the latest job title if `from` is left out)                  |
-| GET    | `/resumes/:id/paths?to=&from=`      | Top 3 paths to a target role, ranked with the skill gap of each step                                                |
-| POST   | `/resumes/:id/plans`                | Queue a learning plan: `{ "target", "from"?, "weeks"?, "hoursPerWeek"? }`. `202` with links                         |
-| GET    | `/resumes/:id/plans`                | The resume's recent plans                                                                                           |
-| GET    | `/resumes/:id/plans/:planId`        | Status, current step, the plan, validator issues, usage, and whether the baseline was served                        |
-| GET    | `/resumes/:id/plans/:planId/events` | Server-sent events: `status` and `step` changes, closes when done                                                   |
-| GET    | `/roles`                            | The 46 roles                                                                                                        |
-| GET    | `/roles/:slug`                      | A role's grouped requirements, expected practices and next moves                                                    |
-| GET    | `/paths?from=&to=`                  | Top 3 paths between two roles by transition strength                                                                |
+| Method | Path                                | Purpose                                                                                                                                                                             |
+| ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health/live`                      | Liveness: the process is up (never touches dependencies)                                                                                                                            |
+| GET    | `/health`                           | Readiness: Postgres and both Redis; `503` if any are down                                                                                                                           |
+| POST   | `/resumes`                          | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded                                                                 |
+| GET    | `/resumes`                          | Your recent resumes                                                                                                                                                                 |
+| GET    | `/resumes/:id`                      | Status, skills with evidence, unmatched mentions, jobs                                                                                                                              |
+| GET    | `/resumes/:id/events`               | Server-sent events: one `status` event per change, closes when done                                                                                                                 |
+| DELETE | `/resumes/:id`                      | Delete the resume and everything extracted from it                                                                                                                                  |
+| GET    | `/resumes/:id/current-role`         | The inferred current role, the top candidates, and whether the guess is confident enough to use without asking                                                                      |
+| GET    | `/resumes/:id/fit`                  | Every role ranked by how well the resume fits it                                                                                                                                    |
+| GET    | `/resumes/:id/gap?role=`            | The role's requirements, each met, transferable or missing, with the resume skills that show it                                                                                     |
+| GET    | `/resumes/:id/next-roles?from=`     | Likely next roles from the current role (inferred from the latest job title if `from` is left out)                                                                                  |
+| GET    | `/resumes/:id/paths?to=&from=`      | Top 3 paths to a target role, ranked with the skill gap of each step                                                                                                                |
+| POST   | `/resumes/:id/plans`                | Queue a learning plan: `{ "target", "from"?, "weeks"?, "hoursPerWeek"? }`. `202` with links                                                                                         |
+| GET    | `/resumes/:id/plans`                | The resume's recent plans                                                                                                                                                           |
+| GET    | `/resumes/:id/plans/:planId`        | Status, current step, the plan, validator issues, usage, and whether the baseline was served                                                                                        |
+| GET    | `/resumes/:id/plans/:planId/events` | Server-sent events: `status` and `step` changes, closes when done                                                                                                                   |
+| POST   | `/resumes/:id/plans/:planId/revise` | Ask for a change: `{ "message", "weeks"?, "hoursPerWeek"? }`. A new plan version is queued with the earlier plan as context; "6 weeks" or "10 hours" in the message sets the budget |
+| GET    | `/roles`                            | The 46 roles                                                                                                                                                                        |
+| GET    | `/roles/:slug`                      | A role's grouped requirements, expected practices and next moves                                                                                                                    |
+| GET    | `/paths?from=&to=`                  | Top 3 paths between two roles by transition strength                                                                                                                                |
 
 Through the web app these are under `/api/...`. Resumes belong to an anonymous, HttpOnly
 `cp_owner` cookie until accounts exist; another cookie gets `404`. Uploads are limited to 10 an

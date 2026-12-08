@@ -17,6 +17,13 @@ export const PlanRequest = z.object({
 });
 export type PlanRequest = z.infer<typeof PlanRequest>;
 
+export const PlanRevision = z.object({
+  message: z.string().trim().min(1).max(500),
+  weeks: z.number().int().min(2).max(26).optional(),
+  hoursPerWeek: z.number().int().min(2).max(40).optional(),
+});
+export type PlanRevision = z.infer<typeof PlanRevision>;
+
 export const PlanWeek = z.object({
   week: z.number().int().min(1),
   title: z.string(),
@@ -50,6 +57,8 @@ export type PlanUsage = z.infer<typeof PlanUsage>;
 export const Plan = z.object({
   id: z.uuid(),
   resumeId: z.uuid(),
+  parentId: z.uuid().nullable(),
+  message: z.string().nullable(),
   status: PlanStatus,
   step: z.string().nullable(),
   mode: PlanMode,
@@ -76,6 +85,16 @@ export const PlanAccepted = z.object({
 export type PlanAccepted = z.infer<typeof PlanAccepted>;
 
 export const PlanList = z.object({
-  items: z.array(Plan.pick({ id: true, status: true, target: true, mode: true, createdAt: true })),
+  items: z.array(
+    Plan.pick({
+      id: true,
+      parentId: true,
+      message: true,
+      status: true,
+      target: true,
+      mode: true,
+      createdAt: true,
+    }),
+  ),
 });
 export type PlanList = z.infer<typeof PlanList>;

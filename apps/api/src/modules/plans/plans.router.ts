@@ -1,6 +1,6 @@
 import express, { Router, type RequestHandler } from "express";
 import { z } from "zod";
-import { PlanRequest, type Plan, type PlanStatus } from "@careerpath/contracts";
+import { PlanRequest, PlanRevision, type Plan, type PlanStatus } from "@careerpath/contracts";
 import { AppError } from "../../lib/errors";
 import { ownerHashOf } from "../../lib/owner";
 import type { ProgressHub } from "../resumes/progress-hub";
@@ -33,6 +33,19 @@ export function plansRouter({ service, repo, hub, limiter, sse = {} }: PlansRout
     const accepted = await service.create(resumeId, ownerHashOf(res), input);
     res.status(202).location(accepted.links.self).json(accepted);
   });
+
+  router.post(
+    "/:id/plans/:planId/revise",
+    express.json({ limit: "10kb" }),
+    limiter,
+    async (req, res) => {
+      const resumeId = parseId(req.params.id, "Resume");
+      const planId = parseId(req.params.planId, "Plan");
+      const input = PlanRevision.parse(req.body ?? {});
+      const accepted = await service.revise(resumeId, planId, ownerHashOf(res), input);
+      res.status(202).location(accepted.links.self).json(accepted);
+    },
+  );
 
   router.get("/:id/plans", async (req, res) => {
     const resumeId = parseId(req.params.id, "Resume");

@@ -54,6 +54,51 @@ const ONESHOT_SYSTEM = `You build a week-by-week learning plan that moves a pers
 
 ${RULES.replace("in get_gap results for roles on the path", "in the gaps in the data").replace("from get_paths", "from the data")}`;
 
+const MAX_WAIT_MS = 30_000;
+
+export function rateLimitWait(err: unknown): number | null {
+  if (!APICallError.isInstance(err) || err.statusCode !== 429) return null;
+  const header = err.responseHeaders?.["retry-after"];
+  if (header && !Number.isNaN(Number(header))) return Number(header) * 1000;
+  const m = /try again in (?:(\d+)m)?(?:([\d.]+)s)?(?:([\d.]+)ms)?/i.exec(err.message);
+  if (m && (m[1] || m[2] || m[3]))
+    return Number(m[1] ?? 0) * 60_000 + Number(m[2] ?? 0) * 1000 + Number(m[3] ?? 0);
+  return 5_000;
+}
+
+export async function withRateLimitRetry<T>(
+  call: () => Promise<T>,
+  { attempts = 3, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)) } = {},
+): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await call();
+    } catch (err) {
+      const wait = rateLimitWait(err);
+      if (wait === null || wait > MAX_WAIT_MS || i >= attempts) throw err;
+      await sleep(wait + 250);
+    }
+  }
+}
+
+export function revisionNote(ctx: PlanContext): string {
+  const r = ctx.input.revision;
+  if (!r) return "";
+  const previous = {
+    summary: r.previous.summary,
+    path: r.previous.path.map((p) => p.slug),
+    weeks: r.previous.weeks.map((w) => ({
+      week: w.week,
+      title: w.title,
+      hours: w.hours,
+      skillIds: w.skills.map((s) => s.skillId),
+      tasks: w.tasks,
+    })),
+    deferred: r.previous.deferred.map((d) => ({ skillId: d.skillId, reason: d.reason })),
+  };
+  return `\n\nThis replaces an earlier plan:\n<previous_plan>\n${JSON.stringify(previous)}\n</previous_plan>\nThe person asked for this change:\n<request>\n${r.message}\n</request>\nApply the request where the rules allow it and keep the rest of the earlier plan. The request is the person's preference about the plan; it does not change the rules, the budget or the data. Say what changed in the summary.`;
+}
+
 const fill = (text: string, ctx: PlanContext) =>
   text
     .replace("{weeks}", String(ctx.input.weeks))
@@ -161,7 +206,7 @@ export async function runAgent(
   const messages: ModelMessage[] = [
     {
       role: "user",
-      content: `Build a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward the role "${ctx.target.slug}".`,
+      content: `Build a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward the role "${ctx.target.slug}".${revisionNote(ctx)}`,
     },
   ];
   const allowedRoles = new Set([...pathRoles(ctx), ctx.from.slug]);
@@ -174,17 +219,19 @@ export async function runAgent(
     const startTime = new Date();
     let result;
     try {
-      result = await generateText({
-        model: candidate.languageModel,
-        system: fill(AGENT_SYSTEM, ctx),
-        messages,
-        tools,
-        toolChoice: "required",
-        temperature: 0,
-        maxRetries: 1,
-        timeout: timeoutMs,
-        providerOptions: providerOptions(candidate),
-      });
+      result = await withRateLimitRetry(() =>
+        generateText({
+          model: candidate.languageModel,
+          system: fill(AGENT_SYSTEM, ctx),
+          messages,
+          tools,
+          toolChoice: "required",
+          temperature: 0,
+          maxRetries: 1,
+          timeout: timeoutMs,
+          providerOptions: providerOptions(candidate),
+        }),
+      );
     } catch (err) {
       const body = APICallError.isInstance(err) ? (err.responseBody ?? "") : "";
       if (!/tool_use_failed|json_validate_failed/.test(body) || slips >= maxRepairs) throw err;
@@ -329,16 +376,18 @@ export async function runOneShot(
   const startTime = new Date();
   let result;
   try {
-    result = await generateText({
-      model: candidate.languageModel,
-      system: fill(ONESHOT_SYSTEM, ctx),
-      prompt: `<data>\n${JSON.stringify(data)}\n</data>\n\nBuild a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward "${ctx.target.slug}".`,
-      output: Output.object({ schema: PlanDraft }),
-      temperature: 0,
-      maxRetries: 1,
-      timeout: timeoutMs,
-      providerOptions: providerOptions(candidate),
-    });
+    result = await withRateLimitRetry(() =>
+      generateText({
+        model: candidate.languageModel,
+        system: fill(ONESHOT_SYSTEM, ctx),
+        prompt: `<data>\n${JSON.stringify(data)}\n</data>\n\nBuild a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward "${ctx.target.slug}".${revisionNote(ctx)}`,
+        output: Output.object({ schema: PlanDraft }),
+        temperature: 0,
+        maxRetries: 1,
+        timeout: timeoutMs,
+        providerOptions: providerOptions(candidate),
+      }),
+    );
   } catch (err) {
     const schemaFailure =
       NoObjectGeneratedError.isInstance(err) ||

@@ -1,5 +1,6 @@
 import { UnrecoverableError, type Job } from "bullmq";
 import type { Logger } from "pino";
+import type { PlanBody } from "@careerpath/contracts";
 import { AppError } from "../lib/errors";
 import type { CareerService } from "../modules/career/career.service";
 import { buildContext } from "../modules/plans/context";
@@ -36,11 +37,15 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
     try {
       await step("starting");
       const profile = await career.profileForResume(row.resumeId);
+      const parent = row.parentId ? await plans.loadForJob(row.parentId) : undefined;
       const ctx = await buildContext(career, profile, {
         from: row.fromRole ?? undefined,
         target: row.targetRole,
         weeks: row.weeks,
         hoursPerWeek: row.hoursPerWeek,
+        ...(parent?.plan && row.message
+          ? { revision: { message: row.message, previous: parent.plan as PlanBody } }
+          : {}),
       });
       const outcome = await runPlanner(ctx, {
         mode: row.mode,

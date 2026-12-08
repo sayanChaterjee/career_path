@@ -425,6 +425,53 @@ describe.skipIf(!hasTestDb)("career API", () => {
 
     await request(app).get(`/resumes/${resumeId}/plans/${accepted.id}`).expect(404);
     expect(await process(job as never)).toEqual({ status: "skipped" });
+
+    const revise = (planId: string, body: object) =>
+      request(app)
+        .post(`/resumes/${resumeId}/plans/${planId}/revise`)
+        .set("Cookie", COOKIE)
+        .set("Origin", ORIGIN)
+        .send(body);
+    const revision = PlanAccepted.parse(
+      (await revise(accepted.id, { message: "Make it 6 weeks at 10 hours" }).expect(202)).body,
+    );
+    expect(queued.at(-1)).toBe(revision.id);
+    await revise(revision.id, { message: "again" }).expect(409);
+    expect(
+      await process({ ...job, id: revision.id, data: { planId: revision.id } } as never),
+    ).toEqual({ status: "succeeded" });
+    const revised = Plan.parse(
+      (
+        await request(app)
+          .get(`/resumes/${resumeId}/plans/${revision.id}`)
+          .set("Cookie", COOKIE)
+          .expect(200)
+      ).body,
+    );
+    expect(revised).toMatchObject({
+      parentId: accepted.id,
+      message: "Make it 6 weeks at 10 hours",
+      weeks: 6,
+      hoursPerWeek: 10,
+      target: "software-architect",
+      status: "succeeded",
+    });
+    const thread = PlanList.parse(
+      (await request(app).get(`/resumes/${resumeId}/plans`).set("Cookie", COOKIE).expect(200)).body,
+    );
+    expect(thread.items.map((i) => [i.id, i.parentId])).toEqual([
+      [revision.id, accepted.id],
+      [accepted.id, null],
+    ]);
+    expect(
+      (await revise(accepted.id, { message: "30 weeks please" }).expect(400)).body.error.code,
+    ).toBe("invalid_budget");
+    await revise(accepted.id, { message: "" }).expect(400);
+    await request(app)
+      .post(`/resumes/${resumeId}/plans/${accepted.id}/revise`)
+      .set("Origin", ORIGIN)
+      .send({ message: "x" })
+      .expect(404);
   });
 
   it("refuses plans for unfinished resumes, unknown roles and bad budgets", async () => {

@@ -5,7 +5,13 @@ import type { Gap, GapItem, RoleSummary } from "@careerpath/contracts";
 import { estimateSeniority, experienceYears } from "../src/modules/career/seniority";
 import { baselinePlan } from "../src/modules/plans/baseline";
 import { buildScope, type PlanContext } from "../src/modules/plans/context";
-import { runAgent } from "../src/modules/plans/llm-planner";
+import {
+  rateLimitWait,
+  revisionNote,
+  runAgent,
+  withRateLimitRetry,
+} from "../src/modules/plans/llm-planner";
+import { budgetFromMessage, reviseBudget } from "../src/modules/plans/revision";
 import { runPlanner } from "../src/modules/plans/runner";
 import { noopTracer } from "../src/modules/plans/tracer";
 import { autoDefer, validatePlan, type PlanDraft } from "../src/modules/plans/validate";
@@ -450,5 +456,85 @@ describe("runPlanner", () => {
   it("builds the baseline directly without any model", async () => {
     const outcome = await runPlanner(ctx(), { mode: "baseline", models: [], tracer: noopTracer });
     expect(outcome).toMatchObject({ degraded: false, issues: [], firstTryValid: true });
+  });
+});
+
+describe("plan revisions", () => {
+  it("reads a new budget from the message, keeping the old one otherwise", () => {
+    expect(budgetFromMessage("make it 6 weeks at 10 hours a week")).toEqual({
+      weeks: 6,
+      hoursPerWeek: 10,
+    });
+    expect(budgetFromMessage("a 4-week plan, 12h per week")).toEqual({
+      weeks: 4,
+      hoursPerWeek: 12,
+    });
+    expect(budgetFromMessage("skip Kubernetes")).toEqual({});
+    expect(reviseBudget({ weeks: 8, hoursPerWeek: 8 }, { message: "skip Kubernetes" })).toEqual({
+      weeks: 8,
+      hoursPerWeek: 8,
+    });
+    expect(
+      reviseBudget({ weeks: 8, hoursPerWeek: 8 }, { message: "6 weeks", hoursPerWeek: 5 }),
+    ).toEqual({ weeks: 6, hoursPerWeek: 5 });
+    expect(() => reviseBudget({ weeks: 8, hoursPerWeek: 8 }, { message: "1 week" })).toThrow(
+      "2 to 26 weeks",
+    );
+  });
+
+  it("gives the agent the earlier plan with skill ids and the request as data", async () => {
+    const c = ctx();
+    const v = validatePlan(draft(), c, await buildScope(c));
+    const revised = {
+      ...c,
+      input: { ...c.input, revision: { message: "skip Linux", previous: v.body! } },
+    };
+    const note = revisionNote(revised);
+    expect(note).toContain("<request>\nskip Linux\n</request>");
+    expect(note).toContain('"skillIds":[2]');
+    expect(note).toContain('"path":["backend-developer","devops-engineer"]');
+    expect(revisionNote(c)).toBe("");
+
+    const { model, seen } = scripted([[{ tool: "submit_plan", input: draft() }]]);
+    await runAgent(revised, await buildScope(c), candidate(model), noopTracer.trace("t", {}));
+    expect(JSON.stringify(seen[0])).toContain("skip Linux");
+  });
+});
+
+describe("rate limits", () => {
+  const limited = (message: string, headers: Record<string, string> = {}) =>
+    new APICallError({
+      message,
+      url: "http://mock",
+      requestBodyValues: {},
+      statusCode: 429,
+      responseHeaders: headers,
+      isRetryable: true,
+    });
+
+  it("reads the wait from the header or the message", () => {
+    expect(rateLimitWait(limited("slow down", { "retry-after": "2" }))).toBe(2000);
+    expect(rateLimitWait(limited("Please try again in 194.999999ms."))).toBeCloseTo(195, 0);
+    expect(rateLimitWait(limited("Please try again in 1m2.5s."))).toBe(62_500);
+    expect(rateLimitWait(new Error("boom"))).toBeNull();
+  });
+
+  it("waits and retries a rate-limited call, but not past the cap", async () => {
+    const waits: number[] = [];
+    let calls = 0;
+    const result = await withRateLimitRetry(
+      async () => {
+        if (calls++ < 2) throw limited("try again in 1.5s");
+        return "ok";
+      },
+      { sleep: async (ms) => void waits.push(ms) },
+    );
+    expect(result).toBe("ok");
+    expect(waits).toEqual([1750, 1750]);
+    await expect(
+      withRateLimitRetry(async () => Promise.reject(limited("try again in 5m")), {
+        sleep: async () => undefined,
+      }),
+    ).rejects.toThrow("5m");
   });
 });

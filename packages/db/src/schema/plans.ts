@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { resumes } from "./resumes";
 
@@ -25,6 +26,8 @@ export const plans = pgTable(
       .notNull()
       .references(() => resumes.id, { onDelete: "cascade" }),
     ownerHash: text("owner_hash").notNull(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => plans.id, { onDelete: "cascade" }),
+    message: text("message"),
     status: planStatus("status").notNull().default("queued"),
     step: text("step"),
     mode: planMode("mode").notNull(),
@@ -47,6 +50,7 @@ export const plans = pgTable(
   },
   (t) => [
     index("plans_resume_idx").on(t.resumeId, t.createdAt),
+    index("plans_parent_idx").on(t.parentId),
     check("plans_weeks_range", sql`${t.weeks} between 2 and 26`),
     check("plans_hours_range", sql`${t.hoursPerWeek} between 2 and 40`),
   ],

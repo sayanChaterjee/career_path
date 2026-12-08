@@ -18,6 +18,8 @@ export type NewPlan = {
   targetRole: string;
   weeks: number;
   hoursPerWeek: number;
+  parentId?: string | null;
+  message?: string | null;
 };
 
 type Row = typeof plans.$inferSelect;
@@ -26,6 +28,8 @@ function view(row: Row): Plan {
   return {
     id: row.id,
     resumeId: row.resumeId,
+    parentId: row.parentId,
+    message: row.message,
     status: row.status,
     step: row.step,
     mode: row.mode,
@@ -66,6 +70,8 @@ export function createPlanRepository(db: Database) {
       const rows = await db
         .select({
           id: plans.id,
+          parentId: plans.parentId,
+          message: plans.message,
           status: plans.status,
           target: plans.targetRole,
           mode: plans.mode,

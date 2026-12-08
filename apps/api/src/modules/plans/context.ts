@@ -1,8 +1,14 @@
-import type { CurrentRole, Gap, PathList, RoleSummary } from "@careerpath/contracts";
+import type { CurrentRole, Gap, PathList, PlanBody, RoleSummary } from "@careerpath/contracts";
 import type { CareerService } from "../career/career.service";
 import type { Profile } from "../career/gap";
 
-export type PlanInput = { from?: string; target: string; weeks: number; hoursPerWeek: number };
+export type PlanInput = {
+  from?: string;
+  target: string;
+  weeks: number;
+  hoursPerWeek: number;
+  revision?: { message: string; previous: PlanBody };
+};
 
 export type PlanContext = {
   input: PlanInput;

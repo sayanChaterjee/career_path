@@ -11,6 +11,20 @@ function pick(item: GapItem, scope: Scope): { skillId: number; label: string } |
   return option ? { skillId: option.skillId, label: option.label } : null;
 }
 
+function tasksFor(u: Unit, part: number): string[] {
+  if (u.transferable)
+    return part === 0
+      ? [`Map what you already know onto ${u.label} and rebuild a small past exercise in it.`]
+      : [`Use ${u.label} instead of what you know on a real task, and note the differences.`];
+  if (part === 0)
+    return [
+      `Work through the fundamentals of ${u.label}.`,
+      `Write small exercises that use each core feature of ${u.label}.`,
+    ];
+  if (part === 1) return [`Build a small practice project that uses ${u.label}.`];
+  return [`Extend the ${u.label} project with something the target role would need.`];
+}
+
 export async function baselinePlan(ctx: PlanContext, scope: Scope): Promise<PlanDraft> {
   const { weeks: maxWeeks, hoursPerWeek } = ctx.input;
   const gap = await ctx.gap(ctx.target.slug);
@@ -51,24 +65,21 @@ export async function baselinePlan(ctx: PlanContext, scope: Scope): Promise<Plan
   }
 
   const weeks: PlanDraft["weeks"] = [];
+  const parts = new Map<number, number>();
   let week: { hours: number; units: Map<number, Unit> } = { hours: 0, units: new Map() };
   const flush = () => {
     if (week.units.size === 0) return;
     const list = [...week.units.values()];
-    const names = list.map((u) => u.label);
     weeks.push({
       week: weeks.length + 1,
-      title: names.join(" and "),
+      title: list.map((u) => u.label).join(" and "),
       hours: Math.round(week.hours * 10) / 10,
       skillIds: list.map((u) => u.skillId),
-      tasks: list.flatMap((u) =>
-        u.transferable
-          ? [`Map what you already know onto ${u.label} and rebuild a small past exercise in it.`]
-          : [
-              `Work through the fundamentals of ${u.label}.`,
-              `Build a small practice project that uses ${u.label}.`,
-            ],
-      ),
+      tasks: list.flatMap((u) => {
+        const part = parts.get(u.skillId) ?? 0;
+        parts.set(u.skillId, part + 1);
+        return tasksFor(u, part);
+      }),
     });
     week = { hours: 0, units: new Map() };
   };
@@ -84,7 +95,6 @@ export async function baselinePlan(ctx: PlanContext, scope: Scope): Promise<Plan
     }
   }
   flush();
-
   const best = ctx.paths.items[0];
   const path = best
     ? best.steps.map((s) => s.slug)
