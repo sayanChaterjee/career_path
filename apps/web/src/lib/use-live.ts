@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import { apiGet, errorMessage } from "./api";
+import { apiGet, errorMessage, retryable } from "./api";
 
 export type Live<T> = {
   data: T | null;
@@ -98,13 +98,20 @@ export function useFetch<S extends z.ZodType>(
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
-    apiGet(path, schema, { signal: controller.signal })
-      .then((data) => setState({ path, version, data, error: null }))
-      .catch((err) => {
-        if (!controller.signal.aborted)
-          setState({ path, version, data: null, error: errorMessage(err) });
-      });
-    return () => controller.abort();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = (left: number) =>
+      apiGet(path, schema, { signal: controller.signal })
+        .then((data) => setState({ path, version, data, error: null }))
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          if (left > 0 && retryable(err)) timer = setTimeout(() => void attempt(left - 1), 4000);
+          else setState({ path, version, data: null, error: errorMessage(err) });
+        });
+    void attempt(2);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [path, schema, version]);
 
   const samePath = state.path === path;

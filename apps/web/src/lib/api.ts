@@ -54,8 +54,15 @@ export async function apiSend<T extends z.ZodType>(
   return parse(res, schema, []);
 }
 
+export function retryable(err: unknown): boolean {
+  if (err instanceof ApiRequestError) return err.status >= 500 || err.code === "unreachable";
+  return !(err instanceof Error && err.name === "AbortError");
+}
+
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiRequestError) return err.message;
+  if (err instanceof Error && err.name === "ZodError")
+    return "The server sent an answer this page does not understand. Try reloading.";
   if (err instanceof Error && err.name === "AbortError") return "Cancelled";
   return "Could not reach the server. It may be waking up; try again in a minute.";
 }

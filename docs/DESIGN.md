@@ -45,21 +45,22 @@ with personal data removed before any LLM call.
 
 ## Phases
 
-| Phase               | Goal                                                                              | Status                                              |
-| ------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- |
-| 0 Foundation        | Monorepo, local infra, health, CI                                                 | **Done** (2026-12-04), deploy spikes deferred       |
-| 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04), role and move review pending |
-| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05)                               |
-| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | **Done** (2026-12-06)                               |
-| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval; seniority level per profile      | **Done** (2026-12-07)                               |
-| 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               |                                                     |
-| 6 Hardening         | k6, integration tests, security pass                                              |                                                     |
-| 7 Results           | README results table, resume bullets from measured numbers                        |                                                     |
+| Phase               | Goal                                                                              | Status                |
+| ------------------- | --------------------------------------------------------------------------------- | --------------------- |
+| 0 Foundation        | Monorepo, local infra, health, CI                                                 | **Done** (2026-12-04) |
+| 1 Data and taxonomy | ESCO + O\*NET + Wikidata + SO survey imported, embeddings, 46 roles, career moves | **Done** (2026-12-04) |
+| 2 Extraction        | Upload → queue → LLM → evidence check → taxonomy match; keyword baseline          | **Done** (2026-12-05) |
+| 3 Gap and path      | Gap query, recursive CTE paths, cache; Jaccard baseline; top-3 eval               | **Done** (2026-12-06) |
+| 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval; seniority level per profile      | **Done** (2026-12-07) |
+| 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               | **Done** (2026-12-08) |
+| 6 Hardening         | k6, integration tests, security pass                                              |                       |
+| 7 Results           | README results table, resume bullets from measured numbers                        |                       |
 
 ### Phase 0 notes
 
-- Deploy spikes (Vercel/Render, SSE through the rewrite, Upstash command count) were deferred by
-  choice; do them before Phase 2 relies on SSE.
+- Deployed: web on Vercel, API and worker on Render, Postgres on Neon, Redis on Upstash. SSE
+  streams through the Vercel rewrite (events arrived at 0.8 s and 4.5 s, not buffered). The Upstash
+  command count has not been measured.
 - `npm audit` reports a moderate advisory in esbuild bundled by `drizzle-kit` (dev-only tool; the
   advisory concerns esbuild's dev server, which is not used). Not force-fixed.
 - npm 12 blocks dependency install scripts by default (esbuild, msgpackr-extract). Everything works
@@ -342,6 +343,13 @@ planner; progress steps go to the row and out over SSE.
 - One-shot (eval only by default): the same data in one prompt with a JSON schema, no repair.
 - Tracing: Langfuse ingestion API, optional, batched and fail-open.
 
+### Revisions
+
+`POST /resumes/:id/plans/:planId/revise` takes a message ("make it 6 weeks at 10 hours") and
+queues a new plan with `parentId` and `message`. It inherits the parent's mode, start and target;
+weeks and hours are read from the message (2–26 weeks, 2–40 hours, otherwise 400) or kept. The
+previous plan and the request go into the prompt. A parent that has not succeeded gives 409.
+
 ### Seniority
 
 Years from merged job intervals: under 2 junior, under 5 mid, under 9 senior, then lead. A senior,
@@ -356,3 +364,19 @@ and scheduled 49 % of open essentials at about 8 hours each, deferring the rest;
 once in 8; the baseline is always valid and schedules 26 % at 16 hours each. No mode used a skill
 outside the gap data. Before the minimum-hours rule the agent scheduled 77 % at about 4 hours a
 skill, which was not a realistic plan.
+
+## Frontend
+
+- Pages: home (upload by file or paste, recent resumes), profile (`/resumes/:id`: current role,
+  skills with evidence, next moves, best-fit roles) and role (`/resumes/:id/roles/:slug`: path
+  graph, gap, plan chat). Pages are static shells; the views are client components under
+  `Suspense`, as Next 16 with `cacheComponents` requires for `useParams` and `useSearchParams`.
+- Live updates: extraction and plan rows are re-fetched on each SSE `status` event, with polling
+  every 3 s if the stream fails. Reads retry twice, 4 s apart, on network or 5xx errors, which
+  covers a Render cold start.
+- Confidence: skill strength is strong at 0.85 or more, medium at 0.6, otherwise weak; clicking a
+  skill shows the resume line it came from. When the current role is not confident, the profile
+  offers the candidates and the choice is passed as `?from=`.
+- Plan chat: a thread of the latest plan and its parents for the target. Budget presets start a
+  plan; a message or a suggestion chip sends a revision. Rule-based plans and auto-deferred skills
+  are labelled.
