@@ -79,7 +79,7 @@
     "Amazon Web Services",
     "nginx",
     "PostgreSQL",
-    "!Argo CD",
+    "Argo CD",
     "GitLab CI|GitLab",
     "!GitOps",
     "VMware",

@@ -199,8 +199,8 @@ labels pinned to exact taxonomy labels (an `A|B` entry accepts duplicates such a
 
 | Mode    | Precision | Recall | F1     | p50   |
 | ------- | --------- | ------ | ------ | ----- |
-| keyword | 91.1 %    | 89.1 % | 90.1 % | 1 ms  |
-| llm     | 96.6 %    | 81.2 % | 88.2 % | 1.0 s |
+| keyword | 91.1 %    | 88.5 % | 89.8 % | 1 ms  |
+| llm     | 96.6 %    | 81.3 % | 88.3 % | 1.0 s |
 | hybrid  | 89.7 %    | 94.2 % | 91.9 % | 1.2 s |
 
 LLM: Groq `openai/gpt-oss-20b`, about 1,300 tokens a resume. The LLM alone is the most precise but
@@ -223,7 +223,8 @@ transient, and `section` is a free string normalised in code instead of an enum.
 The first run showed the taxonomy had only 80.8 % of the gold skills: Grafana, Redux, Mockito,
 GitHub Actions, dbt, Databricks and JMeter exist in Wikidata but have no Stack Overflow tag there,
 so the Wikidata query missed them. Adding Stack Overflow tags raised coverage to 90.7 % and
-end-to-end recall from 72.2 % to 81.3 %, without touching the extractor.
+end-to-end recall from 72.2 % to 81.3 %, without touching the extractor. Fetching every tag's
+excerpt (2026-12-08) added Argo CD among others: coverage 92.7 %, hybrid end-to-end recall 87.3 %.
 
 ### Stack Overflow tags
 
