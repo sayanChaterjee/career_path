@@ -7,7 +7,8 @@ import type { Logger } from "pino";
 import type { Env } from "./config/env";
 import { errorHandler, notFound } from "./lib/errors";
 import { internalOnly } from "./lib/internal";
-import { ownerSession, sameOrigin } from "./lib/owner";
+import { requireUser, sameOrigin } from "./lib/owner";
+import { authRouter, type AuthDeps } from "./modules/auth/auth.router";
 import { resumeCareerRouter, rolesRouter } from "./modules/career/career.router";
 import type { CareerService } from "./modules/career/career.service";
 import { healthRouter } from "./modules/health/health.router";
@@ -22,9 +23,10 @@ export interface AppDeps {
   resumes?: ResumesRouterDeps;
   career?: CareerService;
   plans?: PlansRouterDeps;
+  auth?: AuthDeps;
 }
 
-export function createApp({ env, logger, probes, resumes, career, plans }: AppDeps): Express {
+export function createApp({ env, logger, probes, resumes, career, plans, auth }: AppDeps): Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -40,16 +42,23 @@ export function createApp({ env, logger, probes, resumes, career, plans }: AppDe
         return id;
       },
       autoLogging: { ignore: (req) => req.url?.startsWith("/health") ?? false },
+      serializers: {
+        req: (req: { url?: string }) => ({ ...req, url: req.url?.split("?")[0] }),
+      },
     }),
   );
   app.use(internalOnly(env.INTERNAL_API_KEY));
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
+
+  const secure = env.NODE_ENV === "production";
+  const guard = requireUser(auth?.repo.findSession, secure);
+  if (auth) app.use("/auth", sameOrigin(env.WEB_ORIGIN), authRouter(auth, guard, secure));
   if (resumes) {
     app.use(
       "/resumes",
       sameOrigin(env.WEB_ORIGIN),
-      ownerSession({ secure: env.NODE_ENV === "production" }),
+      guard,
       resumesRouter(resumes),
       ...(career ? [resumeCareerRouter(career, resumes.repo)] : []),
       ...(plans ? [plansRouter(plans)] : []),
@@ -58,7 +67,8 @@ export function createApp({ env, logger, probes, resumes, career, plans }: AppDe
 
   app.use(express.json({ limit: "100kb" }));
 
-  app.use(healthRouter(probes, env.ROLE));
+  app.use(healthRouter(probes, env.ROLE, guard));
+  if (career) app.use(["/roles", "/paths"], guard);
   if (career) app.use(rolesRouter(career));
 
   app.use(notFound);

@@ -17,6 +17,7 @@ scanned PDFs, payments.
 | ------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Frontend vs backend | Next.js is frontend only; Express API is separate              | BullMQ workers need a long-running process; clear API boundary                                 |
 | Same-origin proxy   | Next.js `rewrites` `/api/*` → API                              | Auth cookie stays first-party; no CORS                                                         |
+| Auth                | Google OAuth (code + PKCE) in the API; opaque DB sessions      | No password storage; sessions revocable at once; no JWT to leak or expire late                 |
 | Worker deployment   | One codebase, `ROLE=api\|worker\|all`                          | Free hosting has no separate worker; split is a deploy choice                                  |
 | Queue               | BullMQ on Redis, not RabbitMQ                                  | Need retries, backoff, rate limit, dedupe and job status; Redis is already there for the cache |
 | Redis instances     | Queue: AOF, `noeviction`. Cache: `allkeys-lru`, no persistence | BullMQ must never lose keys to eviction; the cache must evict                                  |
@@ -380,3 +381,28 @@ skill, which was not a realistic plan.
 - Plan chat: a thread of the latest plan and its parents for the target. Budget presets start a
   plan; a message or a suggestion chip sends a revision. Rule-based plans and auto-deferred skills
   are labelled.
+
+## Authentication
+
+- Required for everything. Only `/health/live` (the host's health check) and the sign-in routes
+  answer without a session; every other route answers `401`. Another user's resume or plan answers
+  `404`, so ids reveal nothing.
+- Flow: `/auth/google` puts a random state, PKCE verifier and nonce in a 10-minute HttpOnly cookie
+  and redirects to Google with the S256 challenge. The callback compares the state in constant
+  time, exchanges the code with the verifier, and verifies the ID token against Google's keys
+  (issuer, audience, expiry, nonce, RS256). The email must be verified, and on the allowlist when
+  `AUTH_ALLOWED_EMAILS` is set. The return path must be a same-site path, so the flow cannot
+  redirect off site.
+- Sessions: a 32-byte random token in an HttpOnly, Secure, SameSite=Lax `__Host-` cookie; only its
+  SHA-256 is stored, so a database leak gives no working sessions. They last `SESSION_DAYS` (14)
+  and are swept by the cleanup job; sign-out deletes the row. Responses behind a session are
+  `Cache-Control: private, no-store`.
+- Ownership: rows keep `owner_hash`, now `sha256("user:" + user id)`, so the resume and plan code
+  did not change. Resumes uploaded before sign-in existed belong to no account and expire.
+- Deleting the account removes the user, its sessions, resumes, extracted skills and plans in one
+  transaction.
+- Defence in depth: the API is reachable only through the web proxy (internal key); POST and
+  DELETE need the web origin; sign-in attempts are rate-limited by IP; request logs drop query
+  strings and redact cookies and `Set-Cookie`.
+- The web proxy sends pages without a session cookie to `/signin`; this is only for the user
+  experience, since the API checks every request. A 401 in the browser also leads to `/signin`.

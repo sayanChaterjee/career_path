@@ -15,7 +15,6 @@ import {
 } from "@careerpath/contracts";
 import type { DbHandle } from "@careerpath/db";
 import { createApp } from "../src/app";
-import { hashOwnerToken, OWNER_COOKIE } from "../src/lib/owner";
 import { createCareerRepository } from "../src/modules/career/career.repository";
 import { createCareerService } from "../src/modules/career/career.service";
 import { createPlanRepository } from "../src/modules/plans/plans.repository";
@@ -24,11 +23,14 @@ import { noopTracer } from "../src/modules/plans/tracer";
 import { createPlanProcessor } from "../src/worker/plan";
 import { createResumeRepository } from "../src/modules/resumes/resumes.repository";
 import { createResumeService } from "../src/modules/resumes/resumes.service";
+import { testAuth } from "./helpers/auth";
 import { apiTestDb, hasTestDb, seedSkills } from "./helpers/db";
 
 const ORIGIN = "http://localhost:3100";
-const TOKEN = "a".repeat(43);
-const COOKIE = `${OWNER_COOKIE}=${TOKEN}`;
+const { auth, signIn } = testAuth();
+const owner = signIn();
+const COOKIE = owner.cookie;
+const STRANGER = signIn().cookie;
 
 describe.skipIf(!hasTestDb)("career API", () => {
   let handle: DbHandle;
@@ -126,7 +128,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
     const repo = createResumeRepository(handle.db);
     const insert = async (sha: string) =>
       (await repo.insert({
-        ownerHash: hashOwnerToken(TOKEN),
+        ownerHash: owner.ownerHash,
         sourceType: "text",
         sha256: sha,
         sizeBytes: 10,
@@ -152,6 +154,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
     app = createApp({
       env: { ROLE: "api", WEB_ORIGIN: ORIGIN, NODE_ENV: "test" },
       logger: pino({ level: "silent" }),
+      auth,
       probes: { postgres: async () => 1, redisQueue: async () => 1, redisCache: async () => 1 },
       resumes: {
         service: createResumeService({
@@ -212,12 +215,21 @@ describe.skipIf(!hasTestDb)("career API", () => {
     expect(rows.ancestors).toEqual([{ skillId: skill.get("MySQL"), ancestorId: skill.get("SQL") }]);
   });
 
+  it("keeps the role catalogue and paths behind sign-in", async () => {
+    await request(app).get("/roles").expect(401);
+    await request(app).get("/roles/backend-developer").expect(401);
+    await request(app).get("/paths?from=junior-developer&to=software-architect").expect(401);
+    await request(app).get(`/resumes/${resumeId}/gap?role=backend-developer`).expect(401);
+  });
+
   it("lists roles and shows a role's grouped requirements, practices and next moves", async () => {
-    const list = RoleList.parse((await request(app).get("/roles").expect(200)).body);
+    const list = RoleList.parse(
+      (await request(app).get("/roles").set("Cookie", COOKIE).expect(200)).body,
+    );
     expect(list.items.map((r) => r.slug)).toContain("backend-developer");
 
     const detail = RoleDetail.parse(
-      (await request(app).get("/roles/backend-developer").expect(200)).body,
+      (await request(app).get("/roles/backend-developer").set("Cookie", COOKIE).expect(200)).body,
     );
     expect(detail.requirements.map((r) => r.label)).toEqual([
       "SQL",
@@ -228,14 +240,18 @@ describe.skipIf(!hasTestDb)("career API", () => {
     expect(detail.practices.map((p) => p.label)).toEqual(["debug software"]);
     expect(detail.next.map((n) => n.slug)).toEqual(["software-architect", "devops-engineer"]);
 
-    await request(app).get("/roles/nope").expect(404);
-    await request(app).get("/roles/Bad%20Slug").expect(404);
+    await request(app).get("/roles/nope").set("Cookie", COOKIE).expect(404);
+    await request(app).get("/roles/Bad%20Slug").set("Cookie", COOKIE).expect(404);
   });
 
   it("returns ranked paths between two roles", async () => {
     const body = PathList.parse(
-      (await request(app).get("/paths?from=junior-developer&to=software-architect").expect(200))
-        .body,
+      (
+        await request(app)
+          .get("/paths?from=junior-developer&to=software-architect")
+          .set("Cookie", COOKIE)
+          .expect(200)
+      ).body,
     );
     expect(body.items).toHaveLength(3);
     expect(body.items[0]!.steps.map((s) => s.slug)).toEqual([
@@ -244,7 +260,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
       "software-architect",
     ]);
     expect(body.items[0]!.likelihood).toBe(0.64);
-    await request(app).get("/paths?from=junior-developer").expect(400);
+    await request(app).get("/paths?from=junior-developer").set("Cookie", COOKIE).expect(400);
   });
 
   it("computes a resume's gap: substitutes, broader skills and transferable credit", async () => {
@@ -356,7 +372,8 @@ describe.skipIf(!hasTestDb)("career API", () => {
   });
 
   it("hides other people's resumes and refuses unfinished ones", async () => {
-    await request(app).get(`/resumes/${resumeId}/fit`).expect(404);
+    await request(app).get(`/resumes/${resumeId}/fit`).set("Cookie", STRANGER).expect(404);
+    await request(app).get(`/resumes/${resumeId}/fit`).expect(401);
     await request(app).get(`/resumes/not-a-uuid/fit`).set("Cookie", COOKIE).expect(404);
     const pending = await request(app)
       .get(`/resumes/${pendingId}/fit`)
@@ -423,7 +440,10 @@ describe.skipIf(!hasTestDb)("career API", () => {
       .expect(200);
     expect(events.text).toContain('"status":"succeeded"');
 
-    await request(app).get(`/resumes/${resumeId}/plans/${accepted.id}`).expect(404);
+    await request(app)
+      .get(`/resumes/${resumeId}/plans/${accepted.id}`)
+      .set("Cookie", STRANGER)
+      .expect(404);
     expect(await process(job as never)).toEqual({ status: "skipped" });
 
     const revise = (planId: string, body: object) =>
@@ -470,6 +490,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
     await request(app)
       .post(`/resumes/${resumeId}/plans/${accepted.id}/revise`)
       .set("Origin", ORIGIN)
+      .set("Cookie", STRANGER)
       .send({ message: "x" })
       .expect(404);
   });

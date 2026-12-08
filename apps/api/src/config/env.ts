@@ -57,6 +57,18 @@ const EnvSchema = z
     LANGFUSE_SECRET_KEY: optional(z.string()),
     LANGFUSE_HOST: z.url().default("https://cloud.langfuse.com"),
     RESUME_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+    GOOGLE_CLIENT_ID: optional(z.string().min(10)),
+    GOOGLE_CLIENT_SECRET: optional(z.string().min(10)),
+    AUTH_ALLOWED_EMAILS: optional(
+      z.string().transform((v) =>
+        v
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ),
+    SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+    SIGN_INS_PER_HOUR: z.coerce.number().int().positive().default(30),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.ROLE === "worker" || env.INTERNAL_API_KEY, {
     path: ["INTERNAL_API_KEY"],

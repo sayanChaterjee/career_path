@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 import { HealthResponse } from "@careerpath/contracts";
 import { createApp } from "../src/app";
 import type { HealthProbes } from "../src/modules/health/health.service";
+import { testAuth } from "./helpers/auth";
+
+const { auth, signIn } = testAuth();
+const { cookie } = signIn();
 
 const ok = () => Promise.resolve("PONG");
 const fail = () => Promise.reject(new Error("connection refused"));
@@ -14,12 +18,13 @@ function appWith(probes: Partial<HealthProbes> = {}) {
     env: { ROLE: "all", WEB_ORIGIN: "http://localhost:3100" },
     logger: pino({ level: "silent" }),
     probes: { postgres: ok, redisQueue: ok, redisCache: ok, ...probes },
+    auth,
   });
 }
 
 describe("GET /health", () => {
   it("returns 200 and a valid body when every dependency is up", async () => {
-    const res = await request(appWith()).get("/health");
+    const res = await request(appWith()).get("/health").set("Cookie", cookie);
     expect(res.status).toBe(200);
     const body = HealthResponse.parse(res.body);
     expect(body.status).toBe("ok");
@@ -27,7 +32,9 @@ describe("GET /health", () => {
   });
 
   it("returns 503 and names the failing dependency", async () => {
-    const res = await request(appWith({ redisCache: fail })).get("/health");
+    const res = await request(appWith({ redisCache: fail }))
+      .get("/health")
+      .set("Cookie", cookie);
     expect(res.status).toBe(503);
     const body = HealthResponse.parse(res.body);
     expect(body.status).toBe("degraded");
@@ -36,10 +43,28 @@ describe("GET /health", () => {
   });
 
   it("times out a dependency that never answers", async () => {
-    const res = await request(appWith({ postgres: hang })).get("/health");
+    const res = await request(appWith({ postgres: hang }))
+      .get("/health")
+      .set("Cookie", cookie);
     expect(res.status).toBe(503);
     expect(res.body.checks.postgres.error).toMatch(/timed out/);
   }, 5_000);
+});
+
+describe("GET /health without a session", () => {
+  it("answers 401 and does not run the probes", async () => {
+    let probed = false;
+    const res = await request(
+      appWith({
+        postgres: () => {
+          probed = true;
+          return ok();
+        },
+      }),
+    ).get("/health");
+    expect(res.status).toBe(401);
+    expect(probed).toBe(false);
+  });
 });
 
 describe("GET /health/live", () => {

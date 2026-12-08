@@ -19,6 +19,7 @@ import { createResumeService } from "../src/modules/resumes/resumes.service";
 import { createExtractionProcessor } from "../src/worker/extraction";
 import { systemProcessor } from "../src/worker/index";
 import { SWEEP_JOB, type ExtractionJob, type PingJob } from "../src/worker/queues";
+import { testAuth } from "./helpers/auth";
 import { apiTestDb, hasTestDb, seedSkills } from "./helpers/db";
 import { minimalPdf } from "./helpers/pdf";
 
@@ -48,6 +49,8 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
     },
   };
   let app: ReturnType<typeof createApp>;
+  const { auth, signIn } = testAuth();
+  const signedIn = () => request.agent(app).set("Cookie", signIn().cookie);
   let process: ReturnType<typeof createExtractionProcessor>;
 
   beforeAll(async () => {
@@ -76,6 +79,7 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
       env: { ROLE: "all", WEB_ORIGIN: ORIGIN, NODE_ENV: "test" },
       logger: pino({ level: "silent" }),
       probes: { postgres: async () => 1, redisQueue: async () => 1, redisCache: async () => 1 },
+      auth,
       resumes: {
         service,
         repo,
@@ -119,18 +123,18 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
     } as unknown as Job<ExtractionJob>;
   }
 
-  async function upload(agent = request.agent(app), body: object = { text: resumeText }) {
+  async function upload(agent = signedIn(), body: object = { text: resumeText }) {
     const res = await agent.post("/resumes").set("Origin", ORIGIN).send(body);
     return { agent, res };
   }
 
-  it("accepts pasted text, sets an owner cookie and queues one job", async () => {
+  it("accepts pasted text from a signed-in user and queues one job", async () => {
     const { res } = await upload();
     expect(res.status).toBe(202);
     const body = ResumeCreated.parse(res.body);
     expect(body).toMatchObject({ status: "queued", duplicate: false });
     expect(res.headers.location).toBe(`/api/resumes/${body.id}`);
-    expect(String(res.headers["set-cookie"])).toMatch(/cp_owner=.+HttpOnly.*SameSite=Lax/i);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(enqueued).toEqual([body.id]);
   });
 
@@ -164,9 +168,25 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
     expect(enqueued).toHaveLength(1);
   });
 
+  it("refuses requests without a valid session", async () => {
+    const { res } = await upload();
+    for (const cookie of [undefined, "cp_session=forged", `cp_session=${"x".repeat(43)}`]) {
+      const anon = request(app).get(`/resumes/${res.body.id}`);
+      if (cookie) anon.set("Cookie", cookie);
+      const answer = await anon;
+      expect(answer.status).toBe(401);
+      expect(answer.body.error.code).toBe("unauthenticated");
+    }
+    expect((await request(app).get("/resumes")).status).toBe(401);
+    expect((await request(app).get(`/resumes/${res.body.id}/events`)).status).toBe(401);
+    expect(
+      (await request(app).post("/resumes").set("Origin", ORIGIN).send({ text: resumeText })).status,
+    ).toBe(401);
+  });
+
   it("hides one owner's resumes from another", async () => {
     const { res } = await upload();
-    const stranger = request.agent(app);
+    const stranger = signedIn();
     expect((await stranger.get(`/resumes/${res.body.id}`)).status).toBe(404);
     expect((await stranger.delete(`/resumes/${res.body.id}`).set("Origin", ORIGIN)).status).toBe(
       404,
@@ -176,7 +196,7 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
   });
 
   it("parses an uploaded PDF", async () => {
-    const agent = request.agent(app);
+    const agent = signedIn();
     const pdf = minimalPdf(resumeText.split("\n"));
     const res = await agent.post("/resumes").set("Origin", ORIGIN).attach("file", pdf, "cv.pdf");
     expect(res.status).toBe(202);
@@ -187,7 +207,7 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
   });
 
   it("rejects unsupported, oversized, short and cross-site uploads", async () => {
-    const agent = request.agent(app);
+    const agent = signedIn();
     const zip = Buffer.concat([
       Buffer.from([0x50, 0x4b, 0x03, 0x04]),
       Buffer.from("xl/workbook.xml"),
@@ -220,7 +240,7 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
   });
 
   it("fails a PDF with no text with a clear reason, and lets the user retry", async () => {
-    const agent = request.agent(app);
+    const agent = signedIn();
     const empty = minimalPdf([]);
     const res = await agent
       .post("/resumes")
@@ -239,9 +259,9 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
   });
 
   it("streams status changes over SSE until the resume is done", async () => {
-    const { res } = await upload();
+    const { cookie } = signIn();
+    const { res } = await upload(request.agent(app).set("Cookie", cookie));
     const id = res.body.id;
-    const cookie = String(res.headers["set-cookie"]).split(";")[0]!;
     const server = app.listen(0);
     try {
       const port = (server.address() as AddressInfo).port;
@@ -289,8 +309,7 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
 
   it("re-queues resumes stuck in a non-final state, and only those", async () => {
     const stuck = (await upload()).res.body.id;
-    const fresh = (await upload(request.agent(app), { text: `${resumeText}\nAlso: Redis.` })).res
-      .body.id;
+    const fresh = (await upload(signedIn(), { text: `${resumeText}\nAlso: Redis.` })).res.body.id;
     await handle.pool.query(
       "update resumes set updated_at = now() - interval '1 hour' where id = $1",
       [stuck],

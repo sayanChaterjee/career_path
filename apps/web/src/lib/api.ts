@@ -11,11 +11,19 @@ export class ApiRequestError extends Error {
   }
 }
 
+export function toSignIn() {
+  if (typeof window === "undefined" || window.location.pathname === "/signin") return;
+  const here = window.location.pathname + window.location.search;
+  const next = here === "/" ? "" : `?next=${encodeURIComponent(here)}`;
+  window.location.href = new URL(`/signin${next}`, window.location.origin).href;
+}
+
 async function parse<T extends z.ZodType>(
   res: Response,
   schema: T,
   okStatuses: number[],
 ): Promise<z.infer<T>> {
+  if (res.status === 401) toSignIn();
   const json: unknown = await res.json().catch(() => null);
   if (res.ok || okStatuses.includes(res.status)) return schema.parse(json);
   const parsed = ApiError.safeParse(json);
@@ -55,11 +63,13 @@ export async function apiSend<T extends z.ZodType>(
 }
 
 export function retryable(err: unknown): boolean {
-  if (err instanceof ApiRequestError) return err.status >= 500 || err.code === "unreachable";
+  if (err instanceof ApiRequestError)
+    return err.status !== 401 && (err.status >= 500 || err.code === "unreachable");
   return !(err instanceof Error && err.name === "AbortError");
 }
 
 export function errorMessage(err: unknown): string {
+  if (err instanceof ApiRequestError && err.status === 401) return "Signing you in again…";
   if (err instanceof ApiRequestError) return err.message;
   if (err instanceof Error && err.name === "ZodError")
     return "The server sent an answer this page does not understand. Try reloading.";

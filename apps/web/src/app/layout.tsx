@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { Suspense } from "react";
+import { UserMenu } from "@/components/user-menu";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,12 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="font-semibold tracking-tight">
               Career<span className="text-indigo-600 dark:text-indigo-400">Path</span>
             </Link>
-            <Link
-              href="/"
-              className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-            >
-              New resume
-            </Link>
+            <Suspense>
+              <UserMenu />
+            </Suspense>
           </div>
         </header>
         {children}

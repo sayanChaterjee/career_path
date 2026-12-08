@@ -5,6 +5,10 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { loadEnv } from "../src/config/env";
 import { clientIp, internalOnly } from "../src/lib/internal";
+import { testAuth } from "./helpers/auth";
+
+const { auth, signIn } = testAuth();
+const { cookie } = signIn();
 
 const KEY = "k".repeat(40);
 const ok = () => Promise.resolve("PONG");
@@ -13,6 +17,7 @@ const app = createApp({
   env: { ROLE: "all", WEB_ORIGIN: "http://localhost:3100", INTERNAL_API_KEY: KEY },
   logger: pino({ level: "silent" }),
   probes: { postgres: ok, redisQueue: ok, redisCache: ok },
+  auth,
 });
 
 describe("internal key", () => {
@@ -21,7 +26,8 @@ describe("internal key", () => {
     const res = await request(app).get("/health").expect(404);
     expect(res.body.error.code).toBe("not_found");
     await request(app).get("/health").set("x-internal-key", "wrong").expect(404);
-    await request(app).get("/health").set("x-internal-key", KEY).expect(200);
+    await request(app).get("/health").set("x-internal-key", KEY).expect(401);
+    await request(app).get("/health").set("x-internal-key", KEY).set("Cookie", cookie).expect(200);
   });
 
   it("trusts the forwarded client IP only with the key", async () => {

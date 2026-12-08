@@ -7,6 +7,8 @@ import { createApp } from "./app";
 import { loadEnv } from "./config/env";
 import { clientIp } from "./lib/internal";
 import { createLogger } from "./lib/logger";
+import { createAuthRepository } from "./modules/auth/auth.repository";
+import { createGoogleClient } from "./modules/auth/google";
 import { rateLimit } from "./lib/rate-limit";
 import { createCacheRedis, createQueueRedis } from "./lib/redis";
 import { createCareerRepository } from "./modules/career/career.repository";
@@ -48,6 +50,7 @@ for (const [name, client] of [
 }
 
 const repo = createResumeRepository(database.db);
+const authRepo = createAuthRepository(database.db);
 const extractionQueue = new Queue<ExtractionJob | PlanJob>(QUEUES.extraction, {
   connection: queueRedis,
 });
@@ -122,6 +125,26 @@ if (env.ROLE === "api" || env.ROLE === "all") {
       }),
     },
     career,
+    auth: {
+      repo: authRepo,
+      google:
+        env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+          ? createGoogleClient({
+              clientId: env.GOOGLE_CLIENT_ID,
+              clientSecret: env.GOOGLE_CLIENT_SECRET,
+              redirectUri: `${env.WEB_ORIGIN}/api/auth/google/callback`,
+            })
+          : null,
+      allowedEmails: env.AUTH_ALLOWED_EMAILS?.length ? env.AUTH_ALLOWED_EMAILS : null,
+      sessionDays: env.SESSION_DAYS,
+      limiter: rateLimit({
+        redis: cacheRedis,
+        prefix: "signin",
+        limit: env.SIGN_INS_PER_HOUR,
+        windowSeconds: 3600,
+        key: (req, res) => clientIp(req, res),
+      }),
+    },
     plans: {
       service: createPlanService({
         plans: planRepo,
@@ -141,6 +164,8 @@ if (env.ROLE === "api" || env.ROLE === "all") {
       }),
     },
   });
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)
+    logger.warn("Google sign-in is not configured; every data route will answer 401");
   server = app.listen(env.PORT, () => logger.info({ port: env.PORT }, "api listening"));
 }
 
@@ -152,6 +177,7 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
     models.length ? "extraction ready" : "no LLM configured, keyword extraction only",
   );
   workers = startWorkers({
+    sweepSessions: () => authRepo.deleteExpiredSessions(),
     env,
     logger,
     connection: queueRedis,

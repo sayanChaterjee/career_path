@@ -169,8 +169,9 @@ Results are in [docs/plan-eval.md](docs/plan-eval.md).
 
 ## Web app
 
-`apps/web` has three screens:
+`apps/web` has these screens, all behind Google sign-in:
 
+- **Sign in** (`/signin`): Continue with Google.
 - **Home**: upload a file or paste text, and see your recent resumes.
 - **Profile** (`/resumes/:id`): live progress while the resume is processed, then your current role
   (with a picker when the guess is unsure), seniority, skills with the resume line behind each,
@@ -178,6 +179,7 @@ Results are in [docs/plan-eval.md](docs/plan-eval.md).
 - **Role** (`/resumes/:id/roles/:slug`): the routes from your role as a graph, the skill gap, and the
   learning plan as a chat: the agent's steps stream in while it works, and each message you send
   produces a new checked version of the plan.
+- **Account** (`/account`): sign out, or delete the account with every resume and plan.
 
 Skill dots read strong (≥ 0.85), medium (≥ 0.6) or weak. They are display thresholds on the
 extraction confidence, not calibrated probabilities.
@@ -188,6 +190,11 @@ extraction confidence, not calibrated probabilities.
 | ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/health/live`                      | Liveness: the process is up (never touches dependencies)                                                                                                                            |
 | GET    | `/health`                           | Readiness: Postgres and both Redis; `503` if any are down                                                                                                                           |
+| GET    | `/auth/google?next=`                | Start Google sign-in (PKCE, state and nonce in a 10-minute HttpOnly cookie)                                                                                                         |
+| GET    | `/auth/google/callback`             | Google returns here; checks state, verifies the ID token and sets the session cookie                                                                                                |
+| GET    | `/auth/me`                          | The signed-in user                                                                                                                                                                  |
+| POST   | `/auth/logout`                      | End the session                                                                                                                                                                     |
+| DELETE | `/auth/me`                          | Delete the account, its sessions, resumes and plans                                                                                                                                 |
 | POST   | `/resumes`                          | Upload: multipart field `file` (PDF/DOCX/TXT, ≤ 2 MB) or JSON `{ "text" }`. `202` queued, `200` if already uploaded                                                                 |
 | GET    | `/resumes`                          | Your recent resumes                                                                                                                                                                 |
 | GET    | `/resumes/:id`                      | Status, skills with evidence, unmatched mentions, jobs                                                                                                                              |
@@ -207,8 +214,9 @@ extraction confidence, not calibrated probabilities.
 | GET    | `/roles/:slug`                      | A role's grouped requirements, expected practices and next moves                                                                                                                    |
 | GET    | `/paths?from=&to=`                  | Top 3 paths between two roles by transition strength                                                                                                                                |
 
-Through the web app these are under `/api/...`. Resumes belong to an anonymous, HttpOnly
-`cp_owner` cookie until accounts exist; another cookie gets `404`. Uploads are limited to 10 an
+Through the web app these are under `/api/...`. Everything except `/health/live` and the sign-in
+routes needs a session and answers `401` without one; another user's resume or plan answers
+`404`. Uploads are limited to 10 an
 hour and plans to 6 an hour (`PLANS_PER_HOUR`), and resumes are deleted after 30 days.
 
 Every error response has the shape `{ "error": { "code", "message", "requestId" } }`, and every
@@ -240,11 +248,18 @@ except `/health/live`, and refuses to start in production without one. Generate 
 | `GROQ_API_KEY`, `LLM_PROVIDERS=groq`         | LLM for extraction and plans            |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | optional: plan traces in Langfuse       |
 | `BULLMQ_DRAIN_DELAY_SECONDS=30`              | keeps Upstash under its monthly limit   |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | Google OAuth client (below)             |
+| `AUTH_ALLOWED_EMAILS`                        | optional: comma-separated allowlist     |
 
 | Vercel variable    | Value               |
 | ------------------ | ------------------- |
 | `API_INTERNAL_URL` | the Render URL      |
 | `INTERNAL_API_KEY` | the same shared key |
+
+Google sign-in: in Google Cloud Console create an OAuth client of type "Web application" with the
+redirect URIs `<web origin>/api/auth/google/callback` (the Vercel URL, and
+`http://localhost:3100` for local runs). Without the two Google variables the API still starts, but
+nobody can sign in, so every data route answers `401`.
 
 Load the taxonomy into Neon from a machine that has `data/raw` (it never goes through GitHub):
 

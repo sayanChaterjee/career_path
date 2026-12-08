@@ -21,7 +21,7 @@ export async function apiTestDb(): Promise<DbHandle> {
   const handle = createDb(url.toString(), { max: 4 });
   await runMigrations(handle.db);
   await handle.db.execute(
-    sql`truncate resumes, role_transitions, role_skills, skill_aliases, roles, skills, graph_versions restart identity cascade`,
+    sql`truncate users, resumes, role_transitions, role_skills, skill_aliases, roles, skills, graph_versions restart identity cascade`,
   );
   return handle;
 }

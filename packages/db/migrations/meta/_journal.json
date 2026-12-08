@@ -64,6 +64,13 @@
       "when": 1796731837620,
       "tag": "0008_plan_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796733661824,
+      "tag": "0009_auth",
+      "breakpoints": true
     }
   ]
 }

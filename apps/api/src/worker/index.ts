@@ -31,6 +31,7 @@ export interface WorkerDeps {
   pipeline: ExtractionProcessorDeps["pipeline"];
   requeue: (resumeId: string) => Promise<void>;
   plan?: Omit<PlanProcessorDeps, "logger">;
+  sweepSessions?: () => Promise<number>;
 }
 
 export type SystemResult = PingResult | { deleted: number } | { requeued: number };
@@ -39,6 +40,7 @@ export function systemProcessor(
   repo: ResumeRepository,
   requeue: (resumeId: string) => Promise<void>,
   log: Logger,
+  sweepSessions: () => Promise<number> = async () => 0,
 ) {
   return async (job: Job<PingJob, SystemResult>): Promise<SystemResult> => {
     if (job.name === "ping") {
@@ -51,6 +53,8 @@ export function systemProcessor(
     if (job.name === CLEANUP_JOB) {
       const deleted = await repo.deleteExpired();
       if (deleted > 0) log.info({ deleted }, "expired resumes deleted");
+      const sessions = await sweepSessions();
+      if (sessions > 0) log.info({ sessions }, "expired sessions deleted");
       return { deleted };
     }
     if (job.name === SWEEP_JOB) {
@@ -74,6 +78,7 @@ export function startWorkers({
   pipeline,
   requeue,
   plan,
+  sweepSessions,
 }: WorkerDeps): Worker[] {
   const log = logger.child({ component: "worker" });
   const common = {
@@ -82,7 +87,7 @@ export function startWorkers({
     stalledInterval: env.BULLMQ_STALLED_INTERVAL_MS,
   };
 
-  const system = new Worker(QUEUES.system, systemProcessor(repo, requeue, log), {
+  const system = new Worker(QUEUES.system, systemProcessor(repo, requeue, log, sweepSessions), {
     ...common,
     concurrency: 1,
   });
