@@ -4,7 +4,7 @@ import { baselinePlan } from "./baseline";
 import { buildScope, type PlanContext } from "./context";
 import { runAgent, runOneShot, type PlannerResult } from "./llm-planner";
 import type { Tracer } from "./tracer";
-import { validatePlan } from "./validate";
+import { autoDefer, validatePlan } from "./validate";
 
 export type PlanOutcome = {
   mode: PlanMode;
@@ -25,7 +25,14 @@ export type RunOptions = {
   onStep?: (step: string) => void;
 };
 
-const zero: PlanUsage = { llmCalls: 0, toolCalls: 0, repairs: 0, inputTokens: 0, outputTokens: 0 };
+const zero: PlanUsage = {
+  llmCalls: 0,
+  toolCalls: 0,
+  repairs: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  autoDeferred: 0,
+};
 
 const add = (a: PlanUsage, b: PlanUsage): PlanUsage => ({
   llmCalls: a.llmCalls + b.llmCalls,
@@ -33,6 +40,7 @@ const add = (a: PlanUsage, b: PlanUsage): PlanUsage => ({
   repairs: a.repairs + b.repairs,
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
+  autoDeferred: a.autoDeferred + b.autoDeferred,
 });
 
 export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise<PlanOutcome> {
@@ -88,6 +96,23 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
         degraded: false,
         body: result.body,
         issues: [],
+        usage,
+        firstTryValid: result.firstTryValid,
+        firstIssues: result.firstIssues,
+        attempts,
+      };
+    }
+    const salvaged =
+      mode === "agent" && result.draft ? autoDefer(result.draft, result.issues, ctx, scope) : null;
+    if (salvaged) {
+      const v = validatePlan(salvaged.draft, ctx, scope);
+      usage = { ...usage, autoDeferred: usage.autoDeferred + salvaged.deferred };
+      await trace.end({ accepted: true, autoDeferred: salvaged.deferred, issues: result.issues });
+      return {
+        mode,
+        degraded: false,
+        body: v.body!,
+        issues: result.issues,
         usage,
         firstTryValid: result.firstTryValid,
         firstIssues: result.firstIssues,

@@ -159,9 +159,11 @@ npm run eval:plans -- --write   # baseline vs one-shot vs agent on the eval resu
 A plan request (`target`, optional `from`, `weeks`, `hoursPerWeek`) is queued and built by the
 worker. In `agent` mode the model calls tools for the profile, the paths and each role's gap, then
 submits a plan; a validator rejects skills that are not in the gap data or already known, open
-essentials neither scheduled nor deferred, links, and plans over the time budget, and the model
-gets up to two repairs. If it still fails, or every model is down, the deterministic baseline plan
-is served, marked `degraded`. Each profile also gets a seniority level from its job dates and
+essentials neither scheduled nor deferred, skills given too few hours (6 for a missing skill, 3
+for a transferable one), links, and plans over the time budget, and the model gets up to two
+repairs. If the last draft only leaves essentials out or short of hours, they are deferred and the
+plan is accepted (counted in `usage.autoDeferred`). Otherwise, or if every model is down, the
+deterministic baseline plan is served, marked `degraded`. Each profile also gets a seniority level from its job dates and
 titles. Traces go to Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set.
 Results are in [docs/plan-eval.md](docs/plan-eval.md).
 

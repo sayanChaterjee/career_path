@@ -43,6 +43,7 @@ export const PlanUsage = z.object({
   repairs: z.number().int(),
   inputTokens: z.number().int(),
   outputTokens: z.number().int(),
+  autoDeferred: z.number().int().default(0),
 });
 export type PlanUsage = z.infer<typeof PlanUsage>;
 

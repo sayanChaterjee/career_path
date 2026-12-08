@@ -302,8 +302,8 @@ weight was chosen on the tuning split.
   one move), so next roles are ranked by the graph and readiness is shown beside each.
 - Paths: 94.4 % of journeys reachable within 4 moves (88.9 % before the O\*NET filter and the
   Backend moves to ML engineer, engineering manager, product manager and solutions engineer;
-  next-role accuracy was unchanged); personalised ranking gets the first step
-  right 56.3 % vs 50 % (one journey of 16).
+  next-role accuracy was unchanged); personalised ranking gets the first step right 56.3 % of
+  the time, the same as the graph alone, so it shows no measurable gain on 16 test journeys.
 - Weak points: histories mention 2-5 skills per role, so skill signals are thin; 25 of 63
   observed moves are not a direct transition in the graph (curated moves come from general knowledge, never from these
   histories, so the test stays fair); numbers move by a case or two between runs of the tuning.
@@ -325,9 +325,16 @@ planner; progress steps go to the row and out over SSE.
 - Validator: every scheduled skill must come from the gap data and not be known already; every open
   essential of the target is scheduled or deferred with a reason; the path is a chain of real moves
   (or a direct jump when no route exists); week numbers, week count and hours (10 % slack) fit the
-  budget; no links. Labels in the stored plan come from the database, not the model.
+  budget; no links. A week's hours are split evenly among its skills, and each skill needs at
+  least 6 hours in the plan if missing, 3 if transferable, or must be deferred. Labels in the
+  stored plan come from the database, not the model.
 - Repairs: rejected drafts go back with the issues, up to 2 times. A tool call the provider
   rejects (Groq `tool_use_failed`) is retried with a correction and counted as a repair.
+- Auto-defer: if the agent's last draft fails only because essentials are left out or have too
+  few hours, those skills are taken out of the weeks and deferred ("not covered by this plan"),
+  and the plan is accepted. The count is kept in `usage.autoDeferred` and the original issues in
+  `issues`, so the failure stays visible. Grounding errors (unknown or already known skills, bad
+  paths) are never salvaged.
 - Fallback: if the model fails or runs out of repairs, the deterministic baseline is served with
   `degraded: true`. Baseline: open essentials by importance (16 h missing, 8 h transferable),
   then important optional skills, packed into weeks; what does not fit is deferred.
@@ -342,8 +349,9 @@ its basis (experience, title or both).
 
 ### Evaluation (docs/plan-eval.md)
 
-8 eval resumes, Groq `gpt-oss-20b`, 8 weeks at 8 hours: the agent served a valid plan 87.5 % of
-the time (25 % on the first draft) and scheduled 77 % of open essentials; one-shot never passed
-validation (wrong JSON shape or essentials left out); the baseline is always valid but fits 26 %.
-No mode used a skill outside the gap data. Weak point: the validator checks hours, not whether a
-skill fits in them, so the agent's coverage is optimistic.
+8 eval resumes, Groq `gpt-oss-20b`, 8 weeks at 8 hours, with the minimum-hours rule: the agent
+served a valid plan every time (12.5 % on the first draft; auto-defer needed for 2 skills in all)
+and scheduled 49 % of open essentials at about 8 hours each, deferring the rest; one-shot passed
+once in 8; the baseline is always valid and schedules 26 % at 16 hours each. No mode used a skill
+outside the gap data. Before the minimum-hours rule the agent scheduled 77 % at about 4 hours a
+skill, which was not a realistic plan.

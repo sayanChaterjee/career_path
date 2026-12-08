@@ -8,7 +8,7 @@ import { buildScope, type PlanContext } from "../src/modules/plans/context";
 import { runAgent } from "../src/modules/plans/llm-planner";
 import { runPlanner } from "../src/modules/plans/runner";
 import { noopTracer } from "../src/modules/plans/tracer";
-import { validatePlan, type PlanDraft } from "../src/modules/plans/validate";
+import { autoDefer, validatePlan, type PlanDraft } from "../src/modules/plans/validate";
 import { failingModel } from "./helpers/llm";
 
 const now = new Date("2026-12-01");
@@ -215,6 +215,50 @@ describe("validatePlan", () => {
   });
 });
 
+describe("minimum hours and auto-defer", () => {
+  const squeezed = (): PlanDraft =>
+    draft({
+      weeks: [
+        { week: 1, title: "IaC and K8s", hours: 8, skillIds: [3, 2], tasks: ["Build"] },
+        { week: 2, title: "K8s and Linux", hours: 8, skillIds: [2, 5], tasks: ["Deploy"] },
+      ],
+    });
+
+  it("splits a week's hours across its skills and rejects a skill with too few", async () => {
+    const c = ctx();
+    const v = validatePlan(squeezed(), c, await buildScope(c));
+    expect(v.issues.map((i) => i.code)).toEqual(["too_few_hours"]);
+    expect(v.issues[0]!.message).toContain('("Linux") gets 4 hours; it needs at least 6');
+  });
+
+  it("drops under-hours skills and defers them with missing essentials, then accepts", async () => {
+    const c = ctx();
+    const scope = await buildScope(c);
+    const plan = draft({ weeks: squeezed().weeks.slice(0, 1) });
+    const issues = validatePlan(plan, c, scope).issues;
+    expect(new Set(issues.map((i) => i.code))).toEqual(
+      new Set(["too_few_hours", "missing_essential"]),
+    );
+    const fixed = autoDefer(plan, issues, c, scope)!;
+    expect(fixed.deferred).toBe(2);
+    expect(fixed.draft.weeks.map((w) => w.skillIds)).toEqual([[3]]);
+    expect(fixed.draft.deferred.map((d) => d.skillId)).toEqual([2, 5]);
+    expect(validatePlan(fixed.draft, c, scope).issues).toEqual([]);
+
+    const short = squeezed();
+    const salvaged = autoDefer(short, validatePlan(short, c, scope).issues, c, scope)!;
+    expect(salvaged.draft.weeks.flatMap((w) => w.skillIds)).toEqual([3, 2, 2]);
+    expect(salvaged.draft.deferred.map((d) => d.skillId)).toEqual([5]);
+  });
+
+  it("never salvages grounding errors", async () => {
+    const c = ctx();
+    const scope = await buildScope(c);
+    const bad = draft({ weeks: [{ week: 1, title: "x", hours: 8, skillIds: [99], tasks: ["t"] }] });
+    expect(autoDefer(bad, validatePlan(bad, c, scope).issues, c, scope)).toBeNull();
+  });
+});
+
 describe("baselinePlan", () => {
   it("schedules the most important open essentials within the budget and defers the rest", async () => {
     const c = ctx(2, 8);
@@ -387,6 +431,20 @@ describe("runPlanner", () => {
     expect(outcome).toMatchObject({ degraded: true, firstTryValid: false });
     expect(outcome.firstIssues.map((i) => i.code)).toEqual(["schema"]);
     expect(outcome.attempts).toEqual([]);
+  });
+
+  it("accepts the agent's last plan with missed essentials deferred instead of degrading", async () => {
+    const partial = draft({ weeks: draft().weeks.slice(0, 2) });
+    const { model } = scripted([[{ tool: "submit_plan", input: partial }]]);
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(outcome.degraded).toBe(false);
+    expect(outcome.usage).toMatchObject({ repairs: 3, autoDeferred: 1 });
+    expect(outcome.body.deferred.map((d) => d.label)).toEqual(["Linux"]);
+    expect(outcome.issues.map((i) => i.code)).toEqual(["missing_essential"]);
   });
 
   it("builds the baseline directly without any model", async () => {

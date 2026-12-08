@@ -20,6 +20,17 @@ export const PlanDraft = z.object({
 });
 export type PlanDraft = z.infer<typeof PlanDraft>;
 
+export const MIN_HOURS = { missing: 6, transferable: 3 };
+
+export function skillHours(weeks: PlanDraft["weeks"]): Map<number, number> {
+  const hours = new Map<number, number>();
+  for (const w of weeks) {
+    const ids = [...new Set(w.skillIds)];
+    for (const id of ids) hours.set(id, (hours.get(id) ?? 0) + w.hours / ids.length);
+  }
+  return hours;
+}
+
 const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|org|io|dev|net)\b/i;
 
 export type Validation = { issues: PlanIssue[]; body: PlanBody | null };
@@ -74,6 +85,17 @@ export function validatePlan(draft: PlanDraft, ctx: PlanContext, scope: Scope): 
     }
   });
 
+  for (const [id, hours] of skillHours(draft.weeks)) {
+    const info = scope.allowed.get(id);
+    if (!info || scope.known.has(id)) continue;
+    const min = info.transferable ? MIN_HOURS.transferable : MIN_HOURS.missing;
+    if (hours < min - 0.01)
+      issue(
+        "too_few_hours",
+        `skill ${id} ("${info.label}") gets ${Math.round(hours * 10) / 10} hours; it needs at least ${min} (${info.transferable ? "transferable" : "missing"}). Give it more hours or defer it`,
+      );
+  }
+
   const deferredIds = new Set<number>();
   for (const d of draft.deferred) {
     if (!scope.allowed.has(d.skillId))
@@ -113,4 +135,41 @@ export function validatePlan(draft: PlanDraft, ctx: PlanContext, scope: Scope): 
       deferred: draft.deferred.map((d) => ({ ...label(d.skillId), reason: d.reason.trim() })),
     },
   };
+}
+
+const SALVAGEABLE = new Set(["missing_essential", "too_few_hours"]);
+
+export function autoDefer(
+  draft: PlanDraft,
+  issues: PlanIssue[],
+  ctx: PlanContext,
+  scope: Scope,
+): { draft: PlanDraft; deferred: number } | null {
+  if (issues.length === 0 || !issues.every((i) => SALVAGEABLE.has(i.code))) return null;
+  const hours = skillHours(draft.weeks);
+  const short = new Set<number>();
+  for (const [id, h] of hours) {
+    const info = scope.allowed.get(id);
+    if (info && h < (info.transferable ? MIN_HOURS.transferable : MIN_HOURS.missing) - 0.01)
+      short.add(id);
+  }
+  const weeks = draft.weeks
+    .map((w) => ({ ...w, skillIds: w.skillIds.filter((id) => !short.has(id)) }))
+    .filter((w) => w.skillIds.length > 0)
+    .map((w, i) => ({ ...w, week: i + 1 }));
+  const deferred = [...draft.deferred];
+  const deferredIds = new Set(deferred.map((d) => d.skillId));
+  const scheduled = new Set(weeks.flatMap((w) => w.skillIds));
+  let added = 0;
+  for (const r of scope.required) {
+    if (r.options.some((id) => scheduled.has(id) || deferredIds.has(id))) continue;
+    const id = r.options[0]!;
+    deferred.push({ skillId: id, reason: "Not covered by this plan; plan it next." });
+    deferredIds.add(id);
+    added++;
+  }
+  const next = { ...draft, weeks, deferred };
+  return validatePlan(next, ctx, scope).issues.length === 0
+    ? { draft: next, deferred: added }
+    : null;
 }

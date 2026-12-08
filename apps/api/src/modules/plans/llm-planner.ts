@@ -35,6 +35,7 @@ export const RULES = `Rules for the plan:
 - Use only skillIds that appear as missing or transferable in get_gap results for roles on the path. Never schedule a skill the person already has or a requirement already met.
 - Every essential requirement of the target role that is missing or transferable must be scheduled in some week, or listed in deferred with a short reason (for example, it does not fit the time budget).
 - At most {weeks} weeks, numbered 1, 2, 3... At most {hours} hours in any week.
+- A week's hours are split evenly among its skillIds. Each missing skill needs at least 6 hours in total across the plan, each transferable skill at least 3; defer what does not fit rather than squeezing it in.
 - Order: transferable skills and the most important essentials first; build on what the person already knows.
 - Each week: 1-3 skillIds and 1-3 concrete practice tasks (build, configure, write, measure). No links, websites, course or book names.
 - path: role slugs from the start role to the target, following one of the paths from get_paths.
@@ -117,6 +118,7 @@ const emptyUsage = (): Counter => ({
   repairs: 0,
   inputTokens: 0,
   outputTokens: 0,
+  autoDeferred: 0,
 });
 
 export async function runAgent(

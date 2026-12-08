@@ -17,7 +17,7 @@ export type PlanContext = {
 };
 
 export type Scope = {
-  allowed: Map<number, { label: string; role: string }>;
+  allowed: Map<number, { label: string; role: string; transferable: boolean }>;
   known: Set<number>;
   required: { key: string; label: string; options: number[]; importance: number }[];
 };
@@ -67,7 +67,12 @@ export async function buildScope(ctx: PlanContext): Promise<Scope> {
     for (const item of gap.items) {
       for (const o of item.options) {
         if (item.status === "met") known.add(o.skillId);
-        else if (!allowed.has(o.skillId)) allowed.set(o.skillId, { label: o.label, role: slug });
+        else if (!allowed.has(o.skillId))
+          allowed.set(o.skillId, {
+            label: o.label,
+            role: slug,
+            transferable: item.status === "transferable",
+          });
       }
     }
   }
