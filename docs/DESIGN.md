@@ -55,7 +55,7 @@ with personal data removed before any LLM call.
 | 4 Agent             | Tool loop, plan validator, Langfuse; 3-way eval; seniority level per profile      | **Done** (2026-12-07) |
 | 5 Frontend          | Upload, profile, role (gap + path graph), plan chat                               | **Done** (2026-12-08) |
 | 6 Hardening         | k6, integration tests, security pass                                              | **Done** (2026-12-08) |
-| 7 Results           | README results table, resume bullets from measured numbers                        |                       |
+| 7 Results           | README results table, resume bullets from measured numbers                        | **Done** (2026-12-09) |
 
 ### Phase 0 notes
 
@@ -333,6 +333,8 @@ planner; progress steps go to the row and out over SSE.
   stored plan come from the database, not the model.
 - Repairs: rejected drafts go back with the issues, up to 2 times. A tool call the provider
   rejects (Groq `tool_use_failed`) is retried with a correction and counted as a repair.
+- Rate limits: a 429 waits for the time the provider names (up to 30 s, 3 times). Both checks
+  unwrap the AI SDK's `RetryError`, which is what reaches the caller after the SDK's own retry.
 - Auto-defer: if the agent's last draft fails only because essentials are left out or have too
   few hours, those skills are taken out of the weeks and deferred ("not covered by this plan"),
   and the plan is accepted. The count is kept in `usage.autoDeferred` and the original issues in

@@ -4,9 +4,25 @@ Turns a resume into a list of **evidenced** skills, compares it with a target ro
 shortest realistic route there: a small, open, measured version of what skills-intelligence
 platforms sell to IT services firms.
 
-> Status: **Phase 1 (data and taxonomy) done.** Next: Phase 2, resume extraction. See
-> [docs/DESIGN.md](docs/DESIGN.md) for the design and the phase plan, and
-> [docs/taxonomy-review.md](docs/taxonomy-review.md) for every role's skills and career moves.
+Live at <https://career-path-eight-eta.vercel.app> (Google sign-in; access is by invitation while
+the Google app is in testing). Design and phase plan: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Results
+
+Every number comes from a script in this repo; the reports it writes are linked. Samples are small
+(8 fictional resumes, 40 anonymised career histories), so read them as evidence for the design
+choices, not as benchmarks.
+
+| Area               | Result                                                                                                             | Compared with                                                     | Report                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------ |
+| Skill extraction   | Hybrid (LLM + keyword) F1 **91.9 %** (precision 89.7 %, recall 94.2 %), 0 % unsupported evidence quotes            | Keyword only 89.8 %, LLM only 88.3 %                              | [extraction-eval](docs/extraction-eval.md) |
+| Taxonomy           | 19,339 skills, 113,421 aliases from ESCO, O\*NET, Wikidata and Stack Overflow; covers 92.7 % of gold skills        | ESCO alone misses common tools (measured in DESIGN)               | [taxonomy-review](docs/taxonomy-review.md) |
+| Current role       | Right role in the top 3 for **80.7 %** of held-out titles; asks the user when unsure                               | Title only 76.1 %, skills only 30.7 %                             | [career-eval](docs/career-eval.md)         |
+| Next role          | Actual next move in the top 3 for **36.4 %** of held-out moves (transition strength × readiness, as the app ranks) | Jaccard skill similarity 21.2 %; transition strength alone 39.4 % | [career-eval](docs/career-eval.md)         |
+| Career paths       | Real journey in the top 3 paths for 56.3 %; path query p95 **5.7 ms** (recursive CTE, 2,070 role pairs)            | Personalising by skill gap gave no measurable gain                | [career-eval](docs/career-eval.md)         |
+| Learning plans     | Tool-calling agent with a validator: **8/8** valid plans, 49 % of open essentials scheduled, 0 grounding errors    | One-shot prompt 1/8 valid; rule-based baseline schedules 26 %     | [plan-eval](docs/plan-eval.md)             |
+| API under load     | **400 reads/s at 25 ms p95**, up to ~666/s, 0 failed requests; mixed load with uploads and plans, 0 failures       | 789 ms p95 at 400/s before the profiled fix (+70 % capacity)      | [load-test](docs/load-test.md)             |
+| Tests and security | 199 tests (unit and integration on a real Postgres); every route checked for 401 and 404; no secrets in history    | 2 access-control and resource gaps found and fixed                | [DESIGN](docs/DESIGN.md#hardening-phase-6) |
 
 ## Stack
 
