@@ -13,6 +13,8 @@ import { z } from "zod";
 import type { Env } from "../../../config/env";
 import { ExtractionError } from "./parse";
 
+export const MAX_OUTPUT_TOKENS = 8192;
+
 export const SECTIONS = [
   "summary",
   "skills",
@@ -179,6 +181,7 @@ export async function extractWithLlm(
           prompt: buildPrompt(text),
           output: Output.object({ schema: LlmExtraction }),
           temperature: 0,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
           maxRetries: 1,
           timeout: timeoutMs,
           providerOptions: {

@@ -10,7 +10,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import type { Gap, PlanIssue, PlanUsage } from "@careerpath/contracts";
-import type { LlmCandidate } from "../resumes/extraction/llm";
+import { MAX_OUTPUT_TOKENS, type LlmCandidate } from "../resumes/extraction/llm";
 import { pathRoles, type PlanContext, type Scope } from "./context";
 import type { Trace } from "./tracer";
 import { PlanDraft, validatePlan, type Validation } from "./validate";
@@ -234,6 +234,7 @@ export async function runAgent(
           tools,
           toolChoice: "required",
           temperature: 0,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
           maxRetries: 1,
           timeout: timeoutMs,
           providerOptions: providerOptions(candidate),
@@ -390,6 +391,7 @@ export async function runOneShot(
         prompt: `<data>\n${JSON.stringify(data)}\n</data>\n\nBuild a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward "${ctx.target.slug}".${revisionNote(ctx)}`,
         output: Output.object({ schema: PlanDraft }),
         temperature: 0,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
         maxRetries: 1,
         timeout: timeoutMs,
         providerOptions: providerOptions(candidate),
