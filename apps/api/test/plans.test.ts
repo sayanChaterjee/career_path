@@ -1,4 +1,4 @@
-import { APICallError } from "ai";
+import { APICallError, RetryError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import type { Gap, GapItem, RoleSummary } from "@careerpath/contracts";
@@ -381,6 +381,36 @@ describe("runAgent", () => {
     expect(result.usage).toMatchObject({ llmCalls: 2, repairs: 1 });
   });
 
+  it("also recovers when the SDK wraps the rejected tool call after its own retry", async () => {
+    const c = ctx();
+    const inner = scripted([[{ tool: "submit_plan", input: draft() }]]);
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      modelId: "mock-wrapped-slip",
+      doGenerate: async (options) => {
+        if (calls++ < 2)
+          throw new APICallError({
+            message: "Tool call validation failed",
+            url: "http://mock",
+            requestBodyValues: {},
+            statusCode: 400,
+            responseBody: '{"error":{"code":"tool_use_failed","failed_generation":"submit_plan"}}',
+            isRetryable: true,
+          });
+        return inner.model.doGenerate(options);
+      },
+    });
+    const result = await runAgent(
+      c,
+      await buildScope(c),
+      candidate(model),
+      noopTracer.trace("t", {}),
+    );
+    expect(calls).toBe(3);
+    expect(result.issues).toEqual([]);
+    expect(result.usage).toMatchObject({ repairs: 1 });
+  }, 15_000);
+
   it("refuses gaps for roles off the path", async () => {
     const c = ctx();
     const { model, seen } = scripted([
@@ -517,6 +547,12 @@ describe("rate limits", () => {
     expect(rateLimitWait(limited("Please try again in 194.999999ms."))).toBeCloseTo(195, 0);
     expect(rateLimitWait(limited("Please try again in 1m2.5s."))).toBe(62_500);
     expect(rateLimitWait(new Error("boom"))).toBeNull();
+    const wrapped = new RetryError({
+      message: "Failed after 2 attempts.",
+      reason: "maxRetriesExceeded",
+      errors: [limited("try again in 1s"), limited("Please try again in 8.34s.")],
+    });
+    expect(rateLimitWait(wrapped)).toBe(8340);
   });
 
   it("waits and retries a rate-limited call, but not past the cap", async () => {

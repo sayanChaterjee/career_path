@@ -3,6 +3,7 @@ import {
   generateText,
   NoObjectGeneratedError,
   Output,
+  RetryError,
   tool,
   type ModelMessage,
   type ToolResultPart,
@@ -56,8 +57,14 @@ ${RULES.replace("in get_gap results for roles on the path", "in the gaps in the 
 
 const MAX_WAIT_MS = 30_000;
 
-export function rateLimitWait(err: unknown): number | null {
-  if (!APICallError.isInstance(err) || err.statusCode !== 429) return null;
+export function providerError(caught: unknown): APICallError | undefined {
+  const err = RetryError.isInstance(caught) ? caught.lastError : caught;
+  return APICallError.isInstance(err) ? err : undefined;
+}
+
+export function rateLimitWait(caught: unknown): number | null {
+  const err = providerError(caught);
+  if (!err || err.statusCode !== 429) return null;
   const header = err.responseHeaders?.["retry-after"];
   if (header && !Number.isNaN(Number(header))) return Number(header) * 1000;
   const m = /try again in (?:(\d+)m)?(?:([\d.]+)s)?(?:([\d.]+)ms)?/i.exec(err.message);
@@ -233,7 +240,7 @@ export async function runAgent(
         }),
       );
     } catch (err) {
-      const body = APICallError.isInstance(err) ? (err.responseBody ?? "") : "";
+      const body = providerError(err)?.responseBody ?? "";
       if (!/tool_use_failed|json_validate_failed/.test(body) || slips >= maxRepairs) throw err;
       slips++;
       usage.llmCalls++;
@@ -391,7 +398,7 @@ export async function runOneShot(
   } catch (err) {
     const schemaFailure =
       NoObjectGeneratedError.isInstance(err) ||
-      (APICallError.isInstance(err) && err.responseBody?.includes("json_validate_failed"));
+      !!providerError(err)?.responseBody?.includes("json_validate_failed");
     if (!schemaFailure) throw err;
     usage.llmCalls = 1;
     const issues = [{ code: "schema", message: "The plan did not match the required JSON shape." }];
