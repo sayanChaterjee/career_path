@@ -32,6 +32,11 @@ export function skillHours(weeks: PlanDraft["weeks"]): Map<number, number> {
 }
 
 const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|org|io|dev|net)\b/i;
+const BEGINNER =
+  /\b(fundamentals?|basics?|beginners?|introduct(ion|ory)|hello[- ]world|getting started|tutorials?|syntax)\b|\b(small|simple|toy) ([\w.]+ ){0,2}(script|program|exercises?)\b/i;
+
+export const isSeniorProfile = (ctx: Pick<PlanContext, "profile">) =>
+  ctx.profile.seniority?.level === "senior" || ctx.profile.seniority?.level === "lead";
 
 export type Validation = { issues: PlanIssue[]; body: PlanBody | null };
 
@@ -39,6 +44,7 @@ export function validatePlan(draft: PlanDraft, ctx: PlanContext, scope: Scope): 
   const issues: PlanIssue[] = [];
   const issue = (code: string, message: string) => issues.push({ code, message });
   const { weeks: maxWeeks, hoursPerWeek } = ctx.input;
+  const senior = isSeniorProfile(ctx);
 
   const path = draft.path;
   if (path.length === 0) {
@@ -68,9 +74,15 @@ export function validatePlan(draft: PlanDraft, ctx: PlanContext, scope: Scope): 
       issue("hours", `week ${w.week} has ${w.hours} hours; the budget is ${hoursPerWeek} a week`);
     if (w.skillIds.length === 0) issue("empty_week", `week ${w.week} has no skills`);
     if (w.tasks.length === 0) issue("empty_week", `week ${w.week} has no tasks`);
-    for (const t of w.tasks)
+    for (const t of w.tasks) {
       if (LINK.test(t))
         issue("link", `week ${w.week}: tasks must not contain links or website names`);
+      if (senior && BEGINNER.test(t))
+        issue(
+          "too_basic",
+          `week ${w.week}: "${t.slice(0, 80)}" is a beginner task, but the person is ${ctx.profile.seniority!.level}. Give work at their level: design, build to production standard, migrate, operate or review`,
+        );
+    }
     for (const id of w.skillIds) {
       if (scope.known.has(id))
         issue(

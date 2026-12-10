@@ -38,6 +38,7 @@ export const RULES = `Rules for the plan:
 - A week's hours are split evenly among its skillIds. Each missing skill needs at least 6 hours in total across the plan, each transferable skill at least 3; defer what does not fit rather than squeezing it in.
 - Order: transferable skills and the most important essentials first; build on what the person already knows.
 - Each week: 1-3 skillIds and 1-3 concrete practice tasks (build, configure, write, measure). No links, websites, course or book names.
+- Pitch every task to the person's seniority. Junior: fundamentals and guided exercises are fine. Mid: build features end to end. Senior or lead: no fundamentals, basics, tutorials or small scripts; give production-level work that uses what they already know (design and build a service, migrate a real system, set up deployment and monitoring, write a design note, review others' work).
 - path: role slugs from the start role to the target, following one of the paths from get_paths.
 - summary: 2-3 sentences addressed to the person, mentioning their seniority and the route.
 - If nothing is missing for the target role, submit no weeks and say so in the summary.`;

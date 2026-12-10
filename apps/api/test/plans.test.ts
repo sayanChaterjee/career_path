@@ -268,6 +268,62 @@ describe("minimum hours and auto-defer", () => {
   });
 });
 
+const lead = (): PlanContext => {
+  const c = ctx(8, 10);
+  return {
+    ...c,
+    profile: { ...c.profile, seniority: { level: "lead", years: 9.9, basis: "experience" } },
+  };
+};
+
+describe("seniority-aware plans", () => {
+  const beginner = (task: string) =>
+    draft({
+      weeks: [
+        { week: 1, title: "IaC", hours: 8, skillIds: [3], tasks: [task] },
+        { week: 2, title: "K8s", hours: 8, skillIds: [2], tasks: ["Deploy an app"] },
+        { week: 3, title: "Linux", hours: 6, skillIds: [5], tasks: ["Harden a VM"] },
+      ],
+    });
+
+  it("rejects beginner tasks for a senior or lead person", async () => {
+    const c = lead();
+    const scope = await buildScope(c);
+    for (const task of [
+      "Write a small Node.js script that reads a file",
+      "Learn JavaScript fundamentals",
+      "Follow a Terraform tutorial",
+      "Get to know the basics of Linux",
+    ]) {
+      const v = validatePlan(beginner(task), c, scope);
+      expect(v.issues.map((i) => i.code)).toContain("too_basic");
+    }
+    expect(
+      validatePlan(
+        beginner("Migrate a real service's infrastructure to Terraform modules"),
+        c,
+        scope,
+      ).issues,
+    ).toEqual([]);
+  });
+
+  it("allows fundamentals for a mid-level or unknown profile", async () => {
+    const c = ctx();
+    const v = validatePlan(beginner("Learn Terraform fundamentals"), c, await buildScope(c));
+    expect(v.issues).toEqual([]);
+  });
+
+  it("gives a lead production-level baseline tasks that pass the check", async () => {
+    const c = lead();
+    const scope = await buildScope(c);
+    const plan = await baselinePlan(c, scope);
+    expect(validatePlan(plan, c, scope).issues).toEqual([]);
+    const tasks = plan.weeks.flatMap((w) => w.tasks).join(" ");
+    expect(tasks).not.toMatch(/fundamentals|small exercises/i);
+    expect(tasks).toMatch(/real project you own/);
+  });
+});
+
 describe("baselinePlan", () => {
   it("schedules the most important open essentials within the budget and defers the rest", async () => {
     const c = ctx(2, 8);

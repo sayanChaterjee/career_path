@@ -371,6 +371,15 @@ Years from merged job intervals: under 2 junior, under 5 mid, under 9 senior, th
 lead or staff title raises the level; a junior title lowers it only in the first years. Shown with
 its basis (experience, title or both).
 
+Seniority shapes the tasks, not only the summary. The rules ask for fundamentals at junior level
+and production work (design, migrate, operate, review) at senior and lead. For a senior or lead
+person the validator rejects beginner tasks ("fundamentals", "basics", "tutorial", "a small
+script") with a `too_basic` issue, so the agent has to rewrite them, and the rule-based fallback
+uses level-appropriate tasks too. Before this, a lead with ten years of experience moving to DevOps
+was given "Write a small Node.js script that reads a file" in week 1. `eval:plans -- --seniority=lead
+--show` prints plans for a lead profile; on the DevOps case the first draft was valid and every task
+was production-level. This is still checked by rules, not people: no human has rated the plans.
+
 ### Evaluation (docs/plan-eval.md)
 
 8 eval resumes, Groq `gpt-oss-20b`, 8 weeks at 8 hours, with the minimum-hours rule: the agent

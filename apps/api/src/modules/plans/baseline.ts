@@ -1,6 +1,6 @@
 import type { GapItem } from "@careerpath/contracts";
 import type { PlanContext, Scope } from "./context";
-import type { PlanDraft } from "./validate";
+import { isSeniorProfile, type PlanDraft } from "./validate";
 
 const EFFORT = { missing: 16, transferable: 8, optional: 8 };
 
@@ -11,7 +11,22 @@ function pick(item: GapItem, scope: Scope): { skillId: number; label: string } |
   return option ? { skillId: option.skillId, label: option.label } : null;
 }
 
-function tasksFor(u: Unit, part: number): string[] {
+function seniorTasksFor(u: Unit, part: number): string[] {
+  if (u.transferable)
+    return part === 0
+      ? [
+          `Port a piece of your own past work to ${u.label} and compare it with what you used before.`,
+        ]
+      : [`Use ${u.label} on real work and write down where it differs from what you know.`];
+  if (part === 0)
+    return [`Apply ${u.label} to a real project you own and note how it fits your current stack.`];
+  if (part === 1)
+    return [`Bring the ${u.label} work up to the standard your team would review and ship.`];
+  return [`Review someone else's ${u.label} work, or write a short team guide to using it well.`];
+}
+
+function tasksFor(u: Unit, part: number, senior: boolean): string[] {
+  if (senior) return seniorTasksFor(u, part);
   if (u.transferable)
     return part === 0
       ? [`Map what you already know onto ${u.label} and rebuild a small past exercise in it.`]
@@ -27,6 +42,7 @@ function tasksFor(u: Unit, part: number): string[] {
 
 export async function baselinePlan(ctx: PlanContext, scope: Scope): Promise<PlanDraft> {
   const { weeks: maxWeeks, hoursPerWeek } = ctx.input;
+  const senior = isSeniorProfile(ctx);
   const gap = await ctx.gap(ctx.target.slug);
   const open = gap.items
     .filter((i) => i.status !== "met")
@@ -78,7 +94,7 @@ export async function baselinePlan(ctx: PlanContext, scope: Scope): Promise<Plan
       tasks: list.flatMap((u) => {
         const part = parts.get(u.skillId) ?? 0;
         parts.set(u.skillId, part + 1);
-        return tasksFor(u, part);
+        return tasksFor(u, part, senior);
       }),
     });
     week = { hours: 0, units: new Map() };

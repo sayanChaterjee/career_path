@@ -81,6 +81,8 @@ async function main() {
   const weeks = Number(flag("weeks") ?? 8);
   const hoursPerWeek = Number(flag("hours") ?? 8);
   const write = args.includes("--write");
+  const show = args.includes("--show");
+  const level = flag("seniority") as "junior" | "mid" | "senior" | "lead" | undefined;
 
   const env = loadEnv();
   const handle = createDb(env.DATABASE_URL);
@@ -132,7 +134,10 @@ async function main() {
       select id from skills where retired_at is null
       and label in (select json_array_elements_text(${JSON.stringify(wanted)}::json))
     `);
-    const profile = await career.profileFromSkills(found.rows.map((r) => r.id));
+    const profile = {
+      ...(await career.profileFromSkills(found.rows.map((r) => r.id))),
+      ...(level ? { seniority: { level, years: null, basis: "title" as const } } : {}),
+    };
     const start = await career.role(from);
     const target = start.next.find((n) => !n.isEntryLevel)!.slug;
     const ctx = await buildContext(career, profile, { from, target, weeks, hoursPerWeek });
@@ -143,6 +148,8 @@ async function main() {
       const started = Date.now();
       const outcome = await runPlanner(ctx, { mode, models, tracer: noopTracer });
       const ms = Date.now() - started;
+      if (show)
+        for (const w of outcome.body.weeks) console.log(`  week ${w.week}: ${w.tasks.join(" / ")}`);
       const weekOf = new Map<number, number>();
       for (const w of outcome.body.weeks)
         for (const s of w.skills) if (!weekOf.has(s.skillId)) weekOf.set(s.skillId, w.week);
