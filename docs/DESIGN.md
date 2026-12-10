@@ -378,7 +378,7 @@ script") with a `too_basic` issue, so the agent has to rewrite them, and the rul
 uses level-appropriate tasks too. Before this, a lead with ten years of experience moving to DevOps
 was given "Write a small Node.js script that reads a file" in week 1. `eval:plans -- --seniority=lead
 --show` prints plans for a lead profile; on the DevOps case the first draft was valid and every task
-was production-level. This is still checked by rules, not people: no human has rated the plans.
+was production-level. One human review so far: four plans, all rated good (docs/plan-eval.md).
 
 ### Evaluation (docs/plan-eval.md)
 

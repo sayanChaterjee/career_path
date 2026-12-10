@@ -148,8 +148,17 @@ async function main() {
       const started = Date.now();
       const outcome = await runPlanner(ctx, { mode, models, tracer: noopTracer });
       const ms = Date.now() - started;
-      if (show)
-        for (const w of outcome.body.weeks) console.log(`  week ${w.week}: ${w.tasks.join(" / ")}`);
+      if (show) {
+        const b = outcome.body;
+        console.log(`\n## ${caseId} (${mode}${outcome.degraded ? ", degraded" : ""})`);
+        console.log(`Route: ${b.path.map((r) => r.title).join(" → ")}`);
+        console.log(`Summary: ${b.summary}`);
+        for (const w of b.weeks)
+          console.log(
+            `Week ${w.week} (${w.hours} h, ${w.skills.map((k) => k.label).join(", ")}): ${w.tasks.join(" / ")}`,
+          );
+        if (b.deferred.length) console.log(`Later: ${b.deferred.map((d) => d.label).join(", ")}`);
+      }
       const weekOf = new Map<number, number>();
       for (const w of outcome.body.weeks)
         for (const s of w.skills) if (!weekOf.has(s.skillId)) weekOf.set(s.skillId, w.week);

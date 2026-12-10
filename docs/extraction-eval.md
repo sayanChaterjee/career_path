@@ -79,3 +79,10 @@ Precision and recall count only gold skills the taxonomy contains. Coverage is t
   - wrong: computer science ← "Computer Science" (keyword/alias)
 - **qa-automation**: 16 found, 2 wrong, 0 missed
   - wrong: Checkout ← "checkout" (keyword/alias); computer science ← "Computer Science" (keyword/alias)
+
+## Fallback model: gpt-oss-120b (2026-12-10)
+
+`npm run eval:extraction -- --model=openai/gpt-oss-120b --production-model`: hybrid F1 91.3 %
+(precision 88.0 %, recall 95.0 %), LLM only 89.7 %, 0 errors, 0 degraded results. The fallback
+extracts as well as the primary model. Gemini is not used for extraction (resume text stays off its
+free tier).

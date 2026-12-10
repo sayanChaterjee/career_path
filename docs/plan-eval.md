@@ -34,9 +34,26 @@ are checked on the server and returned to the model as issues to fix.
 | 8     | 7                 | 7 of 7     | 5 of 7            | 0                | 5,795         |
 
 The eighth case (android-dev) got "model is currently experiencing high demand" on two runs, a
-provider-side 503 that the pool benches for 30 s. `gpt-oss-120b`, the first Groq fallback, is not
-measured yet: it shares the production key's quota, and measuring it needs a separate
-`EVAL_GROQ_API_KEY` or `--production-model`.
+provider-side 503 that the pool benches for 30 s.
+
+## Fallback model: gpt-oss-120b (2026-12-10)
+
+`npm run eval:plans -- --model=openai/gpt-oss-120b --production-model --modes=agent`, same cases and
+taxonomy as the Gemini run.
+
+| Cases | Valid plan | Valid first draft | Grounding errors | Essentials scheduled | Repairs | Median tokens |
+| ----- | ---------- | ----------------- | ---------------- | -------------------- | ------- | ------------- |
+| 8     | 8 of 8     | 4 of 8            | 0                | 95.7 %               | 0.75    | 10,711        |
+
+Every invalid first draft failed only on `too_few_hours` (one also left an essential out), and the
+validator's feedback fixed all of them.
+
+## Human review (2026-12-10)
+
+The project owner read four of the gpt-oss-120b plans (backend → full-stack, DevOps → cloud
+engineer, data engineer → data warehouse architect, IT support → system administrator) and rated
+each "good: right skills, right order, tasks I would follow" on a three-point scale (good, needs
+tweaks, poor). Four plans and one reviewer is a sanity check, not a measurement.
 
 ## Cases
 
