@@ -18,6 +18,7 @@ import { seniorityText } from "@/lib/format";
 import { useLiveQuery } from "@/lib/live";
 import { useRevisePlan, useStartPlan } from "@/lib/mutations";
 import { queries } from "@/lib/queries";
+import { retryWhen } from "@/lib/upgrade";
 
 const WEEKS = [4, 6, 8, 12, 16, 26];
 const HOURS = [3, 5, 8, 10, 15, 20];
@@ -145,7 +146,7 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
           The AI planner was unavailable or its plan failed the checks, so this plan was built by
           rules: the most important missing skills first.
           {data.upgradeAt &&
-            ` The AI planner will try again automatically around ${new Date(data.upgradeAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} and replace this plan if it succeeds.`}
+            ` The AI planner will try again automatically ${retryWhen(data.upgradeAt)} and replace this plan if it succeeds.`}
         </p>
       )}
       <Weeks body={body} />

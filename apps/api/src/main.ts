@@ -14,7 +14,7 @@ import { createCacheRedis, createQueueRedis } from "./lib/redis";
 import { createCareerRepository } from "./modules/career/career.repository";
 import { createCareerService } from "./modules/career/career.service";
 import { createModelPool, redisStore } from "./modules/llm/pool";
-import { configuredModels } from "./modules/resumes/extraction/llm";
+import { configuredModels, extractionModels } from "./modules/resumes/extraction/llm";
 import { createPipelineDeps, dataRawDir } from "./modules/resumes/extraction/runtime";
 import { createPlanRepository } from "./modules/plans/plans.repository";
 import { createPlanService } from "./modules/plans/plans.service";
@@ -28,6 +28,8 @@ import {
   EXTRACTION_JOB_OPTIONS,
   PLAN_JOB,
   PLAN_JOB_OPTIONS,
+  MAX_UPGRADES,
+  OVERDUE_UPGRADE_MS,
   QUEUES,
   SWEEP_JOB,
   UPGRADE_JOB_OPTIONS,
@@ -197,17 +199,23 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
       logger.warn({ ...e, until: new Date(e.untilMs).toISOString() }, "llm model paused"),
   });
   const llm = configuredModels(env);
-  const pipeline = { ...createPipelineDeps(env, database.db, cacheRedis), llm, pool };
-  const models = llm.map((m) => `${m.provider}/${m.model}`);
+  const extractors = extractionModels(llm, env);
+  const pipeline = {
+    ...createPipelineDeps(env, database.db, cacheRedis),
+    llm: extractors,
+    pool,
+  };
+  const names = (list: typeof llm) => list.map((m) => `${m.provider}/${m.model}`);
   logger.info(
-    { mode: env.EXTRACTION_MODE, models },
-    models.length ? "extraction ready" : "no LLM configured, keyword extraction only",
+    { mode: env.EXTRACTION_MODE, extraction: names(extractors), plans: names(llm) },
+    llm.length ? "llm ready" : "no LLM configured, keyword extraction only",
   );
   const upgraderFor = (
     add: (id: string, round: number) => ExtractionJob | PlanJob,
     name: string,
+    models: typeof llm,
   ) => ({
-    delay: () => pool.nextAvailableIn(llm),
+    delay: () => pool.nextAvailableIn(models),
     schedule: async (id: string, round: number, delayMs: number) => {
       await extractionQueue.add(name, add(id, round), {
         ...UPGRADE_JOB_OPTIONS,
@@ -216,14 +224,38 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
       });
     },
   });
+  const retryUpgrades = async () => {
+    const before = new Date(Date.now() - OVERDUE_UPGRADE_MS);
+    const late = { ...UPGRADE_JOB_OPTIONS, removeOnComplete: true, removeOnFail: true };
+    const resumeIds = await repo.overdueUpgrades(before);
+    const planIds = await planRepo.overdueUpgrades(before);
+    await Promise.all([
+      ...resumeIds.map((resumeId) =>
+        extractionQueue.add(
+          "extract",
+          { resumeId, upgrade: MAX_UPGRADES },
+          { ...late, jobId: `${resumeId}-upgrade-late` },
+        ),
+      ),
+      ...planIds.map((planId) =>
+        extractionQueue.add(
+          PLAN_JOB,
+          { planId, upgrade: MAX_UPGRADES },
+          { ...late, jobId: `${planId}-upgrade-late` },
+        ),
+      ),
+    ]);
+    return resumeIds.length + planIds.length;
+  };
   workers = startWorkers({
     sweepSessions: () => authRepo.deleteExpiredSessions(),
+    retryUpgrades,
     env,
     logger,
     connection: queueRedis,
     repo,
     pipeline,
-    upgrader: upgraderFor((resumeId, upgrade) => ({ resumeId, upgrade }), "extract"),
+    upgrader: upgraderFor((resumeId, upgrade) => ({ resumeId, upgrade }), "extract", extractors),
     onUpgraded: (resumeId) => career.forgetResume(resumeId),
     requeue: enqueueExtraction,
     plan: {
@@ -231,7 +263,7 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
       career,
       models: llm,
       pool,
-      upgrader: upgraderFor((planId, upgrade) => ({ planId, upgrade }), PLAN_JOB),
+      upgrader: upgraderFor((planId, upgrade) => ({ planId, upgrade }), PLAN_JOB, llm),
       tracer,
       llmTimeoutMs: env.LLM_TIMEOUT_MS,
     },

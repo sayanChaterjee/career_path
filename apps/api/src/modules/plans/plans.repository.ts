@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { plans, type Database } from "@careerpath/db";
 import type {
   Plan,
@@ -118,6 +118,15 @@ export function createPlanRepository(db: Database) {
           completedAt: new Date(),
         })
         .where(eq(plans.id, id));
+    },
+
+    async overdueUpgrades(before: Date) {
+      const rows = await db
+        .select({ id: plans.id })
+        .from(plans)
+        .where(lt(plans.upgradeAt, before))
+        .limit(50);
+      return rows.map((r) => r.id);
     },
 
     async setUpgradeAt(id: string, at: Date | null) {

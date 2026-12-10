@@ -19,6 +19,7 @@ import { queries } from "@/lib/queries";
 import { Progress } from "./progress";
 import { CurrentRoleCard, Destinations } from "./role-panels";
 import { SkillsPanel } from "./skills-panel";
+import { retryWhen } from "@/lib/upgrade";
 
 const finished = (r: Resume) => r.status === "succeeded" || r.status === "failed";
 
@@ -201,7 +202,7 @@ export function ResumeView() {
               The AI model was busy, so skills were found by keyword matching only and some may be
               missing.
               {data.upgradeAt
-                ? ` We will try the AI model again automatically around ${new Date(data.upgradeAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}; this page updates by itself.`
+                ? ` We will try the AI model again automatically ${retryWhen(data.upgradeAt)}; this page updates by itself.`
                 : " Upload it again later for a full analysis."}
             </Notice>
           )}

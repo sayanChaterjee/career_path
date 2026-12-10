@@ -227,6 +227,15 @@ export function createResumeRepository(db: Database) {
       });
     },
 
+    async overdueUpgrades(before: Date) {
+      const rows = await db
+        .select({ id: resumes.id })
+        .from(resumes)
+        .where(lt(resumes.upgradeAt, before))
+        .limit(50);
+      return rows.map((r) => r.id);
+    },
+
     async setUpgradeAt(id: string, at: Date | null) {
       await db.update(resumes).set({ upgradeAt: at }).where(eq(resumes.id, id));
     },

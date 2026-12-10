@@ -7,6 +7,7 @@ import type { Logger } from "pino";
 import type { Env } from "./config/env";
 import { errorHandler, notFound } from "./lib/errors";
 import { internalOnly } from "./lib/internal";
+import { quietPath, requestSerializers } from "./lib/logger";
 import { requireUser, sameOrigin } from "./lib/owner";
 import { streamSlots } from "./lib/streams";
 import { authRouter, type AuthDeps } from "./modules/auth/auth.router";
@@ -52,10 +53,8 @@ export function createApp({
         res.setHeader("x-request-id", id);
         return id;
       },
-      autoLogging: { ignore: (req) => req.url?.startsWith("/health") ?? false },
-      serializers: {
-        req: (req: { url?: string }) => ({ ...req, url: req.url?.split("?")[0] }),
-      },
+      autoLogging: { ignore: (req) => quietPath(req.url) },
+      serializers: requestSerializers,
     }),
   );
   app.use(internalOnly(env.INTERNAL_API_KEY));

@@ -34,6 +34,7 @@ export interface WorkerDeps {
   requeue: (resumeId: string) => Promise<void>;
   plan?: Omit<PlanProcessorDeps, "logger">;
   sweepSessions?: () => Promise<number>;
+  retryUpgrades?: () => Promise<number>;
 }
 
 export type SystemResult = PingResult | { deleted: number } | { requeued: number };
@@ -43,6 +44,7 @@ export function systemProcessor(
   requeue: (resumeId: string) => Promise<void>,
   log: Logger,
   sweepSessions: () => Promise<number> = async () => 0,
+  retryUpgrades: () => Promise<number> = async () => 0,
 ) {
   return async (job: Job<PingJob, SystemResult>): Promise<SystemResult> => {
     if (job.name === "ping") {
@@ -66,6 +68,8 @@ export function systemProcessor(
         await requeue(id);
       }
       if (stuck.length > 0) log.warn({ requeued: stuck.length }, "requeued stuck resumes");
+      const late = await retryUpgrades();
+      if (late > 0) log.warn({ upgrades: late }, "re-queued overdue upgrades");
       return { requeued: stuck.length };
     }
     throw new Error(`unknown system job: ${job.name}`);
@@ -83,6 +87,7 @@ export function startWorkers({
   requeue,
   plan,
   sweepSessions,
+  retryUpgrades,
 }: WorkerDeps): Worker[] {
   const log = logger.child({ component: "worker" });
   const common = {
@@ -91,10 +96,14 @@ export function startWorkers({
     stalledInterval: env.BULLMQ_STALLED_INTERVAL_MS,
   };
 
-  const system = new Worker(QUEUES.system, systemProcessor(repo, requeue, log, sweepSessions), {
-    ...common,
-    concurrency: 1,
-  });
+  const system = new Worker(
+    QUEUES.system,
+    systemProcessor(repo, requeue, log, sweepSessions, retryUpgrades),
+    {
+      ...common,
+      concurrency: 1,
+    },
+  );
 
   const extract = createExtractionProcessor({
     repo,

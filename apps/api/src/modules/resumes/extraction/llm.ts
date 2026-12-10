@@ -93,6 +93,13 @@ export type LlmEnv = Pick<
   | "OLLAMA_MODEL"
 >;
 
+export function extractionModels(
+  models: LlmCandidate[],
+  env: Pick<Env, "GEMINI_FOR_EXTRACTION">,
+): LlmCandidate[] {
+  return models.filter((m) => m.provider !== "gemini" || env.GEMINI_FOR_EXTRACTION);
+}
+
 export const supportsEffortLevels = (model: string) => model.startsWith("openai/gpt-oss");
 
 export function configuredModels(env: LlmEnv): LlmCandidate[] {

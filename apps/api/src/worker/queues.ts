@@ -55,3 +55,5 @@ export const UPGRADE_JOB_OPTIONS: JobsOptions = {
   removeOnComplete: { age: 3600, count: 1000 },
   removeOnFail: { age: 24 * 3600 },
 };
+
+export const OVERDUE_UPGRADE_MS = 30 * 60_000;

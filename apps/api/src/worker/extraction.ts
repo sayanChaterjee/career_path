@@ -29,14 +29,17 @@ export function createExtractionProcessor({
   onUpgraded,
 }: ExtractionProcessorDeps) {
   const later = (resumeId: string, round: number) =>
-    pipeline.llm.length > 0
-      ? scheduleUpgrade(upgrader, resumeId, round, (at) => repo.setUpgradeAt(resumeId, at))
-      : Promise.resolve(null);
+    scheduleUpgrade(pipeline.llm.length > 0 ? upgrader : undefined, resumeId, round, (at) =>
+      repo.setUpgradeAt(resumeId, at),
+    );
 
   async function upgrade(resumeId: string, round: number, log: Logger): Promise<ExtractionOutcome> {
     const row = await repo.loadForProcessing(resumeId);
-    if (!row || row.status !== "succeeded" || !row.stats?.degraded || !row.text)
+    if (!row) return { status: "skipped" };
+    if (row.status !== "succeeded" || !row.stats?.degraded || !row.text) {
+      await repo.setUpgradeAt(resumeId, null);
       return { status: "skipped" };
+    }
     try {
       const result = await runPipeline(
         { text: row.text, truncated: row.stats.truncated, redactions: row.stats.redactions },

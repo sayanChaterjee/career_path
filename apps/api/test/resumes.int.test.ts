@@ -365,6 +365,18 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
     });
   });
 
+  it("finds upgrades that are long overdue, for the sweep to retry", async () => {
+    const id = (await upload()).res.body.id;
+    await handle.pool.query(
+      "update resumes set upgrade_at = now() - interval '1 hour' where id = $1",
+      [id],
+    );
+    const overdue = await repo.overdueUpgrades(new Date(Date.now() - 30 * 60_000));
+    expect(overdue).toContain(id);
+    await repo.setUpgradeAt(id, null);
+    expect(await repo.overdueUpgrades(new Date())).not.toContain(id);
+  });
+
   it("skips a job whose resume was deleted before it ran", async () => {
     await expect(process(job("00000000-0000-4000-8000-000000000000"))).resolves.toEqual({
       status: "skipped",

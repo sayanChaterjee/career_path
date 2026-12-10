@@ -16,3 +16,15 @@ export function createLogger(env: Pick<Env, "LOG_LEVEL" | "NODE_ENV" | "ROLE">):
       : {}),
   });
 }
+
+export const requestSerializers = {
+  req: (req: { id?: unknown; method?: string; url?: string }) => ({
+    id: req.id,
+    method: req.method,
+    url: req.url?.split("?")[0],
+  }),
+  res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
+};
+
+export const quietPath = (url: string | undefined) =>
+  url === "/" || (url?.startsWith("/health") ?? false);

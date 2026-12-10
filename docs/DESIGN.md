@@ -432,7 +432,8 @@ skill, which was not a realistic plan.
   transaction.
 - Defence in depth: the API is reachable only through the web proxy (internal key); POST and
   DELETE need the web origin; sign-in attempts are rate-limited by IP; request logs drop query
-  strings and redact cookies and `Set-Cookie`.
+  strings and record only the method, path, status and request id, with no headers at all; health
+  checks and the root path are not logged.
 - The web proxy sends pages without a session cookie to `/signin`; this is only for the user
   experience, since the API checks every request. A 401 in the browser also leads to `/signin`.
 
@@ -447,7 +448,9 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   `--production-model`. Published eval numbers name the model they measured.
 - Several models: Groq limits are per model, so the chain is `gpt-oss-20b`, then
   `GROQ_FALLBACK_MODELS` (`gpt-oss-120b`), then Gemini (`gemini-3.5-flash-lite`, a separate
-  provider) for when all of Groq is out or down.
+  provider) for plans when all of Groq is out or down. Gemini's free tier may use what it receives
+  to improve its models, so resume text never goes to it (`GEMINI_FOR_EXTRACTION=false`); plans
+  send it only derived skills, seniority, roles and the revision message.
 - Circuit breaker (`modules/llm/pool.ts`): a 429 benches that model until the provider's reset
   time (read from `retry-after`, the "try again in" text or Gemini's `retryDelay`; 15 s to 24 h); a
   5xx or timeout benches it for 30 s; a request that is too large benches nothing, since it is about
@@ -465,7 +468,11 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   `upgrade_at` time (when the first model leaves the bench, at least 2 minutes later each round, at
   most 3 rounds). An upgrade job reruns it and replaces the keyword result or rule-based plan if a
   model succeeds; the page says when it will retry and refreshes itself. A plan that degraded
-  because its drafts failed validation is not retried.
+  because its drafts failed validation is not retried. Upgrades are delayed BullMQ jobs, so a
+  sleeping free-tier host runs any that came due as soon as it wakes; an open page polling for the
+  result is enough to wake it. As a safety net the system sweep re-queues an upgrade that is more
+  than 30 minutes overdue, and the page says "in the next few minutes" rather than showing a time
+  that has passed.
 - Everything fails open: if Redis is unavailable the pool treats every model as available and the
   limiters allow the request.
 

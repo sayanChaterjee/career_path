@@ -37,6 +37,10 @@ const EnvSchema = z
       .pipe(z.array(z.enum(["gemini", "groq", "ollama"]))),
     GEMINI_API_KEY: optional(z.string()),
     GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+    GEMINI_FOR_EXTRACTION: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     GROQ_API_KEY: optional(z.string()),
     GROQ_MODEL: z.string().default("openai/gpt-oss-20b"),
     GROQ_FALLBACK_MODELS: list(z.string()).default(["openai/gpt-oss-120b"]),

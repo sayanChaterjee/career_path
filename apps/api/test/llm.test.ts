@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPrompt,
   configuredModels,
+  extractionModels,
   extractWithLlm,
   MAX_OUTPUT_TOKENS,
   normalizeSection,
@@ -134,5 +135,26 @@ describe("configuredModels", () => {
       "gemini/g",
     ]);
     expect(models.map((m) => m.reasoningEffort)).toEqual(["low", "low", undefined, undefined]);
+  });
+});
+
+describe("extractionModels", () => {
+  it("keeps resume text away from Gemini unless allowed", () => {
+    const models = configuredModels({
+      LLM_PROVIDERS: ["groq", "gemini"],
+      GROQ_API_KEY: "k",
+      GEMINI_API_KEY: "g",
+      GEMINI_MODEL: "gm",
+      GROQ_MODEL: "openai/gpt-oss-20b",
+      GROQ_FALLBACK_MODELS: [],
+      GROQ_REASONING_EFFORT: "low",
+      OLLAMA_MODEL: "o",
+    });
+    expect(
+      extractionModels(models, { GEMINI_FOR_EXTRACTION: false }).map((m) => m.provider),
+    ).toEqual(["groq"]);
+    expect(
+      extractionModels(models, { GEMINI_FOR_EXTRACTION: true }).map((m) => m.provider),
+    ).toEqual(["groq", "gemini"]);
   });
 });

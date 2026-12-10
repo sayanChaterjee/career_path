@@ -29,9 +29,9 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
   const { plans, career, models, pool, upgrader, tracer, logger, llmTimeoutMs } = deps;
 
   const later = (planId: string, round: number) =>
-    models.length > 0
-      ? scheduleUpgrade(upgrader, planId, round, (at) => plans.setUpgradeAt(planId, at))
-      : Promise.resolve(null);
+    scheduleUpgrade(models.length > 0 ? upgrader : undefined, planId, round, (at) =>
+      plans.setUpgradeAt(planId, at),
+    );
 
   async function plan(row: PlanRow, onStep?: (s: string) => void) {
     const profile = await career.profileForResume(row.resumeId);
@@ -71,8 +71,11 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
 
   async function upgrade(planId: string, round: number, log: Logger) {
     const row = await plans.loadForJob(planId);
-    if (!row || row.status !== "succeeded" || !row.degraded || row.mode === "baseline")
+    if (!row) return { status: "skipped" };
+    if (row.status !== "succeeded" || !row.degraded || row.mode === "baseline") {
+      await plans.setUpgradeAt(planId, null);
       return { status: "skipped" };
+    }
     try {
       const r = await plan(row);
       if (r.outcome.degraded) throw new Error(r.outcome.attempts.map((a) => a.error).join("; "));
