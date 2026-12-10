@@ -18,6 +18,26 @@ Valid plan: passed the validator (otherwise the baseline is served, marked degra
 - One-shot passed once in 8: with no repair round, a draft in the wrong JSON shape, with skills short of hours or with essentials left out is final.
 - The agent served a valid plan every time. Only 1 first draft was valid; validator feedback fixed most, and auto-defer (deferring essentials still left out or short of hours after the last repair) was needed for 2 skills in all. No draft in any mode used a skill outside the gap data or one the person already has.
 
+## Fallback model: Gemini (2026-12-10)
+
+`npm run eval:plans -- --provider=gemini --modes=agent`, model `gemini-3.5-flash-lite`, on the
+taxonomy after the 2026-12-10 cleanup (fewer open essentials per case than the table above, which
+was measured before it).
+
+The first run found that Gemini had never been able to plan: it rejected the `submit_plan` schema
+("too many states for serving") because of its length limits, so every Groq outage silently fell
+through to the rule-based plan. Gemini now gets the same schema without the limits, and the limits
+are checked on the server and returned to the model as issues to fix.
+
+| Cases | Reached the model | Valid plan | Valid first draft | Grounding errors | Median tokens |
+| ----- | ----------------- | ---------- | ----------------- | ---------------- | ------------- |
+| 8     | 7                 | 7 of 7     | 5 of 7            | 0                | 5,795         |
+
+The eighth case (android-dev) got "model is currently experiencing high demand" on two runs, a
+provider-side 503 that the pool benches for 30 s. `gpt-oss-120b`, the first Groq fallback, is not
+measured yet: it shares the production key's quota, and measuring it needs a separate
+`EVAL_GROQ_API_KEY` or `--production-model`.
+
 ## Cases
 
 | Case           | Start → target                                | Open essentials | baseline scheduled / deferred | oneshot scheduled / deferred | agent scheduled / deferred |

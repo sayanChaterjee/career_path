@@ -480,7 +480,9 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   `--production-model`. Published eval numbers name the model they measured.
 - Several models: Groq limits are per model, so the chain is `gpt-oss-20b`, then
   `GROQ_FALLBACK_MODELS` (`gpt-oss-120b`), then Gemini (`gemini-3.5-flash-lite`, a separate
-  provider) for plans when all of Groq is out or down. Gemini's free tier may use what it receives
+  provider) for plans when all of Groq is out or down. Gemini rejected the plan schema's length
+  limits ("too many states for serving") until the fallback was measured, so it gets the schema
+  without them and the server enforces the limits instead (docs/plan-eval.md). Gemini's free tier may use what it receives
   to improve its models, so resume text never goes to it (`GEMINI_FOR_EXTRACTION=false`); plans
   send it only derived skills, seniority, roles and the revision message.
 - Circuit breaker (`modules/llm/pool.ts`): a 429 benches that model until the provider's reset

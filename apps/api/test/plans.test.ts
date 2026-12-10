@@ -17,7 +17,13 @@ import { budgetFromMessage, reviseBudget } from "../src/modules/plans/revision";
 import { createModelPool, memoryStore } from "../src/modules/llm/pool";
 import { runPlanner } from "../src/modules/plans/runner";
 import { noopTracer } from "../src/modules/plans/tracer";
-import { autoDefer, validatePlan, type PlanDraft } from "../src/modules/plans/validate";
+import {
+  autoDefer,
+  parseDraft,
+  PlanDraftShape,
+  validatePlan,
+  type PlanDraft,
+} from "../src/modules/plans/validate";
 import { failingModel } from "./helpers/llm";
 
 const now = new Date("2026-12-01");
@@ -275,6 +281,19 @@ const lead = (): PlanContext => {
     profile: { ...c.profile, seniority: { level: "lead", years: 9.9, basis: "experience" } },
   };
 };
+
+describe("parseDraft", () => {
+  it("turns limits the model broke into issues it can fix, instead of failing the run", () => {
+    expect(parseDraft(draft()).issues).toEqual([]);
+    const long = { ...draft(), summary: "x".repeat(900) };
+    expect(PlanDraftShape.safeParse(long).success).toBe(true);
+    const parsed = parseDraft(long);
+    expect(parsed.draft).toBeNull();
+    expect(parsed.issues).toEqual([
+      { code: "schema", message: expect.stringMatching(/^summary:/) },
+    ]);
+  });
+});
 
 describe("seniority-aware plans", () => {
   const beginner = (task: string) =>

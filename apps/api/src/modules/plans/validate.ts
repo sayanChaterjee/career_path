@@ -20,6 +20,35 @@ export const PlanDraft = z.object({
 });
 export type PlanDraft = z.infer<typeof PlanDraft>;
 
+export const PlanDraftShape = z.object({
+  summary: z.string(),
+  path: z.array(z.string()),
+  weeks: z.array(
+    z.object({
+      week: z.number().int(),
+      title: z.string(),
+      hours: z.number(),
+      skillIds: z.array(z.number().int()),
+      tasks: z.array(z.string()),
+    }),
+  ),
+  deferred: z.array(z.object({ skillId: z.number().int(), reason: z.string() })),
+});
+
+export function parseDraft(
+  input: unknown,
+): { draft: PlanDraft; issues: [] } | { draft: null; issues: PlanIssue[] } {
+  const parsed = PlanDraft.safeParse(input);
+  if (parsed.success) return { draft: parsed.data, issues: [] };
+  return {
+    draft: null,
+    issues: parsed.error.issues.slice(0, 5).map((i) => ({
+      code: "schema",
+      message: `${i.path.join(".") || "plan"}: ${i.message}`,
+    })),
+  };
+}
+
 export const MIN_HOURS = { missing: 6, transferable: 3 };
 
 export function skillHours(weeks: PlanDraft["weeks"]): Map<number, number> {

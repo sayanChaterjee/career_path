@@ -12,7 +12,7 @@ import { providerError, rateLimitWait } from "../llm/errors";
 import { MAX_OUTPUT_TOKENS, type LlmCandidate } from "../resumes/extraction/llm";
 import { pathRoles, type PlanContext, type Scope } from "./context";
 import type { Trace } from "./tracer";
-import { PlanDraft, validatePlan, type Validation } from "./validate";
+import { parseDraft, PlanDraft, PlanDraftShape, validatePlan, type Validation } from "./validate";
 
 export class PlanError extends Error {
   constructor(
@@ -189,6 +189,8 @@ function pathsView(ctx: PlanContext) {
   };
 }
 
+const draftSchema = (c: LlmCandidate) => (c.provider === "gemini" ? PlanDraftShape : PlanDraft);
+
 const providerOptions = (c: LlmCandidate) => ({
   groq: c.reasoningEffort ? { reasoningEffort: c.reasoningEffort } : {},
 });
@@ -240,7 +242,7 @@ export async function runAgent(
     }),
     submit_plan: tool({
       description: "Submit the finished plan. Returns accepted or a list of issues to fix.",
-      inputSchema: PlanDraft,
+      inputSchema: draftSchema(candidate),
     }),
   };
   const messages: ModelMessage[] = [
@@ -335,8 +337,9 @@ export async function runAgent(
             };
       } else if (call.toolName === "submit_plan") {
         onStep?.("validating the plan");
-        const draft = PlanDraft.parse(call.input);
-        const v = validatePlan(draft, ctx, scope);
+        const parsed = parseDraft(call.input);
+        const draft = parsed.draft;
+        const v = draft ? validatePlan(draft, ctx, scope) : { issues: parsed.issues, body: null };
         last = { ...v, draft };
         if (firstTryValid === null) firstTryValid = v.issues.length === 0;
         if (firstIssues === null) firstIssues = v.issues;
@@ -424,7 +427,7 @@ export async function runOneShot(
         model: candidate.languageModel,
         system: fill(ONESHOT_SYSTEM, ctx),
         prompt: `<data>\n${JSON.stringify(data)}\n</data>\n\nBuild a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward "${ctx.target.slug}".${revisionNote(ctx)}`,
-        output: Output.object({ schema: PlanDraft }),
+        output: Output.object({ schema: draftSchema(candidate) }),
         temperature: 0,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         maxRetries: 1,
@@ -470,10 +473,13 @@ export async function runOneShot(
     endTime: new Date(),
     usage: { input: usage.inputTokens, output: usage.outputTokens },
   });
-  const v = validatePlan(result.output, ctx, scope);
+  const parsed = parseDraft(result.output);
+  const v = parsed.draft
+    ? validatePlan(parsed.draft, ctx, scope)
+    : { issues: parsed.issues, body: null };
   return {
     ...v,
-    draft: result.output,
+    draft: parsed.draft,
     usage,
     model: candidate.model,
     firstTryValid: v.issues.length === 0,
