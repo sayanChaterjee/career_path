@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
-import { Account } from "@/components/account";
+import { Account } from "@/components/auth/account";
+import { Page } from "@/components/layout/shell";
 
 export const metadata: Metadata = { title: "Account · CareerPath" };
 
 export default function AccountPage() {
   return (
-    <main className="mx-auto w-full max-w-xl flex-1 px-6 py-14">
-      <h1 className="mb-8 text-2xl font-semibold tracking-tight">Your account</h1>
-      <Account />
-    </main>
+    <Page width="max-w-xl">
+      <h1 className="animate-fade-up text-3xl font-semibold tracking-tight">Your account</h1>
+      <p className="mt-2 animate-fade-up text-sm text-muted [animation-delay:0.1s]">
+        Your data is visible to you alone.
+      </p>
+      <div className="mt-8">
+        <Account />
+      </div>
+    </Page>
   );
 }

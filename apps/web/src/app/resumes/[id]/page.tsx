@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ResumeView } from "@/components/resume-view";
-import { Loading } from "@/components/ui";
+import { Page } from "@/components/layout/shell";
+import { ResumeView } from "@/components/resume/resume-view";
+import { SkeletonCard } from "@/components/ui/feedback";
 
 export const metadata: Metadata = { title: "Your profile · CareerPath" };
 
 export default function ResumePage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
-      <Suspense fallback={<Loading label="Loading your resume" />}>
+    <Page>
+      <Suspense fallback={<SkeletonCard lines={4} />}>
         <ResumeView />
       </Suspense>
-    </main>
+    </Page>
   );
 }

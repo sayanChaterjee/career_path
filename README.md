@@ -29,7 +29,7 @@ choices, not as benchmarks.
 | Layer          | Choice                                                                    |
 | -------------- | ------------------------------------------------------------------------- |
 | Monorepo       | npm workspaces + Turborepo                                                |
-| Web            | Next.js 16 (App Router, `src/`), Tailwind v4                              |
+| Web            | Next.js 16 (App Router, `src/`), Tailwind v4, TanStack Query, Motion      |
 | API and worker | Node 22+, Express 5, BullMQ (`ROLE=api\|worker\|all`)                     |
 | Contracts      | Zod schemas in `@careerpath/contracts`, shared by web and api             |
 | Database       | PostgreSQL 17 + pgvector + pg_trgm, Drizzle ORM                           |
@@ -196,6 +196,11 @@ Results are in [docs/plan-eval.md](docs/plan-eval.md).
   learning plan as a chat: the agent's steps stream in while it works, and each message you send
   produces a new checked version of the plan.
 - **Account** (`/account`): sign out, or delete the account with every resume and plan.
+- **Status** (`/status`): live health of the API, Postgres and both Redis instances.
+
+The interface is a pure black theme with its own components and effects (`components/ui`,
+`components/fx`). Data goes through TanStack Query with server-sent events driving cache
+invalidation; see [docs/DESIGN.md](docs/DESIGN.md#frontend) for the data layer and design system.
 
 Skill dots read strong (≥ 0.85), medium (≥ 0.6) or weak. They are display thresholds on the
 extraction confidence, not calibrated probabilities.

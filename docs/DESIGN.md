@@ -374,9 +374,36 @@ skill, which was not a realistic plan.
   skills with evidence, next moves, best-fit roles) and role (`/resumes/:id/roles/:slug`: path
   graph, gap, plan chat). Pages are static shells; the views are client components under
   `Suspense`, as Next 16 with `cacheComponents` requires for `useParams` and `useSearchParams`.
-- Live updates: extraction and plan rows are re-fetched on each SSE `status` event, with polling
-  every 3 s if the stream fails. Reads retry twice, 4 s apart, on network or 5xx errors, which
-  covers a Render cold start.
+- Data layer: TanStack Query. `lib/queries.ts` holds one key factory and one `queryOptions` per
+  endpoint, so a component, a prefetch and an invalidation all name the same key. Every key under
+  a resume starts with `["resume", id]`. Freshness follows the data: the role catalogue never goes
+  stale, career results (fit, next roles, gap, paths) stay fresh for 5 minutes because they change
+  only with the resume, and the plan list is always refetched. Reads retry twice with exponential
+  backoff capped at 8 s, and only on network errors and 5xx, which covers a Render cold start; a
+  401 sends the user to sign-in instead.
+- Live updates: `useLiveQuery` reads a resume or a plan as an ordinary query and, while it is not
+  finished, opens an `EventSource`; each `status` event invalidates that one key. If the stream
+  fails the query polls every 3 s until the row is finished. The plan chat reads the latest plan
+  from the cache that its message's live query keeps up to date, so one plan has one stream.
+- Mutations: upload, start plan and revise invalidate the list they change. Deleting a resume
+  removes it from the cached list at once, puts it back if the request fails, and drops that
+  resume's cached queries on success. Sign-out and account deletion clear the whole cache, so the
+  next user of the browser sees nothing of the last one.
+- Prefetch: hovering or focusing a role prefetches its gap and paths, and hovering a resume
+  prefetches the resume, so most navigations render from cache.
+- Design system: a pure black theme from Tailwind v4 `@theme` tokens (surfaces, lines, text, three
+  brand colours, an expo ease). Primitives live in `components/ui` (card with a pointer-following
+  glow, button with a spinning conic border for the main action, badge, meter, ring, segmented
+  control, skeletons); effects in `components/fx` (spotlight, aurora and grid backdrop, word-by-word
+  reveal, fade-in on scroll). Effects are CSS where they can be: the conic border uses
+  `@property --angle`, and the route graph's flowing edges animate `stroke-dashoffset`.
+- Motion: `motion` through `LazyMotion` with `m` components, and the animation features load as a
+  separate chunk after first paint. `MotionConfig reducedMotion="user"` and a CSS
+  `prefers-reduced-motion` rule turn animation off for users who ask. Counters use a small
+  `requestAnimationFrame` tween rather than the motion engine. Client JS for all routes is 300 KB
+  gzipped, up from 228 KB before the redesign; the extra is TanStack Query, motion and icons.
+- CSP: motion writes inline styles, which `style-src 'unsafe-inline'` allows; there are no
+  external images, so avatars are initials rather than Google profile photos.
 - Confidence: skill strength is strong at 0.85 or more, medium at 0.6, otherwise weak; clicking a
   skill shows the resume line it came from. When the current role is not confident, the profile
   offers the candidates and the choice is passed as `?from=`.

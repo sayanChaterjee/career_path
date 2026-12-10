@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { RoleView } from "@/components/role-view";
-import { Loading } from "@/components/ui";
+import { Page } from "@/components/layout/shell";
+import { RoleView } from "@/components/role/role-view";
+import { SkeletonCard } from "@/components/ui/feedback";
 
 export const metadata: Metadata = { title: "Target role · CareerPath" };
 
 export default function RolePage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
-      <Suspense fallback={<Loading label="Loading the role" />}>
+    <Page>
+      <Suspense fallback={<SkeletonCard lines={4} />}>
         <RoleView />
       </Suspense>
-    </main>
+    </Page>
   );
 }
