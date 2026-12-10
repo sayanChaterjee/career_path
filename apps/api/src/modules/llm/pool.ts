@@ -55,7 +55,7 @@ export type PoolOptions = {
 
 export type ModelPool = {
   available(models: LlmCandidate[]): Promise<LlmCandidate[]>;
-  failed(model: LlmCandidate, err: unknown): Promise<void>;
+  failed(model: LlmCandidate, err: unknown, tokens?: number): Promise<void>;
   succeeded(model: LlmCandidate, tokens: number): Promise<void>;
   nextAvailableIn(models: LlmCandidate[]): Promise<number>;
 };
@@ -63,13 +63,12 @@ export type ModelPool = {
 export const MIN_COOLDOWN_MS = 15_000;
 export const MAX_COOLDOWN_MS = 24 * 3_600_000;
 export const OUTAGE_COOLDOWN_MS = 30_000;
+export const LEARNED_LIMIT_SHARE = 0.9;
 
+const HOUR = 3_600_000;
+const WINDOW_HOURS = 24;
 const id = (m: LlmCandidate) => `${m.provider}:${m.model}`;
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const nextMidnight = (ms: number) => {
-  const d = new Date(ms);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-};
+const hourOf = (ms: number) => Math.floor(ms / HOUR);
 
 export function cooldownFor(err: unknown): number {
   if (isTooLarge(err)) return 0;
@@ -80,6 +79,22 @@ export function cooldownFor(err: unknown): number {
   return isUnavailable(err) ? OUTAGE_COOLDOWN_MS : 0;
 }
 
+export function dailyLimitOf(err: unknown): number | null {
+  const e = providerError(err);
+  if (!e || e.statusCode !== 429) return null;
+  const m = /tokens per day \(TPD\):\s*Limit (\d+)/i.exec(`${e.message} ${e.responseBody ?? ""}`);
+  return m ? Number(m[1]) : null;
+}
+
+export function releaseAt(hourly: number[], firstHour: number, budget: number): number {
+  let used = hourly.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < hourly.length && used >= budget; i++) {
+    used -= hourly[i]!;
+    if (used < budget) return (firstHour + i + 1 + WINDOW_HOURS) * HOUR;
+  }
+  return used >= budget ? (firstHour + hourly.length + WINDOW_HOURS) * HOUR : 0;
+}
+
 export function createModelPool({
   store,
   dailyTokens = () => 0,
@@ -87,23 +102,48 @@ export function createModelPool({
   onEvent,
 }: PoolOptions): ModelPool {
   const coolKey = (m: LlmCandidate) => `llm:cool:${id(m)}`;
-  const usedKey = (m: LlmCandidate, at: number) => `llm:used:${id(m)}:${day(at)}`;
+  const limitKey = (m: LlmCandidate) => `llm:limit:${id(m)}`;
+  const usedKey = (m: LlmCandidate, hour: number) => `llm:used:${id(m)}:${hour}`;
+  const per = WINDOW_HOURS + 2;
+
+  const budgetOf = (m: LlmCandidate, learned: number) => {
+    const configured = dailyTokens(m);
+    const fromProvider = learned > 0 ? Math.floor(learned * LEARNED_LIMIT_SHARE) : 0;
+    if (configured > 0 && fromProvider > 0) return Math.min(configured, fromProvider);
+    return configured || fromProvider;
+  };
 
   async function readyAt(models: LlmCandidate[]): Promise<number[]> {
     const t = now();
+    const first = hourOf(t) - WINDOW_HOURS + 1;
+    const hours = Array.from({ length: WINDOW_HOURS }, (_, i) => first + i);
     let values: (string | null)[];
     try {
-      values = await store.get(models.flatMap((m) => [coolKey(m), usedKey(m, t)]));
+      values = await store.get(
+        models.flatMap((m) => [coolKey(m), limitKey(m), ...hours.map((h) => usedKey(m, h))]),
+      );
     } catch {
       return models.map(() => t);
     }
     return models.map((m, i) => {
-      const cooling = Number(values[2 * i] ?? 0);
-      const used = Number(values[2 * i + 1] ?? 0);
-      const budget = dailyTokens(m);
-      const exhausted = budget > 0 && used >= budget ? nextMidnight(t) : 0;
+      const row = values.slice(i * per, (i + 1) * per);
+      const cooling = Number(row[0] ?? 0);
+      const budget = budgetOf(m, Number(row[1] ?? 0));
+      const hourly = row.slice(2).map((v) => Number(v ?? 0));
+      const exhausted = budget > 0 ? releaseAt(hourly, first, budget) : 0;
       return Math.max(t, cooling, exhausted);
     });
+  }
+
+  async function spend(model: LlmCandidate, tokens: number) {
+    if (tokens <= 0) return;
+    const before = await readyAt([model]);
+    await store
+      .add(usedKey(model, hourOf(now())), tokens, (WINDOW_HOURS + 2) * 3_600)
+      .catch(() => 0);
+    const after = await readyAt([model]);
+    if (after[0]! > now() && before[0]! <= now())
+      onEvent?.({ model: id(model), state: "exhausted", untilMs: after[0]! });
   }
 
   return {
@@ -113,7 +153,11 @@ export function createModelPool({
       return models.filter((_, i) => ready[i]! <= t);
     },
 
-    async failed(model, err) {
+    async failed(model, err, tokens = 0) {
+      await spend(model, tokens);
+      const limit = dailyLimitOf(err);
+      if (limit)
+        await store.setUntil(limitKey(model), String(limit), 7 * 86_400_000).catch(() => undefined);
       const ms = cooldownFor(err);
       if (ms <= 0) return;
       const until = now() + ms;
@@ -122,11 +166,7 @@ export function createModelPool({
     },
 
     async succeeded(model, tokens) {
-      const budget = dailyTokens(model);
-      if (budget <= 0 || tokens <= 0) return;
-      const used = await store.add(usedKey(model, now()), tokens, 2 * 86_400).catch(() => 0);
-      if (used >= budget && used - tokens < budget)
-        onEvent?.({ model: id(model), state: "exhausted", untilMs: nextMidnight(now()) });
+      await spend(model, tokens);
     },
 
     async nextAvailableIn(models) {

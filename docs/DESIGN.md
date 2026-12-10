@@ -477,9 +477,12 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   5xx or timeout benches it for 30 s; a request that is too large benches nothing, since it is about
   the request, not the model. Benched models are skipped by every job, so no request is spent
   discovering an empty quota again. State lives in Redis, shared by all workers.
-- Budget guard: tokens used per Groq model per UTC day are counted in Redis; a model stops at
-  `GROQ_DAILY_TOKENS` (180,000, below the 200,000 limit), leaving headroom instead of finding the
-  wall.
+- Budget guard: tokens used per model are counted in hourly buckets in Redis, and a model stops
+  when the last 24 hours reach its budget, matching Groq's rolling window rather than resetting at
+  midnight. The budget is `GROQ_DAILY_TOKENS` (180,000) or 90 % of the limit the provider states
+  in its last "tokens per day" 429, whichever is lower, so a model with a smaller limit than
+  assumed corrects itself after one refusal. Tokens spent by a run that then failed (an agent
+  that never submitted a valid plan) are counted too.
 - Per-user caps: on top of the hourly limits, 20 uploads and 30 plans a day per account, so one
   user or script cannot drain the shared quota.
 - Smaller requests: the agent drops its oldest tool results and earlier drafts once its

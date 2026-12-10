@@ -3,7 +3,7 @@ import type { ModelPool } from "../llm/pool";
 import type { LlmCandidate } from "../resumes/extraction/llm";
 import { baselinePlan } from "./baseline";
 import { buildScope, type PlanContext } from "./context";
-import { runAgent, runOneShot, type PlannerResult } from "./llm-planner";
+import { emptyUsage, runAgent, runOneShot, type PlannerResult } from "./llm-planner";
 import type { Tracer } from "./tracer";
 import { autoDefer, validatePlan } from "./validate";
 
@@ -84,13 +84,14 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
 
   for (const candidate of models) {
     let result: PlannerResult;
+    const spent = emptyUsage();
     try {
       result =
         mode === "agent"
-          ? await runAgent(ctx, scope, candidate, trace, { timeoutMs, onStep })
+          ? await runAgent(ctx, scope, candidate, trace, { timeoutMs, onStep, usage: spent })
           : await runOneShot(ctx, scope, candidate, trace, { timeoutMs });
     } catch (err) {
-      await pool?.failed(candidate, err);
+      await pool?.failed(candidate, err, spent.inputTokens + spent.outputTokens);
       attempts.push({ model: candidate.model, error: (err as Error).message.slice(0, 300) });
       continue;
     }

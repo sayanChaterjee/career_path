@@ -194,7 +194,7 @@ const providerOptions = (c: LlmCandidate) => ({
 });
 
 type Counter = PlanUsage;
-const emptyUsage = (): Counter => ({
+export const emptyUsage = (): Counter => ({
   llmCalls: 0,
   toolCalls: 0,
   repairs: 0,
@@ -214,15 +214,16 @@ export async function runAgent(
     timeoutMs = 90_000,
     maxPromptTokens = MAX_PROMPT_TOKENS,
     onStep,
+    usage = emptyUsage(),
   }: {
     maxSteps?: number;
     maxRepairs?: number;
     timeoutMs?: number;
     maxPromptTokens?: number;
     onStep?: (s: string) => void;
+    usage?: PlanUsage;
   } = {},
 ): Promise<PlannerResult> {
-  const usage = emptyUsage();
   const tools = {
     get_profile: tool({
       description: "The person's start role, seniority, skills and time budget.",
