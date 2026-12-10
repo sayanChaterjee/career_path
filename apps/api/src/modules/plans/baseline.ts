@@ -2,7 +2,7 @@ import type { GapItem } from "@careerpath/contracts";
 import type { PlanContext, Scope } from "./context";
 import { isSeniorProfile, type PlanDraft } from "./validate";
 
-const EFFORT = { missing: 16, transferable: 8, optional: 8 };
+const EFFORT = { missing: 16, transferable: 8 };
 
 type Unit = { skillId: number; label: string; hours: number; transferable: boolean };
 
@@ -48,19 +48,13 @@ export async function baselinePlan(ctx: PlanContext, scope: Scope): Promise<Plan
     .filter((i) => i.status !== "met")
     .sort((a, b) => b.importance - a.importance || a.label.localeCompare(b.label));
   const essential = open.filter((i) => i.relation === "essential");
-  const optional = open.filter((i) => i.relation === "optional" && i.importance >= 0.4);
 
   const units: Unit[] = [];
-  for (const item of [...essential, ...optional]) {
+  for (const item of essential) {
     const option = pick(item, scope);
     if (!option) continue;
     const transferable = item.status === "transferable";
-    const hours =
-      item.relation === "optional"
-        ? EFFORT.optional
-        : transferable
-          ? EFFORT.transferable
-          : EFFORT.missing;
+    const hours = transferable ? EFFORT.transferable : EFFORT.missing;
     units.push({ ...option, hours, transferable });
   }
 
@@ -121,7 +115,7 @@ export async function baselinePlan(ctx: PlanContext, scope: Scope): Promise<Plan
     summary:
       weeks.length === 0
         ? `You already have every essential skill for ${ctx.target.title}; the next step is experience in the role.`
-        : `${weeks.length} weeks toward ${ctx.target.title}: the missing essential skills first, most important first${deferred.length ? `, with ${deferred.length} left for later` : ""}.`,
+        : `${weeks.length} weeks toward ${ctx.target.title}: the missing essential skills first, most important first${deferred.length ? `, with ${deferred.length} left for later` : ""}.${weeks.length < maxWeeks && deferred.length === 0 ? " That covers every essential skill; spend the remaining time getting experience in the role." : ""}`,
     path,
     weeks: weeks.slice(0, maxWeeks),
     deferred,

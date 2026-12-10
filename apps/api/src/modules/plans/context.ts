@@ -73,7 +73,7 @@ export async function buildScope(ctx: PlanContext): Promise<Scope> {
     for (const item of gap.items) {
       for (const o of item.options) {
         if (item.status === "met") known.add(o.skillId);
-        else if (!allowed.has(o.skillId))
+        else if (item.relation === "essential" && !allowed.has(o.skillId))
           allowed.set(o.skillId, {
             label: o.label,
             role: slug,

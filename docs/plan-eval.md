@@ -53,7 +53,11 @@ validator's feedback fixed all of them.
 The project owner read four of the gpt-oss-120b plans (backend → full-stack, DevOps → cloud
 engineer, data engineer → data warehouse architect, IT support → system administrator) and rated
 each "good: right skills, right order, tasks I would follow" on a three-point scale (good, needs
-tweaks, poor). Four plans and one reviewer is a sanity check, not a measurement.
+tweaks, poor). Four plans and one reviewer is a sanity check, not a measurement. The review also
+showed optional-skill noise (a "later" list with ABAP and answer set programming, spare weeks on
+Tomcat), so plans now schedule and defer only essential requirements; rerun on those two cases, the
+data warehouse plan is one Teradata week and the system administrator plan six weeks of its five
+essentials.
 
 ## Cases
 

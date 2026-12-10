@@ -380,6 +380,12 @@ was given "Write a small Node.js script that reads a file" in week 1. `eval:plan
 --show` prints plans for a lead profile; on the DevOps case the first draft was valid and every task
 was production-level. One human review so far: four plans, all rated good (docs/plan-eval.md).
 
+Plans contain only essential requirements, of the target and of the roles on the route. Optional
+skills come straight from the sources and were the noise in the first reviewed plans: a "left for
+later" list with ABAP and answer set programming for a data warehouse architect, and Tomcat and
+HTML/CSS filling the spare weeks of a system administrator plan. When the essentials need less time
+than the budget, the plan ends early and says the rest is for experience in the role.
+
 ### Evaluation (docs/plan-eval.md)
 
 8 eval resumes, Groq `gpt-oss-20b`, 8 weeks at 8 hours, with the minimum-hours rule: the agent

@@ -41,6 +41,7 @@ export const RULES = `Rules for the plan:
 - Pitch every task to the person's seniority. Junior: fundamentals and guided exercises are fine. Mid: build features end to end. Senior or lead: no fundamentals, basics, tutorials or small scripts; give production-level work that uses what they already know (design and build a service, migrate a real system, set up deployment and monitoring, write a design note, review others' work).
 - path: role slugs from the start role to the target, following one of the paths from get_paths.
 - summary: 2-3 sentences addressed to the person, mentioning their seniority and the route.
+- Schedule only essential requirements. If they need fewer weeks than the budget, end the plan early and say in the summary that the remaining time is best spent getting experience in the role; never pad it.
 - If nothing is missing for the target role, submit no weeks and say so in the summary.`;
 
 const AGENT_SYSTEM = `You are a career planning agent. You build a week-by-week learning plan that moves a person from their current role toward a target role.
@@ -156,13 +157,11 @@ function profileView(ctx: PlanContext) {
 
 function gapView(gap: Gap) {
   const essential = gap.items.filter((i) => i.relation === "essential");
-  const optional = gap.items.filter((i) => i.relation === "optional" && i.status !== "met");
   return {
     role: gap.role.slug,
     readiness: gap.readiness,
-    requirements: [...essential, ...optional.slice(0, 10)].map((i) => ({
+    requirements: essential.map((i) => ({
       requirement: i.label,
-      relation: i.relation,
       importance: i.importance,
       status: i.status,
       ...(i.status === "met"

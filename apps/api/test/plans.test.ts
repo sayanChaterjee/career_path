@@ -326,6 +326,14 @@ describe("seniority-aware plans", () => {
     ).toEqual([]);
   });
 
+  it("does not let a plan schedule or defer an optional skill", async () => {
+    const c = ctx();
+    const scope = await buildScope(c);
+    expect(scope.allowed.has(6)).toBe(false);
+    const v = validatePlan(draft({ deferred: [{ skillId: 6, reason: "later" }] }), c, scope);
+    expect(v.issues.map((i) => i.code)).toEqual(["unknown_skill"]);
+  });
+
   it("allows fundamentals for a mid-level or unknown profile", async () => {
     const c = ctx();
     const v = validatePlan(beginner("Learn Terraform fundamentals"), c, await buildScope(c));
@@ -354,14 +362,15 @@ describe("baselinePlan", () => {
     expect(plan.deferred.map((d) => d.skillId).sort()).toEqual([3, 5]);
   });
 
-  it("fits everything when there is time, transferable skills taking half the effort", async () => {
+  it("fits every essential when there is time, transferable ones taking half the effort, and never pads with optional skills", async () => {
     const c = ctx(8, 10);
     const scope = await buildScope(c);
     const plan = await baselinePlan(c, scope);
     expect(validatePlan(plan, c, scope).issues).toEqual([]);
     expect(plan.deferred).toEqual([]);
-    expect(new Set(plan.weeks.flatMap((w) => w.skillIds))).toEqual(new Set([2, 3, 5, 6]));
-    expect(plan.weeks.reduce((n, w) => n + w.hours, 0)).toBe(16 + 8 + 16 + 8);
+    expect(new Set(plan.weeks.flatMap((w) => w.skillIds))).toEqual(new Set([2, 3, 5]));
+    expect(plan.weeks.reduce((n, w) => n + w.hours, 0)).toBe(16 + 8 + 16);
+    expect(plan.summary).toContain("spend the remaining time getting experience");
   });
 });
 
