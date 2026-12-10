@@ -15,10 +15,21 @@ test("a signed-out visitor is sent to sign-in, and the page loads without CSP er
   expect(problems).toEqual([]);
 });
 
-test("the sign-in page sends security headers", async ({ request }) => {
+test("the sign-in page sends security headers and a fresh script nonce", async ({ request }) => {
   const res = await request.get("/signin");
   const headers = res.headers();
-  expect(headers["content-security-policy"]).toContain("default-src 'self'");
+  const csp = headers["content-security-policy"]!;
+  expect(csp).toContain("default-src 'self'");
+  const script = csp.split("; ").find((d) => d.startsWith("script-src"))!;
+  expect(script).toContain("'strict-dynamic'");
+  expect(script).not.toContain("'unsafe-inline'");
+  const nonce = /'nonce-([^']+)'/.exec(script)![1]!;
+  const html = await res.text();
+  const tags = html.match(/<script\b[^>]*>/g) ?? [];
+  expect(tags.length).toBeGreaterThan(0);
+  for (const tag of tags) expect(tag).toContain(`nonce="${nonce}"`);
+  const again = (await request.get("/signin")).headers()["content-security-policy"];
+  expect(again).not.toContain(nonce);
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["referrer-policy"]).toBeTruthy();
 });

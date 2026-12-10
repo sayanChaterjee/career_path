@@ -393,8 +393,8 @@ skill, which was not a realistic plan.
 
 - Pages: home (upload by file or paste, recent resumes), profile (`/resumes/:id`: current role,
   skills with evidence, next moves, best-fit roles) and role (`/resumes/:id/roles/:slug`: path
-  graph, gap, plan chat). Pages are static shells; the views are client components under
-  `Suspense`, as Next 16 with `cacheComponents` requires for `useParams` and `useSearchParams`.
+  graph, gap, plan chat). Every page renders per request (the root layout awaits `connection()`),
+  because the CSP carries a fresh script nonce; the views are client components under `Suspense`.
 - Data layer: TanStack Query. `lib/queries.ts` holds one key factory and one `queryOptions` per
   endpoint, so a component, a prefetch and an invalidation all name the same key. Every key under
   a resume starts with `["resume", id]`. Freshness follows the data: the role catalogue never goes
@@ -423,8 +423,12 @@ skill, which was not a realistic plan.
   `prefers-reduced-motion` rule turn animation off for users who ask. Counters use a small
   `requestAnimationFrame` tween rather than the motion engine. Client JS for all routes is 300 KB
   gzipped, up from 228 KB before the redesign; the extra is TanStack Query, motion and icons.
-- CSP: motion writes inline styles, which `style-src 'unsafe-inline'` allows; there are no
-  external images, so avatars are initials rather than Google profile photos.
+- CSP: the proxy sets a new nonce on every page request and the policy is `script-src 'self'
+'nonce-…' 'strict-dynamic'`, so no inline or injected script runs unless Next.js rendered it.
+  Static shells and Partial Prerendering were given up for this: Next.js cannot put a nonce into
+  HTML built ahead of time, and hash-based SRI does not cover its inline bootstrap scripts (tried;
+  the page did not hydrate). Styles stay `'unsafe-inline'` because motion writes inline styles. There
+  are no external images, so avatars are initials rather than Google profile photos.
 - Confidence: skill strength is strong at 0.85 or more, medium at 0.6, otherwise weak; clicking a
   skill shows the resume line it came from. When the current role is not confident, the profile
   offers the candidates and the choice is passed as `?from=`.
@@ -533,8 +537,9 @@ Security review, 2026-12-08:
 
 Known trade-offs:
 
-- The CSP allows inline scripts: Next.js needs them, and nonces would make every page dynamic,
-  losing the static shells. Mitigated by React's escaping and no HTML from users.
+- The CSP allows inline styles (motion animates through `style` attributes). Scripts are
+  nonce-only; the cost is that every page is rendered per request instead of served as a static
+  shell.
 - Rate limits and the stream cap fail open or live in one process: if Redis is down, requests are
   allowed, and the stream count is per instance (Render runs one).
 - A resume's text goes to the LLM, so prompt injection is possible; its output can only name
