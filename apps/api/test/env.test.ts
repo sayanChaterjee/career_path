@@ -21,4 +21,16 @@ describe("loadEnv", () => {
   it("requires the data store URLs", () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL/);
   });
+
+  it("accepts the Google AI Studio key name for Gemini and parses model lists", () => {
+    const env = loadEnv({
+      ...base,
+      GOOGLE_GENERATIVE_AI_API_KEY: "studio-key",
+      GROQ_FALLBACK_MODELS: " a/b , c ",
+    });
+    expect(env.GEMINI_API_KEY).toBe("studio-key");
+    expect(env.GROQ_FALLBACK_MODELS).toEqual(["a/b", "c"]);
+    expect(env.LLM_PROVIDERS).toEqual(["groq", "gemini"]);
+    expect(loadEnv({ ...base, GEMINI_API_KEY: "own" }).GEMINI_API_KEY).toBe("own");
+  });
 });

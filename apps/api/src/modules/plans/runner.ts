@@ -1,4 +1,5 @@
 import type { PlanBody, PlanIssue, PlanMode, PlanUsage } from "@careerpath/contracts";
+import type { ModelPool } from "../llm/pool";
 import type { LlmCandidate } from "../resumes/extraction/llm";
 import { baselinePlan } from "./baseline";
 import { buildScope, type PlanContext } from "./context";
@@ -20,6 +21,7 @@ export type PlanOutcome = {
 export type RunOptions = {
   mode: PlanMode;
   models: LlmCandidate[];
+  pool?: ModelPool;
   tracer: Tracer;
   timeoutMs?: number;
   onStep?: (step: string) => void;
@@ -44,7 +46,8 @@ const add = (a: PlanUsage, b: PlanUsage): PlanUsage => ({
 });
 
 export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise<PlanOutcome> {
-  const { mode, models, tracer, timeoutMs, onStep } = options;
+  const { mode, tracer, timeoutMs, onStep, pool } = options;
+  const models = pool ? await pool.available(options.models) : options.models;
   const trace = tracer.trace(`plan:${mode}`, {
     from: ctx.from.slug,
     target: ctx.target.slug,
@@ -76,6 +79,8 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
   };
 
   if (mode === "baseline") return baseline(false);
+  if (models.length === 0 && options.models.length > 0)
+    attempts.push({ model: "all", error: "Every AI model is out of quota for now" });
 
   for (const candidate of models) {
     let result: PlannerResult;
@@ -85,9 +90,11 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
           ? await runAgent(ctx, scope, candidate, trace, { timeoutMs, onStep })
           : await runOneShot(ctx, scope, candidate, trace, { timeoutMs });
     } catch (err) {
+      await pool?.failed(candidate, err);
       attempts.push({ model: candidate.model, error: (err as Error).message.slice(0, 300) });
       continue;
     }
+    await pool?.succeeded(candidate, result.usage.inputTokens + result.usage.outputTokens);
     usage = add(usage, result.usage);
     if (result.body) {
       await trace.end({ accepted: true, repairs: result.usage.repairs });

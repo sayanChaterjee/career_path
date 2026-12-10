@@ -34,6 +34,9 @@ export const keys = {
 };
 
 const CAREER_STALE = 5 * 60_000;
+const UPGRADE_POLL = 60_000;
+const whileUpgrading = (data: { upgradeAt: string | null } | undefined) =>
+  data?.upgradeAt ? UPGRADE_POLL : false;
 
 export const queries = {
   me: () =>
@@ -65,6 +68,7 @@ export const queries = {
     queryOptions({
       queryKey: keys.resume(id),
       queryFn: ({ signal }) => apiGet(`/resumes/${id}`, ResumeView, { signal }),
+      refetchInterval: (q) => whileUpgrading(q.state.data),
     }),
   currentRole: (id: string) =>
     queryOptions({
@@ -111,5 +115,6 @@ export const queries = {
     queryOptions({
       queryKey: keys.plan(id, planId),
       queryFn: ({ signal }) => apiGet(`/resumes/${id}/plans/${planId}`, Plan, { signal }),
+      refetchInterval: (q) => whileUpgrading(q.state.data),
     }),
 };

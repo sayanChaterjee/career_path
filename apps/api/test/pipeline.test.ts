@@ -1,4 +1,6 @@
+import { APICallError } from "ai";
 import { describe, expect, it } from "vitest";
+import { createModelPool, memoryStore } from "../src/modules/llm/pool";
 import { buildDictionary } from "../src/modules/resumes/extraction/keyword";
 import type { Matcher, SkillMatch } from "../src/modules/resumes/extraction/matcher";
 import {
@@ -164,6 +166,25 @@ describe("runPipeline", () => {
         deps({ llm: [candidate(failingModel(503))], allowKeywordFallback: false }),
       ),
     ).rejects.toMatchObject({ code: "llm_failed", retryable: true });
+  });
+
+  it("skips benched models and degrades at once when every model is out of quota", async () => {
+    const pool = createModelPool({ store: memoryStore() });
+    const limited = candidate(failingModel(429));
+    const outage = new APICallError({
+      message: "try again in 20m",
+      url: "http://x",
+      requestBodyValues: {},
+      statusCode: 429,
+      isRetryable: true,
+    });
+    await pool.failed(limited, outage);
+    const result = await runPipeline(
+      prepareText(resume),
+      deps({ llm: [limited], pool, allowKeywordFallback: false }),
+    );
+    expect(result.stats.degraded).toBe(true);
+    expect(result.llmErrors[0]).toMatch(/out of quota/);
   });
 
   it("degrades on the last attempt rather than failing the upload", async () => {

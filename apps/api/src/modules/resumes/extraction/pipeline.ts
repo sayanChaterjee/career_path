@@ -1,5 +1,6 @@
 import type { ResumeStats } from "@careerpath/db";
 import { scanKeywords, type KeywordDictionary } from "./keyword";
+import type { ModelPool } from "../../llm/pool";
 import { extractWithLlm, normalizeSection, type LlmCandidate, type LlmResult } from "./llm";
 import type { Matcher, MatchTier } from "./matcher";
 import { ExtractionError } from "./parse";
@@ -50,6 +51,7 @@ export type PipelineResult = {
 export type PipelineDeps = {
   mode: Mode;
   llm: LlmCandidate[];
+  pool?: ModelPool;
   llmTimeoutMs?: number;
   dictionary: () => Promise<KeywordDictionary>;
   matcher: Matcher;
@@ -114,8 +116,20 @@ export async function runPipeline(
   await deps.onStage?.("extracting");
   if (mode !== "keyword") {
     try {
+      const pool = deps.pool;
+      const models = pool ? await pool.available(deps.llm) : deps.llm;
+      if (deps.llm.length > 0 && models.length === 0)
+        throw new ExtractionError("llm_unavailable", "Every AI model is out of quota for now");
       const r = await timed(timings, "llm", () =>
-        extractWithLlm(deps.llm, text, { timeoutMs: deps.llmTimeoutMs }),
+        extractWithLlm(models, text, {
+          timeoutMs: deps.llmTimeoutMs,
+          ...(pool
+            ? {
+                onError: (m, err) => pool.failed(m, err),
+                onSuccess: (m, tokens) => pool.succeeded(m, tokens),
+              }
+            : {}),
+        }),
       );
       llmOut = r;
       llmErrors.push(...r.attempts.map((a) => `${a.provider}/${a.model}: ${a.error}`));

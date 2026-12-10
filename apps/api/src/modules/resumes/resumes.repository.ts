@@ -122,6 +122,7 @@ export function createResumeRepository(db: Database) {
         sourceType: row.sourceType,
         mode: row.mode,
         degraded: row.stats?.degraded ?? false,
+        upgradeAt: row.upgradeAt?.toISOString() ?? null,
         error: row.errorCode ? { code: row.errorCode, message: row.errorMessage ?? "" } : null,
         createdAt: row.createdAt.toISOString(),
         completedAt: row.completedAt?.toISOString() ?? null,
@@ -144,6 +145,7 @@ export function createResumeRepository(db: Database) {
       const [row] = await db
         .select({
           id: resumes.id,
+          status: resumes.status,
           sourceType: resumes.sourceType,
           content: resumes.content,
           text: resumes.text,
@@ -217,11 +219,16 @@ export function createResumeRepository(db: Database) {
             stats: result.stats,
             errorCode: null,
             errorMessage: null,
+            upgradeAt: null,
             completedAt: new Date(),
             updatedAt: new Date(),
           })
           .where(eq(resumes.id, id));
       });
+    },
+
+    async setUpgradeAt(id: string, at: Date | null) {
+      await db.update(resumes).set({ upgradeAt: at }).where(eq(resumes.id, id));
     },
 
     async markFailed(id: string, code: string, message: string) {

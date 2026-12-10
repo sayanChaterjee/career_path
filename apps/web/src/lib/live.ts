@@ -24,7 +24,9 @@ export function useLiveQuery<T, K extends QueryKey>({
     ...options,
     refetchInterval: (q) => {
       const data = q.state.data;
-      return polling && !(data !== undefined && isDone(data)) ? 3_000 : false;
+      if (polling && !(data !== undefined && isDone(data))) return 3_000;
+      const base = options.refetchInterval;
+      return typeof base === "function" ? base(q) : (base ?? false);
     },
   });
   const loaded = query.data !== undefined;

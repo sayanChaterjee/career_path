@@ -29,6 +29,8 @@ export interface WorkerDeps {
   connection: Redis;
   repo: ResumeRepository;
   pipeline: ExtractionProcessorDeps["pipeline"];
+  upgrader?: ExtractionProcessorDeps["upgrader"];
+  onUpgraded?: ExtractionProcessorDeps["onUpgraded"];
   requeue: (resumeId: string) => Promise<void>;
   plan?: Omit<PlanProcessorDeps, "logger">;
   sweepSessions?: () => Promise<number>;
@@ -76,6 +78,8 @@ export function startWorkers({
   connection,
   repo,
   pipeline,
+  upgrader,
+  onUpgraded,
   requeue,
   plan,
   sweepSessions,
@@ -92,7 +96,13 @@ export function startWorkers({
     concurrency: 1,
   });
 
-  const extract = createExtractionProcessor({ repo, pipeline, logger: log });
+  const extract = createExtractionProcessor({
+    repo,
+    pipeline,
+    logger: log,
+    ...(upgrader ? { upgrader } : {}),
+    ...(onUpgraded ? { onUpgraded } : {}),
+  });
   const planner = plan ? createPlanProcessor({ ...plan, logger: log }) : undefined;
   const extraction = new Worker<ExtractionJob | PlanJob>(
     QUEUES.extraction,

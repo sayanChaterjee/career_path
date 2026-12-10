@@ -436,6 +436,39 @@ skill, which was not a realistic plan.
 - The web proxy sends pages without a session cookie to `/signin`; this is only for the user
   experience, since the API checks every request. A 401 in the browser also leads to `/signin`.
 
+## LLM capacity and failover
+
+Free tiers run out: Groq allows 8,000 tokens a minute and 200,000 a day per model. On 2026-12-10 a
+full plan eval used the production key and spent the whole day's quota, and the live site fell back
+to keyword extraction and rule-based plans for the rest of the window. The fixes, in layers:
+
+- Separate budgets: evals run on `EVAL_GROQ_MODEL` (a spare model with its own quota, or an
+  `EVAL_GROQ_API_KEY` on another account) and refuse a production model unless given
+  `--production-model`. Published eval numbers name the model they measured.
+- Several models: Groq limits are per model, so the chain is `gpt-oss-20b`, then
+  `GROQ_FALLBACK_MODELS` (`gpt-oss-120b`), then Gemini (`gemini-3.5-flash-lite`, a separate
+  provider) for when all of Groq is out or down.
+- Circuit breaker (`modules/llm/pool.ts`): a 429 benches that model until the provider's reset
+  time (read from `retry-after`, the "try again in" text or Gemini's `retryDelay`; 15 s to 24 h); a
+  5xx or timeout benches it for 30 s; a request that is too large benches nothing, since it is about
+  the request, not the model. Benched models are skipped by every job, so no request is spent
+  discovering an empty quota again. State lives in Redis, shared by all workers.
+- Budget guard: tokens used per Groq model per UTC day are counted in Redis; a model stops at
+  `GROQ_DAILY_TOKENS` (180,000, below the 200,000 limit), leaving headroom instead of finding the
+  wall.
+- Per-user caps: on top of the hourly limits, 20 uploads and 30 plans a day per account, so one
+  user or script cannot drain the shared quota.
+- Smaller requests: the agent drops its oldest tool results and earlier drafts once its
+  conversation passes about 5,000 tokens, keeping the latest of each, and lists at most 8 options per
+  requirement. Re-uploading the same file reuses the stored result and costs no tokens.
+- Recover later: a resume or plan that degraded because no model was available gets an
+  `upgrade_at` time (when the first model leaves the bench, at least 2 minutes later each round, at
+  most 3 rounds). An upgrade job reruns it and replaces the keyword result or rule-based plan if a
+  model succeeds; the page says when it will retry and refreshes itself. A plan that degraded
+  because its drafts failed validation is not retried.
+- Everything fails open: if Redis is unavailable the pool treats every model as available and the
+  limiters allow the request.
+
 ## Hardening (Phase 6)
 
 Load: see [load-test.md](load-test.md). The profile found the all-roles gap computation was the

@@ -124,7 +124,7 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
         </Badge>
         {seniority && <Badge>{seniority}</Badge>}
         {data.degraded ? (
-          <Badge tone="warn">rule-based plan</Badge>
+          <Badge tone="warn">{data.upgradeAt ? "rule-based · upgrading" : "rule-based plan"}</Badge>
         ) : (
           <Badge tone="accent">
             <Sparkles /> AI planner
@@ -144,6 +144,8 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
         <p className="mt-2 text-xs leading-relaxed text-subtle">
           The AI planner was unavailable or its plan failed the checks, so this plan was built by
           rules: the most important missing skills first.
+          {data.upgradeAt &&
+            ` The AI planner will try again automatically around ${new Date(data.upgradeAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} and replace this plan if it succeeds.`}
         </p>
       )}
       <Weeks body={body} />

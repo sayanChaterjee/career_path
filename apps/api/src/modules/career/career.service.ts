@@ -260,6 +260,12 @@ export function createCareerService({
       };
     },
 
+    async forgetResume(resumeId: string): Promise<void> {
+      if (!cache) return;
+      const v = await currentVersion();
+      await cache.del(`career:profile:v${v}:p2:${resumeId}`).catch(() => undefined);
+    },
+
     async profileForResume(resumeId: string): Promise<Profile> {
       const v = await currentVersion();
       const rows = await cached(`career:profile:v${v}:p2:${resumeId}`, async () => ({

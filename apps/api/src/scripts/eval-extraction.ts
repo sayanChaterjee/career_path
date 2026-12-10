@@ -5,7 +5,7 @@ import { createDb, type Database } from "@careerpath/db";
 import { embedTexts } from "@careerpath/data/embed";
 import { loadEnv } from "../config/env";
 import { loadDictionary } from "../modules/resumes/extraction/keyword";
-import { configuredModels } from "../modules/resumes/extraction/llm";
+import { evalModels } from "./eval-models";
 import { createMatcher } from "../modules/resumes/extraction/matcher";
 import {
   prepareText,
@@ -198,7 +198,7 @@ async function main() {
     ...loadCases(join(repoRoot, "data/private/extraction-eval"), true),
   ];
   const gold = await resolveGold(handle.db, cases);
-  const llm = configuredModels(env);
+  const llm = evalModels(env, process.argv.slice(2));
   const raw = dataRawDir(env);
   const matcher = createMatcher({
     db: handle.db,

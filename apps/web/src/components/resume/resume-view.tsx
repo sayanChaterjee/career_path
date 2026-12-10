@@ -1,10 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, Trash2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ResumeView as Resume } from "@careerpath/contracts";
 import { FadeIn } from "@/components/fx/reveal";
 import { Button } from "@/components/ui/button";
@@ -100,6 +100,16 @@ export function ResumeView() {
   });
   const remove = useDeleteResume(id);
   const [confirming, setConfirming] = useState(false);
+  const client = useQueryClient();
+  const wasDegraded = useRef<boolean | null>(null);
+  const degraded = resume.data?.degraded ?? null;
+
+  useEffect(() => {
+    if (degraded === null) return;
+    if (wasDegraded.current === true && !degraded)
+      void client.invalidateQueries({ queryKey: ["resume", id] });
+    wasDegraded.current = degraded;
+  }, [client, degraded, id]);
 
   const choose = (slug: string | null) =>
     router.replace(slug ? `${pathname}?from=${slug}` : pathname, { scroll: false });
@@ -188,8 +198,11 @@ export function ResumeView() {
           </div>
           {data.degraded && (
             <Notice tone="warn">
-              The AI model was unavailable, so skills were found by keyword matching only. Some may
-              be missing.
+              The AI model was busy, so skills were found by keyword matching only and some may be
+              missing.
+              {data.upgradeAt
+                ? ` We will try the AI model again automatically around ${new Date(data.upgradeAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}; this page updates by itself.`
+                : " Upload it again later for a full analysis."}
             </Notice>
           )}
           <FadeIn>

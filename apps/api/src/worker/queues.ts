@@ -18,10 +18,12 @@ export interface PingResult {
 
 export interface ExtractionJob {
   resumeId: string;
+  upgrade?: number;
 }
 
 export interface PlanJob {
   planId: string;
+  upgrade?: number;
 }
 
 export const PLAN_JOB = "plan";
@@ -45,3 +47,11 @@ export const EXTRACTION_JOB_OPTIONS: JobsOptions = {
 export const CLEANUP_JOB = "cleanup-expired-resumes";
 export const SWEEP_JOB = "requeue-stuck-resumes";
 export const STUCK_AFTER_MS = 15 * 60_000;
+
+export const MAX_UPGRADES = 3;
+
+export const UPGRADE_JOB_OPTIONS: JobsOptions = {
+  attempts: 1,
+  removeOnComplete: { age: 3600, count: 1000 },
+  removeOnFail: { age: 24 * 3600 },
+};

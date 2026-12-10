@@ -9,10 +9,11 @@ import { clientIp } from "./lib/internal";
 import { createLogger } from "./lib/logger";
 import { createAuthRepository } from "./modules/auth/auth.repository";
 import { createGoogleClient } from "./modules/auth/google";
-import { rateLimit } from "./lib/rate-limit";
+import { allOf, rateLimit } from "./lib/rate-limit";
 import { createCacheRedis, createQueueRedis } from "./lib/redis";
 import { createCareerRepository } from "./modules/career/career.repository";
 import { createCareerService } from "./modules/career/career.service";
+import { createModelPool, redisStore } from "./modules/llm/pool";
 import { configuredModels } from "./modules/resumes/extraction/llm";
 import { createPipelineDeps, dataRawDir } from "./modules/resumes/extraction/runtime";
 import { createPlanRepository } from "./modules/plans/plans.repository";
@@ -29,6 +30,7 @@ import {
   PLAN_JOB_OPTIONS,
   QUEUES,
   SWEEP_JOB,
+  UPGRADE_JOB_OPTIONS,
   type ExtractionJob,
   type PlanJob,
 } from "./worker/queues";
@@ -116,13 +118,22 @@ if (env.ROLE === "api" || env.ROLE === "all") {
       repo,
       hub: createProgressHub(queueEvents),
       uploadMaxBytes: env.UPLOAD_MAX_BYTES,
-      uploadLimiter: rateLimit({
-        redis: cacheRedis,
-        prefix: "upload",
-        limit: env.UPLOADS_PER_HOUR,
-        windowSeconds: 3600,
-        key: (req, res) => `${res.locals.ownerHash}:${clientIp(req, res)}`,
-      }),
+      uploadLimiter: allOf(
+        rateLimit({
+          redis: cacheRedis,
+          prefix: "upload",
+          limit: env.UPLOADS_PER_HOUR,
+          windowSeconds: 3600,
+          key: (req, res) => `${res.locals.ownerHash}:${clientIp(req, res)}`,
+        }),
+        rateLimit({
+          redis: cacheRedis,
+          prefix: "upload-day",
+          limit: env.UPLOADS_PER_DAY,
+          windowSeconds: 86_400,
+          key: (_req, res) => String(res.locals.ownerHash),
+        }),
+      ),
     },
     career,
     auth: {
@@ -155,13 +166,22 @@ if (env.ROLE === "api" || env.ROLE === "all") {
       }),
       repo: planRepo,
       hub: createProgressHub(queueEvents),
-      limiter: rateLimit({
-        redis: cacheRedis,
-        prefix: "plan",
-        limit: env.PLANS_PER_HOUR,
-        windowSeconds: 3600,
-        key: (req, res) => `${res.locals.ownerHash}:${clientIp(req, res)}`,
-      }),
+      limiter: allOf(
+        rateLimit({
+          redis: cacheRedis,
+          prefix: "plan",
+          limit: env.PLANS_PER_HOUR,
+          windowSeconds: 3600,
+          key: (req, res) => `${res.locals.ownerHash}:${clientIp(req, res)}`,
+        }),
+        rateLimit({
+          redis: cacheRedis,
+          prefix: "plan-day",
+          limit: env.PLANS_PER_DAY,
+          windowSeconds: 86_400,
+          key: (_req, res) => String(res.locals.ownerHash),
+        }),
+      ),
     },
   });
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)
@@ -170,12 +190,32 @@ if (env.ROLE === "api" || env.ROLE === "all") {
 }
 
 if (env.ROLE === "worker" || env.ROLE === "all") {
-  const pipeline = createPipelineDeps(env, database.db, cacheRedis);
-  const models = configuredModels(env).map((m) => `${m.provider}/${m.model}`);
+  const pool = createModelPool({
+    store: redisStore(cacheRedis),
+    dailyTokens: (m) => (m.provider === "groq" ? env.GROQ_DAILY_TOKENS : 0),
+    onEvent: (e) =>
+      logger.warn({ ...e, until: new Date(e.untilMs).toISOString() }, "llm model paused"),
+  });
+  const llm = configuredModels(env);
+  const pipeline = { ...createPipelineDeps(env, database.db, cacheRedis), llm, pool };
+  const models = llm.map((m) => `${m.provider}/${m.model}`);
   logger.info(
     { mode: env.EXTRACTION_MODE, models },
     models.length ? "extraction ready" : "no LLM configured, keyword extraction only",
   );
+  const upgraderFor = (
+    add: (id: string, round: number) => ExtractionJob | PlanJob,
+    name: string,
+  ) => ({
+    delay: () => pool.nextAvailableIn(llm),
+    schedule: async (id: string, round: number, delayMs: number) => {
+      await extractionQueue.add(name, add(id, round), {
+        ...UPGRADE_JOB_OPTIONS,
+        delay: delayMs,
+        jobId: `${id}-upgrade-${round}`,
+      });
+    },
+  });
   workers = startWorkers({
     sweepSessions: () => authRepo.deleteExpiredSessions(),
     env,
@@ -183,11 +223,15 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
     connection: queueRedis,
     repo,
     pipeline,
+    upgrader: upgraderFor((resumeId, upgrade) => ({ resumeId, upgrade }), "extract"),
+    onUpgraded: (resumeId) => career.forgetResume(resumeId),
     requeue: enqueueExtraction,
     plan: {
       plans: planRepo,
       career,
-      models: configuredModels(env),
+      models: llm,
+      pool,
+      upgrader: upgraderFor((planId, upgrade) => ({ planId, upgrade }), PLAN_JOB),
       tracer,
       llmTimeoutMs: env.LLM_TIMEOUT_MS,
     },

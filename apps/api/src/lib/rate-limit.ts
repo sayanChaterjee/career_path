@@ -10,6 +10,15 @@ export type RateLimitOptions = {
   key: (req: Request, res: Response) => string;
 };
 
+export function wait(seconds: number): string {
+  if (seconds < 90) return `${seconds} seconds`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 90) return `${minutes} minutes`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} hours`;
+}
+
 export function rateLimit({
   redis,
   prefix,
@@ -40,8 +49,24 @@ export function rateLimit({
     );
     if (count > limit) {
       res.setHeader("Retry-After", String(reset));
-      return next(new AppError(429, "rate_limited", `Too many requests, try again in ${reset} s`));
+      return next(
+        new AppError(
+          429,
+          "rate_limited",
+          `You have reached the limit; try again in ${wait(reset)}.`,
+        ),
+      );
     }
     next();
+  };
+}
+
+export function allOf(...limiters: RequestHandler[]): RequestHandler {
+  return (req, res, next) => {
+    const run = (i: number): void => {
+      if (i >= limiters.length) return next();
+      void limiters[i]!(req, res, (err?: unknown) => (err ? next(err) : run(i + 1)));
+    };
+    run(0);
   };
 }

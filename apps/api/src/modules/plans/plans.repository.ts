@@ -34,6 +34,7 @@ function view(row: Row): Plan {
     step: row.step,
     mode: row.mode,
     degraded: row.degraded,
+    upgradeAt: row.upgradeAt?.toISOString() ?? null,
     from: row.fromRole,
     target: row.targetRole,
     weeks: row.weeks,
@@ -109,8 +110,18 @@ export function createPlanRepository(db: Database) {
     ) {
       await db
         .update(plans)
-        .set({ ...result, status: "succeeded", step: null, completedAt: new Date() })
+        .set({
+          ...result,
+          status: "succeeded",
+          step: null,
+          upgradeAt: null,
+          completedAt: new Date(),
+        })
         .where(eq(plans.id, id));
+    },
+
+    async setUpgradeAt(id: string, at: Date | null) {
+      await db.update(plans).set({ upgradeAt: at }).where(eq(plans.id, id));
     },
 
     async fail(id: string, code: string, message: string) {

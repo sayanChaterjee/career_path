@@ -87,10 +87,13 @@ export type LlmEnv = Pick<
   | "GEMINI_MODEL"
   | "GROQ_API_KEY"
   | "GROQ_MODEL"
+  | "GROQ_FALLBACK_MODELS"
   | "GROQ_REASONING_EFFORT"
   | "OLLAMA_BASE_URL"
   | "OLLAMA_MODEL"
 >;
+
+export const supportsEffortLevels = (model: string) => model.startsWith("openai/gpt-oss");
 
 export function configuredModels(env: LlmEnv): LlmCandidate[] {
   const out: LlmCandidate[] = [];
@@ -104,12 +107,14 @@ export function configuredModels(env: LlmEnv): LlmCandidate[] {
       });
     } else if (name === "groq" && env.GROQ_API_KEY) {
       const groq = createGroq({ apiKey: env.GROQ_API_KEY });
-      out.push({
-        provider: name,
-        model: env.GROQ_MODEL,
-        languageModel: groq(env.GROQ_MODEL),
-        reasoningEffort: env.GROQ_REASONING_EFFORT,
-      });
+      for (const model of new Set([env.GROQ_MODEL, ...(env.GROQ_FALLBACK_MODELS ?? [])])) {
+        out.push({
+          provider: name,
+          model,
+          languageModel: groq(model),
+          ...(supportsEffortLevels(model) ? { reasoningEffort: env.GROQ_REASONING_EFFORT } : {}),
+        });
+      }
     } else if (name === "ollama" && env.OLLAMA_BASE_URL) {
       const ollama = createOllama({ baseURL: `${env.OLLAMA_BASE_URL.replace(/\/$/, "")}/api` });
       out.push({
@@ -162,10 +167,15 @@ function describe(err: unknown): string {
   return cause instanceof Error ? `${cause.name}: ${cause.message.slice(0, 200)}` : String(cause);
 }
 
+export type ModelHooks = {
+  onError?: (candidate: LlmCandidate, err: unknown) => Promise<void> | void;
+  onSuccess?: (candidate: LlmCandidate, tokens: number) => Promise<void> | void;
+};
+
 export async function extractWithLlm(
   candidates: LlmCandidate[],
   text: string,
-  { timeoutMs = 90_000 }: { timeoutMs?: number } = {},
+  { timeoutMs = 90_000, onError, onSuccess }: { timeoutMs?: number } & ModelHooks = {},
 ): Promise<LlmResult> {
   if (candidates.length === 0)
     throw new ExtractionError("llm_unconfigured", "No LLM provider is configured");
@@ -192,6 +202,10 @@ export async function extractWithLlm(
             },
           },
         });
+        await onSuccess?.(
+          candidate,
+          (result.usage.inputTokens ?? 0) + (result.usage.outputTokens ?? 0),
+        );
         return {
           extraction: result.output,
           provider: candidate.provider,
@@ -208,6 +222,7 @@ export async function extractWithLlm(
           model: candidate.model,
           error: describe(err),
         });
+        await onError?.(candidate, err);
         if (!isTransient(err)) transientOnly = false;
         if (!isSchemaFailure(err)) break;
       }

@@ -56,6 +56,7 @@ export const ResumeView = z.object({
   sourceType: z.enum(["pdf", "docx", "text"]),
   mode: z.enum(["llm", "keyword", "hybrid"]).nullable(),
   degraded: z.boolean(),
+  upgradeAt: z.string().nullable(),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
   createdAt: z.string(),
   completedAt: z.string().nullable(),

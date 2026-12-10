@@ -11,7 +11,8 @@ import { createCareerService } from "../modules/career/career.service";
 import { buildContext, buildScope } from "../modules/plans/context";
 import { runPlanner, type PlanOutcome } from "../modules/plans/runner";
 import { noopTracer } from "../modules/plans/tracer";
-import { configuredModels, type LlmCandidate } from "../modules/resumes/extraction/llm";
+import type { LlmCandidate } from "../modules/resumes/extraction/llm";
+import { evalModels } from "./eval-models";
 
 const START: Record<string, string> = {
   "android-dev": "mobile-developer",
@@ -89,10 +90,7 @@ async function main() {
     groupLabel: (s) => groupLabels.get(s) ?? s,
   });
 
-  const firstProvider = env.LLM_PROVIDERS.find((p) =>
-    p === "groq" ? env.GROQ_API_KEY : p === "gemini" ? env.GEMINI_API_KEY : env.OLLAMA_BASE_URL,
-  );
-  const pacer = tokenPacer(Number(flag("tpm") ?? (firstProvider === "groq" ? 7000 : 0)));
+  const pacer = tokenPacer(Number(flag("tpm") ?? 7000));
   const pacing: LanguageModelMiddleware = {
     specificationVersion: "v4",
     wrapGenerate: async ({ doGenerate }) => {
@@ -112,7 +110,7 @@ async function main() {
       }
     },
   };
-  const models: LlmCandidate[] = configuredModels(env).map((m) => ({
+  const models: LlmCandidate[] = evalModels(env, args).map((m) => ({
     ...m,
     languageModel: wrapLanguageModel({ model: m.languageModel as never, middleware: pacing }),
   }));

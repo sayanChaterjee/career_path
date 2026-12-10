@@ -1,15 +1,14 @@
 import {
-  APICallError,
   generateText,
   NoObjectGeneratedError,
   Output,
-  RetryError,
   tool,
   type ModelMessage,
   type ToolResultPart,
 } from "ai";
 import { z } from "zod";
 import type { Gap, PlanIssue, PlanUsage } from "@careerpath/contracts";
+import { providerError, rateLimitWait } from "../llm/errors";
 import { MAX_OUTPUT_TOKENS, type LlmCandidate } from "../resumes/extraction/llm";
 import { pathRoles, type PlanContext, type Scope } from "./context";
 import type { Trace } from "./tracer";
@@ -56,22 +55,48 @@ const ONESHOT_SYSTEM = `You build a week-by-week learning plan that moves a pers
 ${RULES.replace("in get_gap results for roles on the path", "in the gaps in the data").replace("from get_paths", "from the data")}`;
 
 const MAX_WAIT_MS = 30_000;
+const MAX_OPTIONS = 8;
+export const MAX_PROMPT_TOKENS = 5_000;
+const OMITTED = {
+  omitted: "Earlier result removed to keep the request small; call the tool again if you need it.",
+};
 
-export function providerError(caught: unknown): APICallError | undefined {
-  const err = RetryError.isInstance(caught) ? caught.lastError : caught;
-  return APICallError.isInstance(err) ? err : undefined;
+export const estimateTokens = (value: unknown) =>
+  Math.ceil((typeof value === "string" ? value : JSON.stringify(value)).length / 3.5);
+
+export function compactHistory(messages: ModelMessage[], maxTokens: number): number {
+  let size = estimateTokens(messages);
+  if (size <= maxTokens) return 0;
+  const lastTool = messages.findLastIndex((m) => m.role === "tool");
+  const lastSubmit = messages.findLastIndex(
+    (m) =>
+      m.role === "assistant" &&
+      Array.isArray(m.content) &&
+      m.content.some((p) => p.type === "tool-call" && p.toolName === "submit_plan"),
+  );
+  let removed = 0;
+  for (let i = 0; i < messages.length && size > maxTokens; i++) {
+    const m = messages[i]!;
+    if (m.role === "tool" && i !== lastTool) {
+      for (const part of m.content) {
+        if (part.type !== "tool-result" || (part.output as { value?: unknown }).value === OMITTED)
+          continue;
+        part.output = { type: "json", value: OMITTED };
+        removed++;
+      }
+    } else if (m.role === "assistant" && i !== lastSubmit && Array.isArray(m.content)) {
+      for (const part of m.content) {
+        if (part.type !== "tool-call" || part.toolName !== "submit_plan") continue;
+        part.input = {};
+        removed++;
+      }
+    } else continue;
+    size = estimateTokens(messages);
+  }
+  return removed;
 }
 
-export function rateLimitWait(caught: unknown): number | null {
-  const err = providerError(caught);
-  if (!err || err.statusCode !== 429) return null;
-  const header = err.responseHeaders?.["retry-after"];
-  if (header && !Number.isNaN(Number(header))) return Number(header) * 1000;
-  const m = /try again in (?:(\d+)m)?(?:([\d.]+)s)?(?:([\d.]+)ms)?/i.exec(err.message);
-  if (m && (m[1] || m[2] || m[3]))
-    return Number(m[1] ?? 0) * 60_000 + Number(m[2] ?? 0) * 1000 + Number(m[3] ?? 0);
-  return 5_000;
-}
+export { providerError, rateLimitWait };
 
 export async function withRateLimitRetry<T>(
   call: () => Promise<T>,
@@ -141,7 +166,11 @@ function gapView(gap: Gap) {
       status: i.status,
       ...(i.status === "met"
         ? { metBy: i.evidence.map((e) => e.label) }
-        : { skills: i.options.map((o) => ({ skillId: o.skillId, label: o.label })) }),
+        : {
+            skills: i.options
+              .slice(0, MAX_OPTIONS)
+              .map((o) => ({ skillId: o.skillId, label: o.label })),
+          }),
       ...(i.status === "transferable" ? { similarSkillsHeld: i.evidence.map((e) => e.label) } : {}),
     })),
   };
@@ -182,11 +211,13 @@ export async function runAgent(
     maxSteps = 8,
     maxRepairs = 2,
     timeoutMs = 90_000,
+    maxPromptTokens = MAX_PROMPT_TOKENS,
     onStep,
   }: {
     maxSteps?: number;
     maxRepairs?: number;
     timeoutMs?: number;
+    maxPromptTokens?: number;
     onStep?: (s: string) => void;
   } = {},
 ): Promise<PlannerResult> {
@@ -222,14 +253,16 @@ export async function runAgent(
   let last: Validation & { draft: PlanDraft | null } = { issues: [], body: null, draft: null };
 
   let slips = 0;
+  const system = fill(AGENT_SYSTEM, ctx);
   for (let step = 0; step < maxSteps; step++) {
+    compactHistory(messages, maxPromptTokens - estimateTokens(system));
     const startTime = new Date();
     let result;
     try {
       result = await withRateLimitRetry(() =>
         generateText({
           model: candidate.languageModel,
-          system: fill(AGENT_SYSTEM, ctx),
+          system,
           messages,
           tools,
           toolChoice: "required",

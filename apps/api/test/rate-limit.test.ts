@@ -3,7 +3,7 @@ import type { Redis } from "ioredis";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { errorHandler } from "../src/lib/errors";
-import { rateLimit } from "../src/lib/rate-limit";
+import { allOf, rateLimit } from "../src/lib/rate-limit";
 
 function fakeRedis(fail = false): Redis {
   const counts = new Map<string, number>();
@@ -55,5 +55,24 @@ describe("rateLimit", () => {
 
   it("fails open when Redis is unavailable", async () => {
     expect((await request(appWith(fakeRedis(true))).post("/")).status).toBe(200);
+  });
+
+  it("allOf enforces the tighter of an hourly and a daily cap", async () => {
+    const redis = fakeRedis();
+    const app = express();
+    app.post(
+      "/",
+      allOf(
+        rateLimit({ redis, prefix: "hour", limit: 5, windowSeconds: 3600, key: () => "k" }),
+        rateLimit({ redis, prefix: "day", limit: 3, windowSeconds: 86_400, key: () => "k" }),
+      ),
+      (_req, res) => {
+        res.json({ ok: true });
+      },
+    );
+    app.use(errorHandler);
+    const statuses = [];
+    for (let i = 0; i < 4; i++) statuses.push((await request(app).post("/")).status);
+    expect(statuses).toEqual([200, 200, 200, 429]);
   });
 });

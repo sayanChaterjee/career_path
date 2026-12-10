@@ -6,12 +6,15 @@ import { estimateSeniority, experienceYears } from "../src/modules/career/senior
 import { baselinePlan } from "../src/modules/plans/baseline";
 import { buildScope, type PlanContext } from "../src/modules/plans/context";
 import {
+  compactHistory,
+  estimateTokens,
   rateLimitWait,
   revisionNote,
   runAgent,
   withRateLimitRetry,
 } from "../src/modules/plans/llm-planner";
 import { budgetFromMessage, reviseBudget } from "../src/modules/plans/revision";
+import { createModelPool, memoryStore } from "../src/modules/llm/pool";
 import { runPlanner } from "../src/modules/plans/runner";
 import { noopTracer } from "../src/modules/plans/tracer";
 import { autoDefer, validatePlan, type PlanDraft } from "../src/modules/plans/validate";
@@ -572,5 +575,78 @@ describe("rate limits", () => {
         sleep: async () => undefined,
       }),
     ).rejects.toThrow("5m");
+  });
+});
+
+describe("model pool in the planner", () => {
+  it("benches a model that ran out of quota, so the next plan goes straight to the fallback", async () => {
+    const pool = createModelPool({ store: memoryStore() });
+    let limitedCalls = 0;
+    const limited = new MockLanguageModelV4({
+      modelId: "limited",
+      doGenerate: async () => {
+        limitedCalls++;
+        throw new APICallError({
+          message: "Rate limit reached on tokens per day. Please try again in 30m.",
+          url: "http://mock",
+          requestBodyValues: {},
+          statusCode: 429,
+          isRetryable: true,
+        });
+      },
+    });
+    const models = [candidate(limited), candidate(failingModel(503, "backup"))];
+    const first = await runPlanner(ctx(), { mode: "agent", models, pool, tracer: noopTracer });
+    expect(first.attempts.map((a) => a.model)).toEqual(["limited", "backup"]);
+    const callsAfterFirst = limitedCalls;
+    const second = await runPlanner(ctx(), { mode: "agent", models, pool, tracer: noopTracer });
+    expect(limitedCalls).toBe(callsAfterFirst);
+    expect(second.attempts.map((a) => a.model)).toEqual(["all"]);
+    expect(second.degraded).toBe(true);
+  });
+});
+
+describe("compactHistory", () => {
+  const big = { rows: Array.from({ length: 300 }, (_, i) => ({ skill: `skill number ${i}` })) };
+  const toolMessage = (id: string, value: unknown) => ({
+    role: "tool" as const,
+    content: [
+      {
+        type: "tool-result" as const,
+        toolCallId: id,
+        toolName: "get_gap",
+        output: { type: "json" as const, value: value as never },
+      },
+    ],
+  });
+  const submit = (id: string) => ({
+    role: "assistant" as const,
+    content: [{ type: "tool-call" as const, toolCallId: id, toolName: "submit_plan", input: big }],
+  });
+
+  it("leaves a small conversation alone", () => {
+    const messages = [{ role: "user" as const, content: "plan" }, toolMessage("a", { ok: true })];
+    expect(compactHistory(messages, 5_000)).toBe(0);
+  });
+
+  it("drops the oldest tool results and drafts first, keeping the latest of each", () => {
+    const messages = [
+      { role: "user" as const, content: "plan" },
+      toolMessage("a", big),
+      submit("s1"),
+      toolMessage("b", big),
+      submit("s2"),
+      toolMessage("c", big),
+    ];
+    const before = estimateTokens(messages);
+    const removed = compactHistory(messages, 7_000);
+    expect(removed).toBeGreaterThan(0);
+    expect(estimateTokens(messages)).toBeLessThan(before);
+    expect(estimateTokens(messages)).toBeLessThanOrEqual(7_000);
+    expect((messages[1] as ReturnType<typeof toolMessage>).content[0]!.output.value).toHaveProperty(
+      "omitted",
+    );
+    expect((messages[4] as ReturnType<typeof submit>).content[0]!.input).toBe(big);
+    expect((messages[5] as ReturnType<typeof toolMessage>).content[0]!.output.value).toBe(big);
   });
 });

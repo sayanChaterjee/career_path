@@ -94,7 +94,8 @@ describe("configuredModels", () => {
   const base = {
     LLM_PROVIDERS: ["gemini", "groq", "ollama"] as ("gemini" | "groq" | "ollama")[],
     GEMINI_MODEL: "g",
-    GROQ_MODEL: "q",
+    GROQ_MODEL: "openai/gpt-oss-20b",
+    GROQ_FALLBACK_MODELS: [] as string[],
     GROQ_REASONING_EFFORT: "low" as const,
     OLLAMA_MODEL: "o",
   };
@@ -116,5 +117,22 @@ describe("configuredModels", () => {
 
   it("passes the Groq reasoning effort to the candidate", () => {
     expect(configuredModels({ ...base, GROQ_API_KEY: "k" })[0]?.reasoningEffort).toBe("low");
+  });
+
+  it("adds each Groq fallback model once, after the primary, and before the next provider", () => {
+    const models = configuredModels({
+      ...base,
+      LLM_PROVIDERS: ["groq", "gemini"],
+      GROQ_API_KEY: "k",
+      GEMINI_API_KEY: "g",
+      GROQ_FALLBACK_MODELS: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
+    });
+    expect(models.map((m) => `${m.provider}/${m.model}`)).toEqual([
+      "groq/openai/gpt-oss-20b",
+      "groq/openai/gpt-oss-120b",
+      "groq/qwen/qwen3.8-27b",
+      "gemini/g",
+    ]);
+    expect(models.map((m) => m.reasoningEffort)).toEqual(["low", "low", undefined, undefined]);
   });
 });

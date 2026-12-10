@@ -47,6 +47,7 @@ export const plans = pgTable(
     errorMessage: text("error_message"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    upgradeAt: timestamp("upgrade_at", { withTimezone: true }),
   },
   (t) => [
     index("plans_resume_idx").on(t.resumeId, t.createdAt),

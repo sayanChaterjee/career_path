@@ -27,7 +27,7 @@ const EnvSchema = z
     LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
     LLM_PROVIDERS: z
       .string()
-      .default("gemini,groq")
+      .default("groq,gemini")
       .transform((v) =>
         v
           .split(",")
@@ -39,7 +39,11 @@ const EnvSchema = z
     GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
     GROQ_API_KEY: optional(z.string()),
     GROQ_MODEL: z.string().default("openai/gpt-oss-20b"),
+    GROQ_FALLBACK_MODELS: list(z.string()).default(["openai/gpt-oss-120b"]),
     GROQ_REASONING_EFFORT: z.enum(["none", "default", "low", "medium", "high"]).default("low"),
+    GROQ_DAILY_TOKENS: z.coerce.number().int().min(0).default(180_000),
+    EVAL_GROQ_MODEL: z.string().default("qwen/qwen3.8-27b"),
+    EVAL_GROQ_API_KEY: optional(z.string()),
     OLLAMA_BASE_URL: optional(z.url()),
     OLLAMA_MODEL: z.string().default("qwen3:4b"),
     TRIGRAM_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.6),
@@ -51,7 +55,9 @@ const EnvSchema = z
       .positive()
       .default(2 * 1024 * 1024),
     UPLOADS_PER_HOUR: z.coerce.number().int().positive().default(10),
+    UPLOADS_PER_DAY: z.coerce.number().int().positive().default(20),
     PLANS_PER_HOUR: z.coerce.number().int().positive().default(6),
+    PLANS_PER_DAY: z.coerce.number().int().positive().default(30),
     PLAN_MODE: z.enum(["agent", "oneshot", "baseline"]).default("agent"),
     LANGFUSE_PUBLIC_KEY: optional(z.string()),
     LANGFUSE_SECRET_KEY: optional(z.string()),
@@ -75,6 +81,19 @@ const EnvSchema = z
     message: "required in production so only the web app can call the API",
   });
 
+function list<T extends z.ZodType<string>>(item: T) {
+  return z.preprocess(
+    (v) =>
+      typeof v === "string"
+        ? v
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : v,
+    z.array(item),
+  );
+}
+
 function optional<T extends z.ZodType>(schema: T) {
   return z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
 }
@@ -82,7 +101,10 @@ function optional<T extends z.ZodType>(schema: T) {
 export type Env = z.infer<typeof EnvSchema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = EnvSchema.safeParse(source);
+  const result = EnvSchema.safeParse({
+    ...source,
+    GEMINI_API_KEY: source.GEMINI_API_KEY || source.GOOGLE_GENERATIVE_AI_API_KEY,
+  });
   if (!result.success) {
     const problems = result.error.issues
       .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)

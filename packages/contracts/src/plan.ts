@@ -63,6 +63,7 @@ export const Plan = z.object({
   step: z.string().nullable(),
   mode: PlanMode,
   degraded: z.boolean(),
+  upgradeAt: z.string().nullable(),
   from: z.string().nullable(),
   target: z.string(),
   weeks: z.number().int(),

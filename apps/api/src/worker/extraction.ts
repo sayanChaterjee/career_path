@@ -9,19 +9,55 @@ import {
 } from "../modules/resumes/extraction/pipeline";
 import type { ResumeRepository } from "../modules/resumes/resumes.repository";
 import type { ExtractionJob, ExtractionProgress } from "./queues";
+import { scheduleUpgrade, type Upgrader } from "./upgrade";
 
 export type ExtractionProcessorDeps = {
   repo: ResumeRepository;
   pipeline: Omit<PipelineDeps, "allowKeywordFallback" | "onStage">;
   logger: Logger;
+  upgrader?: Upgrader;
+  onUpgraded?: (resumeId: string) => Promise<void>;
 };
 
 export type ExtractionOutcome = { status: "succeeded" | "skipped"; skills?: number; mode?: string };
 
-export function createExtractionProcessor({ repo, pipeline, logger }: ExtractionProcessorDeps) {
+export function createExtractionProcessor({
+  repo,
+  pipeline,
+  logger,
+  upgrader,
+  onUpgraded,
+}: ExtractionProcessorDeps) {
+  const later = (resumeId: string, round: number) =>
+    pipeline.llm.length > 0
+      ? scheduleUpgrade(upgrader, resumeId, round, (at) => repo.setUpgradeAt(resumeId, at))
+      : Promise.resolve(null);
+
+  async function upgrade(resumeId: string, round: number, log: Logger): Promise<ExtractionOutcome> {
+    const row = await repo.loadForProcessing(resumeId);
+    if (!row || row.status !== "succeeded" || !row.stats?.degraded || !row.text)
+      return { status: "skipped" };
+    try {
+      const result = await runPipeline(
+        { text: row.text, truncated: row.stats.truncated, redactions: row.stats.redactions },
+        { ...pipeline, allowKeywordFallback: false },
+      );
+      if (result.stats.degraded) throw new Error(result.llmErrors.join("; ") || "still degraded");
+      await repo.saveResult(resumeId, result);
+      await onUpgraded?.(resumeId);
+      log.info({ round, skills: result.skills.length, llm: result.llm }, "resume upgraded");
+      return { status: "succeeded", skills: result.skills.length, mode: result.mode };
+    } catch (err) {
+      const at = await later(resumeId, round + 1);
+      log.warn({ round, err: (err as Error).message, next: at }, "resume upgrade postponed");
+      return { status: "skipped" };
+    }
+  }
+
   return async function process(job: Job<ExtractionJob>): Promise<ExtractionOutcome> {
     const { resumeId } = job.data;
     const log = logger.child({ resumeId, jobId: job.id, attempt: job.attemptsMade + 1 });
+    if (job.data.upgrade) return upgrade(resumeId, job.data.upgrade, log);
     const maxAttempts = job.opts.attempts ?? 1;
     const lastAttempt = job.attemptsMade + 1 >= maxAttempts;
 
@@ -65,6 +101,10 @@ export function createExtractionProcessor({ repo, pipeline, logger }: Extraction
         log.warn({ errors: result.llmErrors }, "llm provider errors");
 
       await repo.saveResult(resumeId, result);
+      if (result.stats.degraded) {
+        const at = await later(resumeId, 1);
+        if (at) log.info({ at }, "resume upgrade scheduled");
+      }
       log.info(
         {
           mode: result.mode,

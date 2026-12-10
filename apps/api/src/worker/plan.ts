@@ -7,23 +7,89 @@ import { buildContext } from "../modules/plans/context";
 import type { PlanRepository } from "../modules/plans/plans.repository";
 import { runPlanner } from "../modules/plans/runner";
 import type { Tracer } from "../modules/plans/tracer";
+import type { ModelPool } from "../modules/llm/pool";
 import type { LlmCandidate } from "../modules/resumes/extraction/llm";
 import type { PlanJob } from "./queues";
+import { scheduleUpgrade, type Upgrader } from "./upgrade";
 
 export type PlanProcessorDeps = {
   plans: PlanRepository;
   career: CareerService;
   models: LlmCandidate[];
+  pool?: ModelPool;
+  upgrader?: Upgrader;
   tracer: Tracer;
   logger: Logger;
   llmTimeoutMs: number;
 };
 
+type PlanRow = NonNullable<Awaited<ReturnType<PlanRepository["loadForJob"]>>>;
+
 export function createPlanProcessor(deps: PlanProcessorDeps) {
-  const { plans, career, models, tracer, logger, llmTimeoutMs } = deps;
+  const { plans, career, models, pool, upgrader, tracer, logger, llmTimeoutMs } = deps;
+
+  const later = (planId: string, round: number) =>
+    models.length > 0
+      ? scheduleUpgrade(upgrader, planId, round, (at) => plans.setUpgradeAt(planId, at))
+      : Promise.resolve(null);
+
+  async function plan(row: PlanRow, onStep?: (s: string) => void) {
+    const profile = await career.profileForResume(row.resumeId);
+    const parent = row.parentId ? await plans.loadForJob(row.parentId) : undefined;
+    const ctx = await buildContext(career, profile, {
+      from: row.fromRole ?? undefined,
+      target: row.targetRole,
+      weeks: row.weeks,
+      hoursPerWeek: row.hoursPerWeek,
+      ...(parent?.plan && row.message
+        ? { revision: { message: row.message, previous: parent.plan as PlanBody } }
+        : {}),
+    });
+    const outcome = await runPlanner(ctx, {
+      mode: row.mode,
+      models,
+      ...(pool ? { pool } : {}),
+      tracer,
+      timeoutMs: llmTimeoutMs,
+      ...(onStep ? { onStep } : {}),
+    });
+    return { outcome, seniority: profile.seniority ?? null };
+  }
+
+  const record = (planId: string, r: Awaited<ReturnType<typeof plan>>) =>
+    plans.complete(planId, {
+      seniority: r.seniority,
+      plan: r.outcome.body,
+      issues: r.outcome.issues,
+      usage: r.outcome.usage,
+      degraded: r.outcome.degraded,
+      trace: { attempts: r.outcome.attempts, firstTryValid: r.outcome.firstTryValid },
+    });
+
+  const unavailable = (r: Awaited<ReturnType<typeof plan>>) =>
+    r.outcome.degraded && r.outcome.mode !== "baseline" && r.outcome.attempts.length > 0;
+
+  async function upgrade(planId: string, round: number, log: Logger) {
+    const row = await plans.loadForJob(planId);
+    if (!row || row.status !== "succeeded" || !row.degraded || row.mode === "baseline")
+      return { status: "skipped" };
+    try {
+      const r = await plan(row);
+      if (r.outcome.degraded) throw new Error(r.outcome.attempts.map((a) => a.error).join("; "));
+      await record(planId, r);
+      log.info({ round, usage: r.outcome.usage }, "plan upgraded");
+      return { status: "succeeded" };
+    } catch (err) {
+      const at = await later(planId, round + 1);
+      log.warn({ round, err: (err as Error).message, next: at }, "plan upgrade postponed");
+      return { status: "skipped" };
+    }
+  }
+
   return async function process(job: Job<PlanJob>) {
     const { planId } = job.data;
     const log = logger.child({ planId, jobId: job.id, attempt: job.attemptsMade + 1 });
+    if (job.data.upgrade) return upgrade(planId, job.data.upgrade, log);
     const row = await plans.loadForJob(planId);
     if (!row || row.status === "succeeded" || row.status === "failed") return { status: "skipped" };
     let pending: Promise<unknown> = Promise.resolve();
@@ -36,33 +102,14 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
     };
     try {
       await step("starting");
-      const profile = await career.profileForResume(row.resumeId);
-      const parent = row.parentId ? await plans.loadForJob(row.parentId) : undefined;
-      const ctx = await buildContext(career, profile, {
-        from: row.fromRole ?? undefined,
-        target: row.targetRole,
-        weeks: row.weeks,
-        hoursPerWeek: row.hoursPerWeek,
-        ...(parent?.plan && row.message
-          ? { revision: { message: row.message, previous: parent.plan as PlanBody } }
-          : {}),
-      });
-      const outcome = await runPlanner(ctx, {
-        mode: row.mode,
-        models,
-        tracer,
-        timeoutMs: llmTimeoutMs,
-        onStep: (s) => void step(s),
-      });
+      const r = await plan(row, (s) => void step(s));
       await pending;
-      await plans.complete(planId, {
-        seniority: profile.seniority ?? null,
-        plan: outcome.body,
-        issues: outcome.issues,
-        usage: outcome.usage,
-        degraded: outcome.degraded,
-        trace: { attempts: outcome.attempts, firstTryValid: outcome.firstTryValid },
-      });
+      await record(planId, r);
+      if (unavailable(r)) {
+        const at = await later(planId, 1);
+        if (at) log.info({ at }, "plan upgrade scheduled");
+      }
+      const { outcome } = r;
       log.info(
         { mode: outcome.mode, degraded: outcome.degraded, usage: outcome.usage },
         "plan ready",
