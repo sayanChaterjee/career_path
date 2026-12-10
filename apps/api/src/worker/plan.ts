@@ -72,7 +72,12 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
   async function upgrade(planId: string, round: number, log: Logger) {
     const row = await plans.loadForJob(planId);
     if (!row) return { status: "skipped" };
-    if (row.status !== "succeeded" || !row.degraded || row.mode === "baseline") {
+    if (
+      row.status !== "succeeded" ||
+      !row.degraded ||
+      row.mode === "baseline" ||
+      (await plans.hasRevisions(planId))
+    ) {
       await plans.setUpgradeAt(planId, null);
       return { status: "skipped" };
     }

@@ -497,6 +497,44 @@ describe.skipIf(!hasTestDb)("career API", () => {
       .expect(404);
   });
 
+  it("flags a plan made before the resume's skills changed and never rewrites a revised plan", async () => {
+    const repo = createPlanRepository(handle.db);
+    const base = {
+      resumeId,
+      ownerHash: owner.ownerHash,
+      mode: "agent" as const,
+      fromRole: null,
+      targetRole: "devops-engineer",
+      weeks: 4,
+      hoursPerWeek: 8,
+    };
+    const parent = await repo.insert(base);
+    await handle.pool.query(
+      "update plans set status = 'succeeded', degraded = true, upgrade_at = now(), created_at = now() - interval '1 hour' where id = $1",
+      [parent.id],
+    );
+    expect((await repo.forOwner(parent.id, owner.ownerHash))!.outdated).toBe(false);
+    await handle.pool.query("update resumes set completed_at = now() where id = $1", [resumeId]);
+    expect((await repo.forOwner(parent.id, owner.ownerHash))!.outdated).toBe(true);
+
+    expect(await repo.hasRevisions(parent.id)).toBe(false);
+    await repo.insert({ ...base, parentId: parent.id, message: "shorter" });
+    expect(await repo.hasRevisions(parent.id)).toBe(true);
+    const process = createPlanProcessor({
+      plans: repo,
+      career,
+      models: [],
+      tracer: noopTracer,
+      logger: pino({ level: "silent" }),
+      llmTimeoutMs: 1000,
+    });
+    const job = { id: "u", data: { planId: parent.id, upgrade: 1 }, attemptsMade: 0, opts: {} };
+    expect(await process(job as never)).toEqual({ status: "skipped" });
+    const after = (await repo.forOwner(parent.id, owner.ownerHash))!;
+    expect(after.upgradeAt).toBeNull();
+    expect(after.degraded).toBe(true);
+  });
+
   it("refuses plans for unfinished resumes, unknown roles and bad budgets", async () => {
     const post = (id: string, body: object) =>
       request(app)

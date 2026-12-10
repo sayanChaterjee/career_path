@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
-import { plans, type Database } from "@careerpath/db";
+import { plans, resumes, type Database } from "@careerpath/db";
 import type {
   Plan,
   PlanBody,
@@ -24,7 +24,7 @@ export type NewPlan = {
 
 type Row = typeof plans.$inferSelect;
 
-function view(row: Row): Plan {
+function view(row: Row, skillsAt: Date | null = null): Plan {
   return {
     id: row.id,
     resumeId: row.resumeId,
@@ -35,6 +35,7 @@ function view(row: Row): Plan {
     mode: row.mode,
     degraded: row.degraded,
     upgradeAt: row.upgradeAt?.toISOString() ?? null,
+    outdated: skillsAt !== null && skillsAt > row.createdAt,
     from: row.fromRole,
     target: row.targetRole,
     weeks: row.weeks,
@@ -61,10 +62,20 @@ export function createPlanRepository(db: Database) {
 
     async forOwner(id: string, ownerHash: string): Promise<Plan | undefined> {
       const [row] = await db
-        .select()
+        .select({ plan: plans, skillsAt: resumes.completedAt })
         .from(plans)
+        .leftJoin(resumes, eq(resumes.id, plans.resumeId))
         .where(and(eq(plans.id, id), eq(plans.ownerHash, ownerHash)));
-      return row ? view(row) : undefined;
+      return row ? view(row.plan, row.skillsAt) : undefined;
+    },
+
+    async hasRevisions(id: string): Promise<boolean> {
+      const [row] = await db
+        .select({ id: plans.id })
+        .from(plans)
+        .where(eq(plans.parentId, id))
+        .limit(1);
+      return Boolean(row);
     },
 
     async listForResume(resumeId: string, ownerHash: string) {

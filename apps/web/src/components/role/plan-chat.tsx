@@ -149,6 +149,12 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
             ` The AI planner will try again automatically ${retryWhen(data.upgradeAt)} and replace this plan if it succeeds.`}
         </p>
       )}
+      {data.outdated && (
+        <Notice tone="warn" className="mt-3">
+          Your skills were updated after this plan was made, so it may schedule something you now
+          have. Make a new plan to use the updated skills.
+        </Notice>
+      )}
       <Weeks body={body} />
       {body.deferred.length > 0 && (
         <details className="mt-4 text-sm">

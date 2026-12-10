@@ -496,7 +496,10 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   sleeping free-tier host runs any that came due as soon as it wakes; an open page polling for the
   result is enough to wake it. As a safety net the system sweep re-queues an upgrade that is more
   than 30 minutes overdue, and the page says "in the next few minutes" rather than showing a time
-  that has passed.
+  that has passed. An upgrade never changes data under the user's feet: a plan that already has a
+  revision is not rewritten (the revision would then refine a plan the user never saw), and a plan
+  made before its resume's skills were upgraded is marked `outdated`, with a notice asking for a
+  new plan.
 - Everything fails open: if Redis is unavailable the pool treats every model as available and the
   limiters allow the request.
 
