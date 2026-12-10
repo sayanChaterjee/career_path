@@ -19,6 +19,7 @@ export interface RoleSeed {
   survey: string[];
   extraSkills?: string[];
   excludeSkills?: string[];
+  excludeGroups?: string[];
 }
 
 export interface TransitionSeed {

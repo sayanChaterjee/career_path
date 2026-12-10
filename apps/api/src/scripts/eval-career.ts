@@ -96,6 +96,9 @@ async function main() {
   const grouped = new Map(
     roleIds.map((id) => [id, groupRequirements(byRole.get(id) ?? [], groupLabel)]),
   );
+  const matching = new Map(
+    roleIds.map((id) => [id, groupRequirements(byRole.get(id) ?? [], groupLabel, true)]),
+  );
   const essentialIds = new Map(
     roleIds.map((id) => [
       id,
@@ -202,7 +205,7 @@ async function main() {
         graph.roles.map((role) => [
           role.id,
           fitScore(
-            computeGap(role, grouped.get(role.id)!, profile, { transferCredit: 0.5 }),
+            computeGap(role, matching.get(role.id)!, profile, { transferCredit: 0.5 }),
             prior,
           ),
         ]),

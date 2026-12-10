@@ -5,6 +5,8 @@ import { exists } from "./lib/files";
 import { CROSSWALK } from "./sources/catalog";
 import { resolveSkill } from "./resolve";
 
+const MIN_SCORED_ESSENTIALS = 4;
+
 export interface Check {
   name: string;
   ok: boolean;
@@ -133,6 +135,27 @@ export async function verify(
       noisy.join(", ") || "clean",
     );
   }
+
+  const thin = (
+    await db.execute<{ slug: string; n: number }>(sql`
+      select r.slug, count(rs.skill_id)::int as n
+      from roles r
+      left join role_skills rs on rs.role_id = r.id and rs.relation = 'essential'
+        and not (rs.sources = '{esco}' and exists (
+          select 1 from skills s where s.id = rs.skill_id and (s.kind = 'skill'
+            or (s.kind = 'knowledge' and s.wikidata_id is null and s.stackoverflow_tag is null))))
+      where r.retired_at is null
+      group by r.slug
+      having count(rs.skill_id) < ${MIN_SCORED_ESSENTIALS}
+      order by r.slug
+    `)
+  ).rows;
+  add(
+    `every role has at least ${MIN_SCORED_ESSENTIALS} scored essential skills`,
+    thin.length === 0,
+    thin.length ? `thin: ${thin.map((t) => `${t.slug} (${t.n})`).join(", ")}` : "all roles",
+    full ? "error" : "warning",
+  );
 
   const unreachable = (
     await db.execute<{ slug: string }>(sql`

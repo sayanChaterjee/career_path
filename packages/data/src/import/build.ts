@@ -98,6 +98,25 @@ const SOURCE_PRIORITY: Record<AliasSource, number> = {
   esco_hidden: 1,
 };
 
+const SURVEY_EXCLUDED_TOOLS = new Set([
+  "npm",
+  "pip",
+  "Homebrew",
+  "uv",
+  "pnpm",
+  "NuGet",
+  "Yarn",
+  "APT",
+  "Cargo",
+  "Winget",
+  "Chocolatey",
+  "Composer",
+  "Pacman",
+  "Poetry",
+  "Conda",
+  "Nix",
+]);
+
 const ONET_EXCLUDED_CATEGORIES = new Set([
   "Office suite software",
   "Spreadsheet software",
@@ -453,7 +472,7 @@ export function buildTaxonomy(
     if (hasSurvey) {
       for (const [tech, n] of surveyUsage.counts) {
         const share = n / surveyUsage.respondents;
-        if (share < options.surveyMinShare) continue;
+        if (share < options.surveyMinShare || SURVEY_EXCLUDED_TOOLS.has(tech)) continue;
         put(resolveOrCreate(tech, "survey"), "survey", share);
       }
     } else if (seed.survey.length > 0) {
@@ -470,6 +489,15 @@ export function buildTaxonomy(
       const key = index.resolve(name);
       if (!key) throw new Error(`role ${seed.slug}: excluded skill "${name}" not found`);
       evidence.delete(key);
+    }
+
+    for (const slug of seed.excludeGroups ?? []) {
+      const group = seeds.groups?.find((g) => g.slug === slug);
+      if (!group) throw new Error(`role ${seed.slug}: excluded group "${slug}" not found`);
+      for (const name of group.skills) {
+        const key = index.resolve(name);
+        if (key) evidence.delete(key);
+      }
     }
 
     for (const [key, e] of evidence) {
@@ -538,10 +566,12 @@ export function buildTaxonomy(
   const essentials = new Map<string, Set<string>>();
   for (const rs of roleSkills) {
     if (rs.relation !== "essential") continue;
+    const skill = index.skills.get(rs.skillKey);
+    const concrete = Boolean(skill?.wikidataId || skill?.stackoverflowTag);
     const practice =
-      index.skills.get(rs.skillKey)?.kind === "skill" &&
       rs.sources.length === 1 &&
-      rs.sources[0] === "esco";
+      rs.sources[0] === "esco" &&
+      (skill?.kind === "skill" || (skill?.kind === "knowledge" && !concrete));
     if (practice) continue;
     essentials.set(rs.roleSlug, (essentials.get(rs.roleSlug) ?? new Set()).add(rs.skillKey));
   }

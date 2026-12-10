@@ -109,6 +109,8 @@ describe.skipIf(!hasTestDb)("career API", () => {
     await requirement("devops-engineer", "Terraform", "essential", 0.7);
     await requirement("software-architect", "computer programming", "essential", 0.6);
     await requirement("software-architect", "SQL", "essential", 0.6);
+    await requirement("software-architect", "Docker", "essential", 0.6);
+    await requirement("software-architect", "Terraform", "essential", 0.6);
 
     for (const [from, to, strength] of [
       ["junior-developer", "backend-developer", 0.8],
@@ -390,7 +392,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
           .post(`/resumes/${resumeId}/plans`)
           .set("Cookie", COOKIE)
           .set("Origin", ORIGIN)
-          .send({ target: "software-architect", weeks: 4, hoursPerWeek: 8 })
+          .send({ target: "junior-developer", weeks: 4, hoursPerWeek: 8 })
           .expect(202)
       ).body,
     );
@@ -424,7 +426,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
     );
     expect(plan).toMatchObject({ status: "succeeded", mode: "agent", degraded: true, issues: [] });
     expect(plan.seniority).toEqual({ level: null, years: null, basis: "unknown" });
-    expect(plan.plan!.path.map((r) => r.slug).at(-1)).toBe("software-architect");
+    expect(plan.plan!.path.map((r) => r.slug).at(-1)).toBe("junior-developer");
     expect(plan.plan!.weeks).toEqual([]);
     expect(plan.plan!.summary).toContain("already have every essential skill");
     expect(plan.usage).toMatchObject({ llmCalls: 0 });
@@ -473,7 +475,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
       message: "Make it 6 weeks at 10 hours",
       weeks: 6,
       hoursPerWeek: 10,
-      target: "software-architect",
+      target: "junior-developer",
       status: "succeeded",
     });
     const thread = PlanList.parse(

@@ -121,6 +121,14 @@ reinforce each other without exceeding 1. A skill is essential at 0.5 or above.
 | Survey                                        | share of the role's respondents using it (if ≥ 8% and ≥ 50 respondents) |
 | Seed `extraSkills`                            | 0.70                                                                    |
 
+Package managers and installers from the survey (npm, pip, Homebrew, Yarn and others) are never
+linked: they come with a language or an operating system and nobody learns them as a skill. Seed
+roles add concrete core skills (`extraSkills`: Solidity for blockchain, Kali Linux and Metasploit
+for penetration testers) and drop whole substitution groups that survey respondents happen to use
+but the role does not need (`excludeGroups`: no programming language for product or project
+managers). `data:verify` fails if any role has fewer than 4 scored essentials; before the curation
+network architect, QA manager and CISO had none.
+
 Links below 0.15 are dropped. Office, communication, CRM and graphics tools are excluded from
 O\*NET except where a role family needs them (graphics for design, project tools for management).
 Each link stores its per-source evidence, so the UI can explain why a skill matters.
@@ -265,9 +273,13 @@ four languages.
   database implies SQL, every backend framework "web services"). A resume skill satisfies its
   ancestors up to 4 levels.
 - **Practices**: ESCO-only abilities (kind `skill`, no other source) are listed as expected
-  practices, not scored; they are about 40 % of essentials and no resume states them.
+  practices, not scored; they are about 40 % of essentials and no resume states them. ESCO-only
+  topics with no concrete identity (no Wikidata item or Stack Overflow tag: "computer
+  engineering", "integrated development environment software", "digital systems") are listed the
+  same way. They still count when guessing the current role, where they help tell roles apart
+  (65.9 % top-1 with them, 55.7 % without), but a user is never told to learn them.
 - **Readiness** = earned essential importance / total essential importance.
-- **Fit across roles** = earned / (total + 16). Without the prior, roles with few requirements
+- **Fit across roles** = earned / (total + 4). Without the prior, roles with few requirements
   win on little evidence (business analyst ranked above backend developer for a Java resume).
 
 ### Current role
@@ -278,11 +290,11 @@ role. The latest job title on the resume is embedded and compared with them; the
 similarity + 2 × fit. A senior title never maps to a role titled junior, a junior title never to
 architect or manager level. Generic titles ("Senior Software Engineer") stay ambiguous, so the
 API returns `basis` (`given`, `title` or `skills`) and `confident`, and takes `from` to override
-the guess. A guess is confident when the top role leads the runner-up by at least 0.06; the margin
-was chosen on the tuning split as the smallest giving 80% top-1 accuracy (held out: 69% of guesses
-confident, 79% of those right). A guess from skills alone is never confident. Otherwise
+the guess. A guess is confident when the top role leads the runner-up by at least 0.09; the margin
+was chosen on the tuning split as the smallest giving 80% top-1 accuracy (held out: 64% of guesses
+confident, 84% of those right). A guess from skills alone is never confident. Otherwise
 `/resumes/:id/current-role` lists the top five candidates and the agent and UI ask the user to
-pick. The right role is among them for only 63% of held-out unsure cases, so the picker must also
+pick. The right role is among them for only 66% of held-out unsure cases, so the picker must also
 offer every role.
 
 ### Paths
@@ -298,15 +310,15 @@ Redis under the graph version.
 40 anonymised career histories, split by a hash of the id into tuning and held-out test; every
 weight was chosen on the tuning split.
 
-- Current role: title + fit 63.6 % top-1, 80.7 % top-3; title only 63.6 % / 76.1 %; skills only
-  11.4 % / 30.7 %.
-- Next role: the transition graph puts the actual move in the top 3 39.4 % of the time against
-  21.2 % for skill Jaccard. Re-ranking by readiness did not help (36.4 %; tuning gain was under
-  one move), so next roles are ranked by the graph and readiness is shown beside each.
+- Current role: title + fit 65.9 % top-1, 78.4 % top-3; title only 63.6 % / 76.1 %; skills only
+  9.1 % / 21.6 %.
+- Next role: the transition graph puts the actual move in the top 3 36.4 % of the time against
+  21.2 % for skill Jaccard. Re-ranking by readiness did not help (the tuning split picks a weight
+  of 0), so next roles are ranked by the graph and readiness is shown beside each.
 - Paths: 94.4 % of journeys reachable within 4 moves (88.9 % before the O\*NET filter and the
   Backend moves to ML engineer, engineering manager, product manager and solutions engineer;
-  next-role accuracy was unchanged); personalised ranking gets the first step right 56.3 % of
-  the time, the same as the graph alone, so it shows no measurable gain on 16 test journeys.
+  next-role accuracy was unchanged); personalised ranking gets the first step right 62.5 % of
+  the time against 56.3 % for the graph alone (one journey of 16, so a small gain at best).
 - Weak points: histories mention 2-5 skills per role, so skill signals are thin; 25 of 63
   observed moves are not a direct transition in the graph (curated moves come from general knowledge, never from these
   histories, so the test stays fair); numbers move by a case or two between runs of the tuning.

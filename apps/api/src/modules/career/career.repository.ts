@@ -30,7 +30,8 @@ export function createCareerRepository(db: Database) {
       `);
       const requirements = await db.execute<RequirementRow>(sql`
         select rs.role_id as "roleId", rs.skill_id as "skillId", s.label, s.kind, rs.relation,
-               rs.importance, rs.sources, s.substitution_group as "group"
+               rs.importance, rs.sources, s.substitution_group as "group",
+               (s.wikidata_id is not null or s.stackoverflow_tag is not null) as concrete
         from role_skills rs
         join roles r on r.id = rs.role_id and r.retired_at is null
         join skills s on s.id = rs.skill_id and s.retired_at is null

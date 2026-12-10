@@ -16,6 +16,7 @@ export type RequirementRow = {
   importance: number;
   sources: string[];
   group: string | null;
+  concrete?: boolean;
 };
 
 export type Profile = {
@@ -27,8 +28,13 @@ export type Profile = {
 
 export type GapOptions = { transferCredit: number; groupLabel: (slug: string) => string };
 
-export function isPractice(r: Pick<RequirementRow, "kind" | "sources">): boolean {
-  return r.kind === "skill" && r.sources.length === 1 && r.sources[0] === "esco";
+export function isPractice(
+  r: Pick<RequirementRow, "kind" | "sources" | "concrete">,
+  scoreTopics = false,
+): boolean {
+  if (r.sources.length !== 1 || r.sources[0] !== "esco") return false;
+  if (r.kind === "skill") return true;
+  return !scoreTopics && r.kind === "knowledge" && !r.concrete;
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -36,11 +42,12 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 export function groupRequirements(
   rows: RequirementRow[],
   groupLabel: (slug: string) => string,
+  scoreTopics = false,
 ): { requirements: Requirement[]; practices: (SkillRef & { importance: number })[] } {
   const units = new Map<string, RequirementRow[]>();
   const practices: (SkillRef & { importance: number })[] = [];
   for (const r of rows) {
-    if (isPractice(r)) {
+    if (isPractice(r, scoreTopics)) {
       practices.push({ skillId: r.skillId, label: r.label, importance: round(r.importance) });
       continue;
     }

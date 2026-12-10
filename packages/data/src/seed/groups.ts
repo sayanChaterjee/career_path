@@ -175,6 +175,11 @@ export const substitutionGroups: SubstitutionGroupSeed[] = [
     skills: ["Datadog", "New Relic", "Prometheus", "Zabbix"],
   },
   {
+    slug: "mobile_platform",
+    label: "a mobile platform",
+    skills: ["Android", "iOS"],
+  },
+  {
     slug: "cross_platform_mobile",
     label: "a cross-platform mobile framework",
     skills: ["Flutter", "React Native", "Xamarin", "Ionic"],

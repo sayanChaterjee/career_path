@@ -40,14 +40,14 @@ export type CareerSettings = {
 };
 
 export const DEFAULT_CAREER_SETTINGS: CareerSettings = {
-  fitPrior: 16,
+  fitPrior: 4,
   titleFitWeight: 2,
   beta: 0,
   lambda: 0.25,
   transferCredit: 0.5,
   maxHops: 4,
   candidatePaths: 12,
-  confidentMargin: 0.06,
+  confidentMargin: 0.09,
 };
 
 export type CareerServiceDeps = {
@@ -64,6 +64,7 @@ type Loaded = Graph & {
   bySlug: Map<string, RoleRow>;
   byId: Map<number, RoleRow>;
   grouped: Map<number, ReturnType<typeof groupRequirements>>;
+  matching: Map<number, ReturnType<typeof groupRequirements>>;
 };
 
 const summary = (r: RoleRow): RoleSummary => ({
@@ -109,6 +110,9 @@ export function createCareerService({
           grouped: new Map(
             g.roles.map((r) => [r.id, groupRequirements(byRole.get(r.id) ?? [], groupLabel)]),
           ),
+          matching: new Map(
+            g.roles.map((r) => [r.id, groupRequirements(byRole.get(r.id) ?? [], groupLabel, true)]),
+          ),
         };
       });
       loaded.catch(() => {
@@ -142,12 +146,16 @@ export function createCareerService({
     return computeGap(summary(role), g.grouped.get(role.id)!, profile, settings);
   }
 
-  function summaries(g: Loaded, profile: Profile): Map<number, GapSummary> {
+  function summaries(
+    g: Loaded,
+    profile: Profile,
+    by: Loaded["grouped"] = g.grouped,
+  ): Map<number, GapSummary> {
     const groups = profileGroups(profile);
     return new Map(
       g.roles.map((r) => [
         r.id,
-        summarizeGap(g.grouped.get(r.id)!, profile, settings.transferCredit, groups),
+        summarizeGap(by.get(r.id)!, profile, settings.transferCredit, groups),
       ]),
     );
   }
@@ -157,7 +165,9 @@ export function createCareerService({
   }
 
   function fitAll(g: Loaded, profile: Profile): Map<number, number> {
-    return new Map([...summaries(g, profile)].map(([id, s]) => [id, fitOf(s, settings.fitPrior)]));
+    return new Map(
+      [...summaries(g, profile, g.matching)].map(([id, s]) => [id, fitOf(s, settings.fitPrior)]),
+    );
   }
 
   const titleCache = new Map<string, Map<number, number>>();

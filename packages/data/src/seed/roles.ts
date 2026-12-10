@@ -13,7 +13,8 @@ export const roles: RoleSeed[] = [
     onet: ["15-1251.00"],
     survey: [],
     extraSkills: ["Git", "SQL", "debug software", "computer programming", "JavaScript", "Python"],
-    excludeSkills: NOT_SOFTWARE,
+    excludeSkills: [...NOT_SOFTWARE, "AJAX", "Apache Tomcat", "Eclipse (integrated development environment software)"],
+    excludeGroups: ["configuration_management", "statistical_language", "java_build_tool"],
   },
   {
     slug: "backend-developer",
@@ -35,6 +36,7 @@ export const roles: RoleSeed[] = [
     onet: ["15-1254.00"],
     survey: ["Developer, front-end"],
     extraSkills: ["Git"],
+    excludeSkills: ["Joomla"],
   },
   {
     slug: "fullstack-developer",
@@ -45,7 +47,8 @@ export const roles: RoleSeed[] = [
     onet: ["15-1252.00", "15-1254.00"],
     survey: ["Developer, full-stack"],
     extraSkills: ["REST", "Git"],
-    excludeSkills: NOT_SOFTWARE,
+    excludeSkills: [...NOT_SOFTWARE, "Joomla"],
+    excludeGroups: ["java_build_tool"],
   },
   {
     slug: "mobile-developer",
@@ -55,6 +58,8 @@ export const roles: RoleSeed[] = [
     esco: ["mobile application developer"],
     onet: ["15-1252.00"],
     survey: ["Developer, mobile"],
+    extraSkills: ["Android", "Kotlin", "Git"],
+    excludeSkills: ["Internet of Things"],
   },
   {
     slug: "desktop-enterprise-developer",
@@ -64,6 +69,7 @@ export const roles: RoleSeed[] = [
     esco: ["ICT application developer"],
     onet: ["15-1252.00"],
     survey: ["Developer, desktop or enterprise applications"],
+    extraSkills: ["Git"],
   },
   {
     slug: "embedded-software-engineer",
@@ -73,6 +79,8 @@ export const roles: RoleSeed[] = [
     esco: ["embedded systems software developer"],
     onet: ["15-1252.00", "17-2061.00"],
     survey: ["Developer, embedded applications or devices"],
+    extraSkills: ["C", "C++", "embedded systems", "firmware", "real-time computing", "Linux"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "game-developer",
@@ -82,6 +90,8 @@ export const roles: RoleSeed[] = [
     esco: ["digital games developer"],
     onet: ["15-1252.00", "15-1255.01"],
     survey: ["Developer, game or graphics"],
+    extraSkills: ["Unity (digital game creation systems)", "Unreal Engine", "C++", "computer graphics"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "ai-application-developer",
@@ -91,6 +101,8 @@ export const roles: RoleSeed[] = [
     esco: ["artificial intelligence engineer"],
     onet: ["15-1252.00"],
     survey: ["Developer, AI apps or physical AI"],
+    extraSkills: ["machine learning"],
+    excludeGroups: ["statistical_language"],
   },
   {
     slug: "blockchain-developer",
@@ -100,6 +112,7 @@ export const roles: RoleSeed[] = [
     esco: ["blockchain developer"],
     onet: ["15-1299.07"],
     survey: [],
+    extraSkills: ["Solidity", "Ethereum", "smart contract", "Git"],
   },
   {
     slug: "iot-developer",
@@ -109,6 +122,7 @@ export const roles: RoleSeed[] = [
     esco: ["IoT developer"],
     onet: ["15-1252.00"],
     survey: [],
+    extraSkills: ["embedded systems", "C", "Linux", "MQTT"],
   },
   {
     slug: "solutions-engineer",
@@ -148,7 +162,8 @@ export const roles: RoleSeed[] = [
     esco: ["data analyst"],
     onet: ["15-2051.01"],
     survey: ["Data or business analyst"],
-    extraSkills: ["SQL"],
+    extraSkills: ["SQL", "Tableau", "statistics", "Microsoft Excel"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "business-analyst",
@@ -158,6 +173,8 @@ export const roles: RoleSeed[] = [
     esco: ["ICT business analyst"],
     onet: ["15-1211.00"],
     survey: ["Data or business analyst"],
+    extraSkills: ["business analysis", "Microsoft Excel", "Jira"],
+    excludeGroups: ["general_purpose_language", "javascript_language"],
   },
   {
     slug: "data-engineer",
@@ -167,7 +184,9 @@ export const roles: RoleSeed[] = [
     esco: ["data engineer"],
     onet: ["15-1243.01", "15-1243.00"],
     survey: ["Data engineer"],
-    extraSkills: ["SQL"],
+    extraSkills: ["SQL", "Apache Spark", "Apache Airflow", "data warehouse"],
+    excludeSkills: ["computer science"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "data-scientist",
@@ -177,6 +196,7 @@ export const roles: RoleSeed[] = [
     esco: ["data scientist"],
     onet: ["15-2051.00"],
     survey: ["Data scientist"],
+    extraSkills: ["statistics", "machine learning", "Pandas"],
   },
   {
     slug: "ml-engineer",
@@ -186,6 +206,8 @@ export const roles: RoleSeed[] = [
     esco: ["artificial intelligence engineer"],
     onet: ["15-2051.00", "15-1221.00"],
     survey: ["AI/ML engineer"],
+    extraSkills: ["machine learning", "PyTorch", "MLflow"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "computer-vision-engineer",
@@ -195,6 +217,7 @@ export const roles: RoleSeed[] = [
     esco: ["computer vision engineer"],
     onet: ["15-1221.00", "15-2051.00"],
     survey: [],
+    extraSkills: ["computer vision", "OpenCV", "PyTorch", "deep learning", "Python"],
   },
   {
     slug: "applied-scientist",
@@ -205,6 +228,8 @@ export const roles: RoleSeed[] = [
     esco: ["computer scientist"],
     onet: ["15-1221.00"],
     survey: ["Applied scientist"],
+    extraSkills: ["machine learning", "statistics", "PyTorch"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "database-administrator",
@@ -214,7 +239,8 @@ export const roles: RoleSeed[] = [
     esco: ["database administrator"],
     onet: ["15-1242.00"],
     survey: ["Database administrator or engineer"],
-    extraSkills: ["SQL"],
+    extraSkills: ["SQL", "Linux"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "database-developer",
@@ -224,7 +250,8 @@ export const roles: RoleSeed[] = [
     esco: ["database developer", "database designer"],
     onet: ["15-1243.00"],
     survey: ["Database administrator or engineer"],
-    extraSkills: ["SQL"],
+    extraSkills: ["SQL", "database management systems", "Git"],
+    excludeGroups: ["javascript_language", "backend_framework"],
   },
   {
     slug: "data-warehouse-architect",
@@ -235,7 +262,9 @@ export const roles: RoleSeed[] = [
     esco: ["data warehouse designer"],
     onet: ["15-1243.01", "15-1243.00"],
     survey: [],
-    extraSkills: ["SQL"],
+    extraSkills: ["SQL", "data warehouse", "Snowflake"],
+    excludeSkills: ["AJAX", "Microsoft Access"],
+    excludeGroups: ["backend_framework", "statistical_language", "javascript_language"],
   },
   {
     slug: "it-support-specialist",
@@ -246,6 +275,9 @@ export const roles: RoleSeed[] = [
     esco: ["ICT help desk agent", "ICT technician"],
     onet: ["15-1232.00"],
     survey: ["Support engineer or analyst"],
+    extraSkills: ["Microsoft Windows", "Active Directory", "computer network", "Linux"],
+    excludeSkills: ["HTML/CSS"],
+    excludeGroups: ["general_purpose_language", "javascript_language"],
   },
   {
     slug: "system-administrator",
@@ -256,6 +288,7 @@ export const roles: RoleSeed[] = [
     onet: ["15-1244.00"],
     survey: ["System administrator"],
     extraSkills: ["Linux"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "network-engineer",
@@ -265,6 +298,9 @@ export const roles: RoleSeed[] = [
     esco: ["ICT network engineer", "ICT network administrator"],
     onet: ["15-1244.00", "15-1231.00"],
     survey: [],
+    extraSkills: ["computer network", "computer network protocol", "ICT network routing", "Cisco", "Wireshark", "Linux"],
+    excludeSkills: ["AJAX", "Apache Tomcat", "Eclipse (integrated development environment software)"],
+    excludeGroups: ["backend_framework", "java_build_tool", "javascript_language"],
   },
   {
     slug: "network-architect",
@@ -275,6 +311,7 @@ export const roles: RoleSeed[] = [
     esco: ["ICT network architect"],
     onet: ["15-1241.00"],
     survey: [],
+    extraSkills: ["computer network", "computer network protocol", "network standards", "ICT network routing", "Cisco"],
   },
   {
     slug: "devops-engineer",
@@ -323,7 +360,9 @@ export const roles: RoleSeed[] = [
     esco: ["cloud DevOps engineer"],
     onet: ["15-1299.08"],
     survey: ["Platform engineer"],
-    extraSkills: ["Linux"],
+    extraSkills: ["Linux", "Kubernetes", "Docker", "Terraform", "Amazon Web Services"],
+    excludeSkills: ["Eclipse (integrated development environment software)"],
+    excludeGroups: ["backend_framework"],
   },
   {
     slug: "security-analyst",
@@ -333,6 +372,9 @@ export const roles: RoleSeed[] = [
     esco: ["cyber incident responder", "ICT security administrator"],
     onet: ["15-1212.00"],
     survey: ["Cybersecurity or InfoSec professional"],
+    extraSkills: ["cyber security", "attack vectors", "Splunk", "Wireshark", "Linux"],
+    excludeSkills: ["Internet of Things"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "security-engineer",
@@ -342,6 +384,9 @@ export const roles: RoleSeed[] = [
     esco: ["ICT security administrator", "embedded systems security engineer"],
     onet: ["15-1299.05"],
     survey: ["Cybersecurity or InfoSec professional"],
+    extraSkills: ["cyber security", "security engineering", "Linux"],
+    excludeSkills: ["Internet of Things"],
+    excludeGroups: ["javascript_language"],
   },
   {
     slug: "penetration-tester",
@@ -351,6 +396,7 @@ export const roles: RoleSeed[] = [
     esco: ["ethical hacker"],
     onet: ["15-1299.04"],
     survey: [],
+    extraSkills: ["ethical hacking principles", "attack vectors", "Kali Linux", "Metasploit", "Nmap", "Wireshark"],
   },
   {
     slug: "digital-forensics-analyst",
@@ -360,6 +406,7 @@ export const roles: RoleSeed[] = [
     esco: ["digital forensics expert"],
     onet: ["15-1299.06"],
     survey: [],
+    extraSkills: ["computer forensics", "Linux", "Wireshark", "cyber security"],
   },
   {
     slug: "chief-information-security-officer",
@@ -370,6 +417,7 @@ export const roles: RoleSeed[] = [
     esco: ["chief ICT security officer"],
     onet: ["11-3021.00"],
     survey: [],
+    extraSkills: ["cyber security", "information security strategy", "ICT security standards", "ICT security legislation", "risk management"],
   },
   {
     slug: "qa-tester",
@@ -380,6 +428,7 @@ export const roles: RoleSeed[] = [
     esco: ["software tester", "ICT test analyst"],
     onet: ["15-1253.00"],
     survey: ["Developer, QA or test"],
+    extraSkills: ["levels of software testing"],
   },
   {
     slug: "test-automation-engineer",
@@ -389,6 +438,7 @@ export const roles: RoleSeed[] = [
     esco: ["ICT integration tester", "ICT system tester"],
     onet: ["15-1253.00"],
     survey: ["Developer, QA or test"],
+    extraSkills: ["levels of software testing"],
   },
   {
     slug: "qa-manager",
@@ -399,6 +449,7 @@ export const roles: RoleSeed[] = [
     esco: ["ICT quality assurance manager"],
     onet: ["15-1253.00", "11-3021.00"],
     survey: [],
+    extraSkills: ["levels of software testing", "quality assurance methodologies", "ICT project management methodologies", "Selenium"],
   },
   {
     slug: "ux-designer",
@@ -408,6 +459,9 @@ export const roles: RoleSeed[] = [
     esco: ["user experience analyst", "user interface designer"],
     onet: ["15-1255.00"],
     survey: ["UX, research, or UI design professional"],
+    extraSkills: ["Prototyping development", "usability engineering", "software UI design patterns"],
+    excludeSkills: ["AJAX"],
+    excludeGroups: ["backend_framework", "general_purpose_language", "statistical_language", "javascript_language"],
   },
   {
     slug: "product-manager",
@@ -417,6 +471,9 @@ export const roles: RoleSeed[] = [
     esco: ["ICT product manager"],
     onet: ["15-1299.09"],
     survey: ["Product manager"],
+    extraSkills: ["Agile project management", "Jira"],
+    excludeSkills: ["Docker"],
+    excludeGroups: ["general_purpose_language", "javascript_language"],
   },
   {
     slug: "it-project-manager",
@@ -427,6 +484,8 @@ export const roles: RoleSeed[] = [
     esco: ["ICT project manager"],
     onet: ["15-1299.09"],
     survey: ["Project manager"],
+    extraSkills: ["ICT project management methodologies", "Agile project management", "Jira"],
+    excludeGroups: ["general_purpose_language", "javascript_language"],
   },
   {
     slug: "engineering-manager",
@@ -437,6 +496,7 @@ export const roles: RoleSeed[] = [
     esco: ["software manager"],
     onet: ["11-3021.00"],
     survey: ["Engineering manager"],
+    extraSkills: ["Agile project management"],
   },
   {
     slug: "chief-technology-officer",

@@ -43,7 +43,11 @@ const java = req("Java", 0.44, { group: "general_purpose_language" });
 const postgres = req("PostgreSQL", 0.7, { group: "relational_database" });
 const sql = req("SQL", 0.75, { kind: "knowledge" });
 const docker = req("Docker", 0.68);
-const programming = req("computer programming", 0.55, { kind: "knowledge", sources: ["esco"] });
+const programming = req("computer programming", 0.55, {
+  kind: "knowledge",
+  sources: ["esco"],
+  concrete: true,
+});
 const debug = req("debug software", 0.55, { kind: "skill", sources: ["esco"] });
 const kafka = req("Apache Kafka", 0.3, { group: "message_broker" });
 const rows = [python, csharp, java, postgres, sql, docker, programming, debug, kafka];
@@ -63,6 +67,18 @@ describe("groupRequirements", () => {
     expect(isPractice(debug)).toBe(true);
     expect(isPractice(programming)).toBe(false);
     expect(grouped.practices.map((p) => p.label)).toEqual(["debug software"]);
+  });
+
+  it("lists abstract ESCO topics as practices except when matching roles", () => {
+    const topic = req("digital systems", 0.55, { kind: "knowledge", sources: ["esco"] });
+    expect(isPractice(topic)).toBe(true);
+    expect(isPractice(topic, true)).toBe(false);
+    expect(isPractice({ ...topic, sources: ["esco", "manual"] })).toBe(false);
+    const display = groupRequirements([sql, topic], (s) => s);
+    const matching = groupRequirements([sql, topic], (s) => s, true);
+    expect(display.requirements.map((r) => r.label)).toEqual(["SQL"]);
+    expect(display.practices.map((p) => p.label)).toEqual(["digital systems"]);
+    expect(matching.requirements.map((r) => r.label)).toEqual(["SQL", "digital systems"]);
   });
 
   it("merges a role's skills from one substitution group into a single any-of requirement", () => {
