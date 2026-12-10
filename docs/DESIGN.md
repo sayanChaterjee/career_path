@@ -431,6 +431,13 @@ skill, which was not a realistic plan.
 - Plan chat: a thread of the latest plan and its parents for the target. Budget presets start a
   plan; a message or a suggestion chip sends a revision. Rule-based plans and auto-deferred skills
   are labelled.
+- Without JavaScript: reveal effects render with `opacity: 0` on the server, so a `<noscript>`
+  style shows every `[data-reveal]` element; the sign-in page is fully readable with scripts off.
+- Contrast: the faintest text colour is `#8a8a93`, at least 5.1:1 on every surface (it was
+  `#71717a`, 3.6-4.4:1, below WCAG AA for small text).
+- Browser tests (`apps/web/e2e`, Playwright, run in CI against the production build): a signed-out
+  visit lands on sign-in with no console or CSP errors, security headers are sent, and the page
+  is readable with JavaScript disabled. The last test fails without the `<noscript>` rule.
 
 ## Authentication
 

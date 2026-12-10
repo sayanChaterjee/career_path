@@ -22,6 +22,7 @@ export function TextReveal({
   const Tag = m[as];
   return (
     <Tag
+      data-reveal
       className={className}
       initial="hidden"
       animate="show"
@@ -32,6 +33,7 @@ export function TextReveal({
         <m.span
           key={i}
           aria-hidden
+          data-reveal
           variants={word}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           className="inline-block whitespace-pre"
@@ -56,6 +58,7 @@ export function FadeIn({
 }) {
   return (
     <m.div
+      data-reveal
       className={className}
       initial={{ opacity: 0, y, filter: "blur(6px)" }}
       whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}

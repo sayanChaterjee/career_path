@@ -34,3 +34,6 @@ npm-debug.log*
 
 load/.sessions.json
 load/results/
+
+/apps/web/test-results/
+/apps/web/playwright-report/

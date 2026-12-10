@@ -20,6 +20,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-ink text-fg">
+        <noscript>
+          <style>
+            {"[data-reveal]{opacity:1!important;transform:none!important;filter:none!important}"}
+          </style>
+        </noscript>
         <Backdrop />
         <Providers>
           <Header />
