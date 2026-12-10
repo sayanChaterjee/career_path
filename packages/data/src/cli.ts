@@ -91,6 +91,10 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(err instanceof Error ? err.message.split("\nparams:")[0] : err);
+  for (let cause = (err as { cause?: unknown })?.cause; cause; ) {
+    console.error(`caused by: ${cause instanceof Error ? cause.message : String(cause)}`);
+    cause = (cause as { cause?: unknown }).cause;
+  }
   process.exitCode = 1;
 });
