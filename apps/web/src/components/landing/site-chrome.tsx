@@ -5,45 +5,12 @@ import { currentTheme, isSignedIn } from "@/components/layout/shell";
 import { Logo } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
+import { NavBar } from "./nav-bar";
 import { ScreenWall } from "./screen-wall";
 
 export async function SiteNav() {
   const [theme, signedIn] = await Promise.all([currentTheme(), isSignedIn()]);
-  return (
-    <header className="sticky top-0 z-40 border-b border-line bg-ink/75 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-        <Logo />
-        <nav className="hidden items-center gap-7 text-sm text-muted md:flex">
-          <SectionLink section="how" className="transition-colors hover:text-fg">
-            How it works
-          </SectionLink>
-          <SectionLink section="results" className="transition-colors hover:text-fg">
-            Results
-          </SectionLink>
-          <SectionLink section="features" className="transition-colors hover:text-fg">
-            Features
-          </SectionLink>
-        </nav>
-        <div className="flex items-center gap-2">
-          <ThemeToggle initial={theme} className="max-sm:hidden" />
-          {signedIn ? (
-            <ButtonLink href="/dashboard" size="sm">
-              Dashboard <ArrowRight />
-            </ButtonLink>
-          ) : (
-            <>
-              <ButtonLink href="/signin" variant="ghost" size="sm" className="max-sm:hidden">
-                Sign in
-              </ButtonLink>
-              <ButtonLink href="/signin" size="sm">
-                Get started
-              </ButtonLink>
-            </>
-          )}
-        </div>
-      </div>
-    </header>
-  );
+  return <NavBar signedIn={signedIn} theme={theme} />;
 }
 
 export function ClosingCta({ start }: { start: string }) {

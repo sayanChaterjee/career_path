@@ -9,6 +9,23 @@ function watchErrors(page: import("@playwright/test").Page) {
   return problems;
 }
 
+test("the site menu opens, closes with Escape and its links scroll to sections", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: "Open menu" });
+  await toggle.click();
+  const menu = page.getByRole("dialog", { name: "Site menu" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await menu.getByRole("link", { name: /Features/ }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator("#features")).toBeInViewport();
+});
+
 test("a signed-out visitor sees the landing page at / without CSP errors", async ({ page }) => {
   const problems = watchErrors(page);
   await page.goto("/");
