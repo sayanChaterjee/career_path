@@ -9,9 +9,16 @@ function watchErrors(page: import("@playwright/test").Page) {
   return problems;
 }
 
-test("the site menu opens, closes with Escape and its links scroll to sections", async ({
+test("desktop shows the section links and no menu button", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Results", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeHidden();
+});
+
+test("on a phone the site menu opens, closes with Escape and its links scroll", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "Open menu" });
   await toggle.click();

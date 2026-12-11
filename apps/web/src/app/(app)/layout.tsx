@@ -1,4 +1,4 @@
-import { Footer, Header } from "@/components/layout/shell";
+import { SiteFooter, SiteNav } from "@/components/landing/site-chrome";
 
 function Backdrop() {
   return (
@@ -17,12 +17,12 @@ function Backdrop() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <Header />
+      <SiteNav />
       <div className="relative isolate flex flex-1 flex-col">
         <Backdrop />
         {children}
       </div>
-      <Footer />
+      <SiteFooter />
     </>
   );
 }

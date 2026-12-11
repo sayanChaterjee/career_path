@@ -4,9 +4,10 @@ import { ArrowRight, ChevronRight } from "lucide-react";
 import { AnimatePresence, m, type Variants } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { SectionLink } from "@/components/fx/smooth-scroll";
 import { Logo } from "@/components/layout/logo";
+import { UserMenu } from "@/components/layout/user-menu";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
 import { cx } from "@/lib/cx";
@@ -159,19 +160,20 @@ export function NavBar({ signedIn, theme }: { signedIn: boolean; theme: Theme })
             initial={theme}
             className={cx("max-sm:hidden", pill && "hidden lg:inline-flex")}
           />
-          <ButtonLink
-            href={signedIn ? "/dashboard" : "/signin"}
-            size="sm"
-            className="max-sm:hidden"
-          >
-            {signedIn ? (
-              <>
+          {signedIn ? (
+            <>
+              <ButtonLink href="/dashboard" size="sm" className="max-sm:hidden">
                 Dashboard <ArrowRight />
-              </>
-            ) : (
-              "Get started"
-            )}
-          </ButtonLink>
+              </ButtonLink>
+              <Suspense>
+                <UserMenu />
+              </Suspense>
+            </>
+          ) : (
+            <ButtonLink href="/signin" size="sm" className="max-sm:hidden">
+              Get started
+            </ButtonLink>
+          )}
           <button
             ref={toggleRef}
             type="button"
@@ -179,7 +181,7 @@ export function NavBar({ signedIn, theme }: { signedIn: boolean; theme: Theme })
             aria-controls="site-menu"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((o) => !o)}
-            className="group relative z-[60] flex h-8 items-center gap-2 rounded-full border border-line-strong bg-raised px-3 text-xs font-medium transition-colors hover:bg-wash-strong"
+            className="group relative z-[60] flex h-8 items-center md:hidden gap-2 rounded-full border border-line-strong bg-raised px-3 text-xs font-medium transition-colors hover:bg-wash-strong"
           >
             <span className="relative block h-2.5 w-3.5" aria-hidden>
               <span
@@ -212,7 +214,7 @@ export function NavBar({ signedIn, theme }: { signedIn: boolean; theme: Theme })
             exit={{ opacity: 0, scale: 0.95, y: -8, transition: { duration: 0.18 } }}
             transition={{ type: "spring", stiffness: 420, damping: 34 }}
             className={cx(
-              "absolute top-[4.75rem] right-3 w-[min(22rem,calc(100vw-1.5rem))] origin-top-right rounded-[2rem] border border-line-strong bg-raised/85 p-6 shadow-[0_30px_80px_-24px_rgb(0_0_0/0.45)] backdrop-blur-2xl",
+              "absolute top-[4.75rem] right-3 w-[min(22rem,calc(100vw-1.5rem))] md:hidden origin-top-right rounded-[2rem] border border-line-strong bg-raised/85 p-6 shadow-[0_30px_80px_-24px_rgb(0_0_0/0.45)] backdrop-blur-2xl",
               pill
                 ? "sm:right-[max(0.75rem,calc(50%-24rem))]"
                 : "sm:right-[max(0.75rem,calc(50%-34rem))]",

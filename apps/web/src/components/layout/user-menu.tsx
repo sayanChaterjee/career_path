@@ -1,12 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Activity, House, LayoutDashboard, LogOut, Plus, UserRound } from "lucide-react";
+import { Activity, House, LayoutDashboard, LogOut, UserRound } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { buttonStyles } from "@/components/ui/button";
 import { useSignOut } from "@/lib/mutations";
 import { queries } from "@/lib/queries";
 
@@ -57,18 +56,6 @@ export function UserMenu() {
 
   return (
     <div ref={root} className="flex items-center gap-2">
-      {pathname !== "/dashboard" && (
-        <Link
-          href="/dashboard"
-          className={buttonStyles({
-            variant: "ghost",
-            size: "sm",
-            className: "max-sm:hidden",
-          })}
-        >
-          <Plus /> New resume
-        </Link>
-      )}
       <div className="relative">
         <button
           type="button"

@@ -433,11 +433,12 @@ a skill, which was not a realistic plan.
   plan) driven by one `requestAnimationFrame` timeline that starts when the window scrolls into
   view, shows the elapsed time and has a Replay button. Resume lines in the demos are fictional
   and the figures quoted come from the eval reports. Routes are split into an `(app)` group with
-  the signed-in header and a `(public)` group with the marketing nav. The marketing nav turns into
-  a floating pill once the page scrolls, slides a highlight between its links on hover, marks the
-  section in view (an `IntersectionObserver`), and has a Menu button that opens a card of numbered
-  links with the theme toggle (Escape or a click outside closes it, and focus returns to the
-  button); on phones the card is the only navigation. The public pages scroll
+  the signed-in header and a `(public)` group with the marketing nav. Every page, public or signed in, uses the same nav and footer: logo, the three
+  section links, theme toggle, then "Get started" or "Dashboard" with the account menu. It turns into
+  a floating pill once the page scrolls, slides a highlight between its links on hover and marks the
+  section in view (an `IntersectionObserver`). On phones, where the links do not fit, a Menu button
+  opens a card of numbered links with the theme toggle (Escape or a click outside closes it, and
+  focus returns to the button). The public pages scroll
   with Lenis (off when the user prefers reduced motion), and the nav's section links scroll through
   it instead of jumping, so the sections' entrance animations play on the way.
 - Design system: light and dark themes from one set of CSS variables, each written once with

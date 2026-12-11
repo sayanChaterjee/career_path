@@ -43,24 +43,34 @@ export function ClosingCta({ start }: { start: string }) {
 }
 
 export async function SiteFooter() {
-  const theme = await currentTheme();
+  const [theme, signedIn] = await Promise.all([currentTheme(), isSignedIn()]);
+  const sections = [
+    { section: "how", label: "How it works" },
+    { section: "results", label: "Results" },
+    { section: "features", label: "Features" },
+  ];
+  const pages = signedIn
+    ? [
+        { href: "/dashboard", label: "Dashboard" },
+        { href: "/account", label: "Account" },
+        { href: "/status", label: "Status" },
+      ]
+    : [{ href: "/signin", label: "Sign in" }];
   return (
     <footer className="border-t border-line">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-10 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <Logo />
-        <nav className="flex flex-wrap gap-6 text-muted">
-          <SectionLink section="how" className="hover:text-fg">
-            How it works
-          </SectionLink>
-          <SectionLink section="results" className="hover:text-fg">
-            Results
-          </SectionLink>
-          <SectionLink section="features" className="hover:text-fg">
-            Features
-          </SectionLink>
-          <Link href="/signin" className="hover:text-fg">
-            Sign in
-          </Link>
+        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-muted">
+          {sections.map((l) => (
+            <SectionLink key={l.section} section={l.section} className="hover:text-fg">
+              {l.label}
+            </SectionLink>
+          ))}
+          {pages.map((l) => (
+            <Link key={l.href} href={l.href} className="hover:text-fg">
+              {l.label}
+            </Link>
+          ))}
         </nav>
         <ThemeToggle initial={theme} />
       </div>
