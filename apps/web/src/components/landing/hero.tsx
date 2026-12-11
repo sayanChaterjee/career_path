@@ -7,6 +7,7 @@ import { FadeIn, TextReveal } from "@/components/fx/reveal";
 import { ButtonLink } from "@/components/ui/button";
 import { cx } from "@/lib/cx";
 import { EXAMPLES } from "./examples";
+import { ScreenWall } from "./screen-wall";
 import { useTimeline } from "./timeline";
 
 const TYPE_MS = 22;
@@ -73,6 +74,10 @@ export function Hero({ start }: { start: string }) {
   return (
     <section className="relative isolate px-5 pt-16 pb-10 text-center sm:px-8 sm:pt-24">
       <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+        <ScreenWall className="opacity-45 blur-[1.5px] dark:opacity-35" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_38%,var(--ink)_25%,transparent_80%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-linear-to-t from-ink to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-ink to-transparent" />
         <div className="bg-dots fade-mask absolute inset-0" />
         <div className="absolute top-[-10%] left-1/2 h-[34rem] w-[60rem] -translate-x-[70%] rounded-full bg-(--glow-1) blur-3xl" />
         <div className="absolute top-[5%] left-1/2 h-[28rem] w-[44rem] -translate-x-[5%] rounded-full bg-(--glow-2) blur-3xl" />

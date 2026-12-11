@@ -120,7 +120,7 @@ function AliasArt() {
   );
 }
 
-function RouteArt() {
+export function RouteArt() {
   const nodes = [
     { x: 36, y: 70, label: "Backend", strong: true },
     { x: 165, y: 30, label: "Cloud", strong: true },

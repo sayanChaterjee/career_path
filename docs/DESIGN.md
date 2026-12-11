@@ -426,7 +426,10 @@ a skill, which was not a realistic plan.
   with working demos rather than screenshots: a resume line that types itself and turns into
   skill chips, then moves to the next example on its own (paused while hovered or focused; arrow
   keys and progress dots switch examples), and a scrolling strip of example skills, floating example cards around
-  the hero, and three app-window mock-ups (extract, compare,
+  the hero, a tilted wall of miniature app panels drifting in columns behind the hero and the closing
+  card (rendered components rather than screenshots, so they follow the theme, cost no image bytes
+  and pause off screen; inside the inverted closing card a `scheme-flip` scope re-resolves the
+  `light-dark()` tokens for the opposite scheme), and three app-window mock-ups (extract, compare,
   plan) driven by one `requestAnimationFrame` timeline that starts when the window scrolls into
   view, shows the elapsed time and has a Replay button. Resume lines in the demos are fictional
   and the figures quoted come from the eval reports. Routes are split into an `(app)` group with

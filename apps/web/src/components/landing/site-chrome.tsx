@@ -5,6 +5,7 @@ import { currentTheme, isSignedIn } from "@/components/layout/shell";
 import { Logo } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
+import { ScreenWall } from "./screen-wall";
 
 export async function SiteNav() {
   const [theme, signedIn] = await Promise.all([currentTheme(), isSignedIn()]);
@@ -49,9 +50,12 @@ export function ClosingCta({ start }: { start: string }) {
   return (
     <section className="mx-auto w-full max-w-6xl px-5 py-24 sm:px-8">
       <div className="relative isolate overflow-hidden rounded-3xl bg-inverse px-6 py-16 text-center text-inverse-fg sm:px-12 sm:py-24">
+        <div className="scheme-flip absolute inset-0 -z-10 [color-scheme:dark] dark:[color-scheme:light]">
+          <ScreenWall className="opacity-60 blur-[1.5px]" />
+        </div>
         <div
           aria-hidden
-          className="fade-mask absolute inset-0 -z-10 bg-[radial-gradient(var(--inverse-fg)_1px,transparent_1px)] bg-size-[22px_22px] opacity-15"
+          className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_50%_55%_at_50%_50%,var(--inverse)_30%,transparent_85%)]"
         />
         <div
           aria-hidden

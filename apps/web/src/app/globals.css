@@ -88,6 +88,10 @@
 
 :root {
   color-scheme: light dark;
+}
+
+:root,
+.scheme-flip {
   --ink: light-dark(#fcfcfb, #000000);
   --raised: light-dark(#ffffff, #0a0a0b);
   --elevated: light-dark(#f4f4f2, #121214);
@@ -270,6 +274,16 @@ body {
 @keyframes float {
   50% {
     transform: translateY(-10px);
+  }
+}
+
+@utility wall-col {
+  animation: wall-up var(--wall-duration, 60s) linear infinite;
+}
+
+@keyframes wall-up {
+  to {
+    transform: translateY(-50%);
   }
 }
 
