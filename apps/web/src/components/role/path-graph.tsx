@@ -94,7 +94,14 @@ export function PathGraph({ data }: { data: PathList }) {
           style={{ minWidth: Math.min(width, 480), maxWidth: width + 8 }}
         >
           <defs>
-            <linearGradient id="edge-active" x1="0" x2="1">
+            <linearGradient
+              id="edge-active"
+              gradientUnits="userSpaceOnUse"
+              x1={0}
+              y1={0}
+              x2={width}
+              y2={0}
+            >
               <stop offset="0" stopColor="var(--brand)" />
               <stop offset="1" stopColor="var(--brand-2)" />
             </linearGradient>
