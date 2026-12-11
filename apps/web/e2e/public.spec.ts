@@ -21,7 +21,10 @@ test("a signed-out visitor sees the landing page at / without CSP errors", async
     "/signin",
   );
   await page.getByRole("button", { name: "Next example" }).click();
-  await expect(page.getByText("2 / 4")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Example 2" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   expect(problems).toEqual([]);
 });
 

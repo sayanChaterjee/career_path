@@ -1,7 +1,7 @@
 "use client";
 
 import { useInView, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 export function useTimeline(duration: number, key: string | number = 0) {
   const ref = useRef<HTMLDivElement>(null);
@@ -30,10 +30,10 @@ export function useTimeline(duration: number, key: string | number = 0) {
     return () => cancelAnimationFrame(frame);
   }, [inView, reduced, duration, run, key]);
 
-  const replay = () => {
+  const replay = useCallback(() => {
     setElapsed(0);
     setRun((r) => r + 1);
-  };
+  }, []);
   const shown = reduced ? duration : elapsed;
   return { ref, elapsed: shown, replay, finished: shown >= duration };
 }

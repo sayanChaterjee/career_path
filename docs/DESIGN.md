@@ -424,12 +424,15 @@ a skill, which was not a realistic plan.
   recent resumes) is `/dashboard`, and the landing page's buttons lead there when a session
   cookie is present. Every private path still redirects signed-out visitors to sign-in. The page explains the product
   with working demos rather than screenshots: a resume line that types itself and turns into
-  skill chips (arrow keys switch examples), and a scrolling strip of example skills, floating example cards around
+  skill chips, then moves to the next example on its own (paused while hovered or focused; arrow
+  keys and progress dots switch examples), and a scrolling strip of example skills, floating example cards around
   the hero, and three app-window mock-ups (extract, compare,
   plan) driven by one `requestAnimationFrame` timeline that starts when the window scrolls into
   view, shows the elapsed time and has a Replay button. Resume lines in the demos are fictional
   and the figures quoted come from the eval reports. Routes are split into an `(app)` group with
-  the signed-in header and a `(public)` group with the marketing nav.
+  the signed-in header and a `(public)` group with the marketing nav. The public pages scroll
+  with Lenis (off when the user prefers reduced motion), and the nav's section links scroll through
+  it instead of jumping, so the sections' entrance animations play on the way.
 - Design system: light and dark themes from one set of CSS variables, each written once with
   `light-dark()`, exposed to Tailwind v4 through `@theme inline` (surfaces, lines, text, wash,
   inverse, status colours). The choice (light, dark or system) is a `cp_theme` cookie that the

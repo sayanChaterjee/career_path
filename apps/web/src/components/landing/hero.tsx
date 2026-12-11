@@ -2,7 +2,7 @@
 
 import { ArrowRight, ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FadeIn, TextReveal } from "@/components/fx/reveal";
 import { ButtonLink } from "@/components/ui/button";
 import { cx } from "@/lib/cx";
@@ -10,6 +10,7 @@ import { EXAMPLES } from "./examples";
 import { useTimeline } from "./timeline";
 
 const TYPE_MS = 22;
+const HOLD_MS = 2800;
 
 function highlight(line: string, shown: number, marks: string[]) {
   const ranges = marks
@@ -44,14 +45,26 @@ export function Hero({ start }: { start: string }) {
   const [index, setIndex] = useState(0);
   const example = EXAMPLES[index]!;
   const typing = example.line.length * TYPE_MS;
-  const { ref, elapsed, replay } = useTimeline(typing + 400 + example.skills.length * 180, index);
+  const duration = typing + 400 + example.skills.length * 180;
+  const { ref, elapsed, replay, finished } = useTimeline(duration, index);
+  const [paused, setPaused] = useState(false);
   const shown = Math.min(example.line.length, Math.floor(elapsed / TYPE_MS));
   const found = Math.max(0, Math.floor((elapsed - typing - 200) / 180) + 1);
 
-  const go = (step: number) => {
-    setIndex((i) => (i + step + EXAMPLES.length) % EXAMPLES.length);
-    replay();
-  };
+  const show = useCallback(
+    (next: (i: number) => number) => {
+      setIndex((i) => (next(i) + EXAMPLES.length) % EXAMPLES.length);
+      replay();
+    },
+    [replay],
+  );
+  const go = (step: number) => show((i) => i + step);
+
+  useEffect(() => {
+    if (!finished || paused) return;
+    const id = setTimeout(() => show((i) => i + 1), HOLD_MS);
+    return () => clearTimeout(id);
+  }, [finished, paused, show]);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "ArrowRight") go(1);
     if (e.key === "ArrowLeft") go(-1);
@@ -88,6 +101,10 @@ export function Hero({ start }: { start: string }) {
           ref={ref}
           tabIndex={0}
           onKeyDown={onKey}
+          onPointerEnter={() => setPaused(true)}
+          onPointerLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
           aria-label="Example: a resume line and the skills found in it. Use the arrow keys for another example."
           className="rounded-[22px] border border-line-strong bg-raised p-2 shadow-(--shadow-card) outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
         >
@@ -136,9 +153,28 @@ export function Hero({ start }: { start: string }) {
               <IconButton label="Previous example" onClick={() => go(-1)}>
                 <ChevronLeft />
               </IconButton>
-              <span className="w-10 text-center text-xs text-subtle tabular-nums">
-                {index + 1} / {EXAMPLES.length}
-              </span>
+              <div className="flex items-center gap-1.5 px-1">
+                {EXAMPLES.map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-label={`Example ${i + 1}`}
+                    aria-current={i === index}
+                    onClick={() => show(() => i)}
+                    className={cx(
+                      "relative h-1.5 overflow-hidden rounded-full bg-track transition-[width] duration-500",
+                      i === index ? "w-8" : "w-1.5 hover:bg-subtle",
+                    )}
+                  >
+                    {i === index && (
+                      <span
+                        className="absolute inset-y-0 left-0 rounded-full bg-fg"
+                        style={{ width: `${Math.min(100, (elapsed / duration) * 100)}%` }}
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
               <IconButton label="Next example" onClick={() => go(1)}>
                 <ChevronRight />
               </IconButton>
@@ -146,7 +182,7 @@ export function Hero({ start }: { start: string }) {
             <span className="hidden items-center gap-1.5 text-xs text-subtle sm:flex">
               <kbd className="rounded border border-line bg-wash px-1.5 font-sans">←</kbd>
               <kbd className="rounded border border-line bg-wash px-1.5 font-sans">→</kbd>
-              for another line
+              or wait for the next
             </span>
             <ButtonLink href={start} size="sm">
               Try with your resume <ArrowRight />

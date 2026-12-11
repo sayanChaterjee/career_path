@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { SectionLink } from "@/components/fx/smooth-scroll";
 import { currentTheme, isSignedIn } from "@/components/layout/shell";
 import { Logo } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -12,15 +13,15 @@ export async function SiteNav() {
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
         <Logo />
         <nav className="hidden items-center gap-7 text-sm text-muted md:flex">
-          <Link href="/#how" className="transition-colors hover:text-fg">
+          <SectionLink section="how" className="transition-colors hover:text-fg">
             How it works
-          </Link>
-          <Link href="/#results" className="transition-colors hover:text-fg">
+          </SectionLink>
+          <SectionLink section="results" className="transition-colors hover:text-fg">
             Results
-          </Link>
-          <Link href="/#features" className="transition-colors hover:text-fg">
+          </SectionLink>
+          <SectionLink section="features" className="transition-colors hover:text-fg">
             Features
-          </Link>
+          </SectionLink>
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle initial={theme} className="max-sm:hidden" />
@@ -77,15 +78,15 @@ export async function SiteFooter() {
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-10 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <Logo />
         <nav className="flex flex-wrap gap-6 text-muted">
-          <Link href="/#how" className="hover:text-fg">
+          <SectionLink section="how" className="hover:text-fg">
             How it works
-          </Link>
-          <Link href="/#results" className="hover:text-fg">
+          </SectionLink>
+          <SectionLink section="results" className="hover:text-fg">
             Results
-          </Link>
-          <Link href="/#features" className="hover:text-fg">
+          </SectionLink>
+          <SectionLink section="features" className="hover:text-fg">
             Features
-          </Link>
+          </SectionLink>
           <Link href="/signin" className="hover:text-fg">
             Sign in
           </Link>

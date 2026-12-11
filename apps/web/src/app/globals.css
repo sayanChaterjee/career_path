@@ -157,6 +157,37 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ink);
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--ink);
+}
+
+@supports (-moz-appearance: none) {
+  html {
+    scrollbar-color: var(--brand) var(--ink);
+    scrollbar-width: thin;
+  }
+}
+
 ::selection {
   background: color-mix(in srgb, var(--brand) 25%, transparent);
   color: var(--fg);
