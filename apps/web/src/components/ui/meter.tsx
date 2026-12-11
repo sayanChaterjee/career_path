@@ -4,9 +4,9 @@ import { m } from "motion/react";
 import { cx } from "@/lib/cx";
 
 const FILLS = {
-  brand: "from-brand via-violet-400 to-brand-2",
-  good: "from-emerald-500 to-teal-300",
-  neutral: "from-zinc-500 to-zinc-300",
+  brand: "from-brand to-brand-2",
+  good: "from-good-dot to-good-dot",
+  neutral: "from-subtle to-subtle",
 } as const;
 
 export function Meter({
@@ -28,7 +28,7 @@ export function Meter({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(value * 100)}
-      className={cx("h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]", className)}
+      className={cx("h-1.5 w-full overflow-hidden rounded-full bg-track", className)}
     >
       <m.div
         className={cx("h-full rounded-full bg-linear-to-r", FILLS[tone])}

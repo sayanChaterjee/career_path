@@ -63,7 +63,7 @@ export function UserMenu() {
           className={buttonStyles({
             variant: "ghost",
             size: "sm",
-            className: "hidden sm:inline-flex",
+            className: "max-sm:hidden",
           })}
         >
           <Plus /> New resume
@@ -88,7 +88,7 @@ export function UserMenu() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.97 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute top-11 right-0 z-50 w-64 origin-top-right overflow-hidden rounded-2xl border border-line-strong bg-elevated/95 p-1.5 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.9)] backdrop-blur-xl"
+              className="absolute top-11 right-0 z-50 w-64 origin-top-right overflow-hidden rounded-2xl border border-line-strong bg-raised p-1.5 shadow-[0_24px_60px_-16px_rgb(0_0_0/0.35)]"
             >
               <div className="px-3 py-2.5">
                 <p className="truncate text-sm font-medium">{user.name ?? "Signed in"}</p>
@@ -107,7 +107,7 @@ export function UserMenu() {
                 role="menuitem"
                 disabled={signOut.isPending}
                 onClick={() => signOut.mutate()}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-white/[0.06] hover:text-fg [&>svg]:size-4"
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-wash-strong hover:text-fg [&>svg]:size-4"
               >
                 <LogOut /> {signOut.isPending ? "Signing out…" : "Sign out"}
               </button>
@@ -132,7 +132,7 @@ function MenuLink({
     <Link
       href={href}
       role="menuitem"
-      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-white/[0.06] hover:text-fg [&>svg]:size-4"
+      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-wash-strong hover:text-fg [&>svg]:size-4"
     >
       {icon}
       {children}

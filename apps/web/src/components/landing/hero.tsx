@@ -1,0 +1,177 @@
+"use client";
+
+import { ArrowRight, ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { FadeIn, TextReveal } from "@/components/fx/reveal";
+import { ButtonLink } from "@/components/ui/button";
+import { cx } from "@/lib/cx";
+import { EXAMPLES } from "./examples";
+import { useTimeline } from "./timeline";
+
+const TYPE_MS = 22;
+
+function highlight(line: string, shown: number, marks: string[]) {
+  const ranges = marks
+    .map((mark) => {
+      const start = line.indexOf(mark);
+      return start < 0 ? null : ([start, start + mark.length] as const);
+    })
+    .filter((r): r is readonly [number, number] => r !== null)
+    .sort((a, b) => a[0] - b[0]);
+  const out: ReactNode[] = [];
+  let i = 0;
+  for (const [start, end] of ranges) {
+    if (start < i) continue;
+    out.push(line.slice(i, Math.min(start, shown)));
+    if (start < shown)
+      out.push(
+        <mark
+          key={start}
+          className="rounded-[4px] bg-brand/15 px-0.5 text-fg decoration-brand/60 underline-offset-4 transition-colors"
+        >
+          {line.slice(start, Math.min(end, shown))}
+        </mark>,
+      );
+    i = end;
+    if (start >= shown) break;
+  }
+  if (i < shown) out.push(line.slice(i, shown));
+  return out;
+}
+
+export function Hero() {
+  const [index, setIndex] = useState(0);
+  const example = EXAMPLES[index]!;
+  const typing = example.line.length * TYPE_MS;
+  const { ref, elapsed, replay } = useTimeline(typing + 400 + example.skills.length * 180, index);
+  const shown = Math.min(example.line.length, Math.floor(elapsed / TYPE_MS));
+  const found = Math.max(0, Math.floor((elapsed - typing - 200) / 180) + 1);
+
+  const go = (step: number) => {
+    setIndex((i) => (i + step + EXAMPLES.length) % EXAMPLES.length);
+    replay();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+  };
+
+  return (
+    <section className="relative px-5 pt-16 pb-10 text-center sm:px-8 sm:pt-24">
+      <FadeIn>
+        <span className="inline-flex items-center gap-2 rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
+          <span className="size-1.5 rounded-full bg-good-dot" />
+          Skills, gaps and plans, measured
+        </span>
+      </FadeIn>
+      <TextReveal
+        text="Your resume, read like a hiring manager would."
+        className="mx-auto mt-6 max-w-4xl text-[2.6rem] leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-6xl lg:text-[4.1rem]"
+        delay={0.05}
+      />
+      <FadeIn delay={0.35}>
+        <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
+          CareerPath finds the skills your resume can prove, measures the gap to the role you want,
+          and writes a week-by-week plan to close it.
+        </p>
+      </FadeIn>
+
+      <FadeIn delay={0.5} className="mx-auto mt-12 max-w-3xl text-left">
+        <div
+          ref={ref}
+          tabIndex={0}
+          onKeyDown={onKey}
+          aria-label="Example: a resume line and the skills found in it. Use the arrow keys for another example."
+          className="rounded-[22px] border border-line-strong bg-raised p-2 shadow-(--shadow-card) outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+        >
+          <div className="rounded-2xl bg-wash p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-xs text-subtle">
+              <FileText className="size-3.5" aria-hidden />
+              resume.pdf · experience
+            </div>
+            <p className="mt-3 min-h-[3.5rem] text-lg leading-relaxed text-muted sm:text-xl">
+              {highlight(
+                example.line,
+                shown,
+                example.skills.map((s) => s.evidence),
+              )}
+              {shown < example.line.length && (
+                <span className="ml-0.5 inline-block h-5 w-[2px] translate-y-1 animate-pulse bg-fg" />
+              )}
+            </p>
+          </div>
+          <div className="flex min-h-[4.75rem] flex-wrap content-start items-start gap-2 px-4 pt-4 pb-3">
+            <AnimatePresence>
+              {example.skills.slice(0, found).map((s) => (
+                <m.span
+                  key={`${index}-${s.name}`}
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  className="inline-flex items-center gap-2 rounded-full border border-line bg-raised py-1 pr-3 pl-1.5 text-sm"
+                >
+                  <span
+                    className={cx(
+                      "rounded-full px-1.5 py-px text-[10px] font-medium tracking-wide uppercase",
+                      s.kind === "practice" ? "bg-warn/10 text-warn" : "bg-brand/10 text-accent-fg",
+                    )}
+                  >
+                    {s.kind}
+                  </span>
+                  {s.name}
+                </m.span>
+              ))}
+            </AnimatePresence>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2.5">
+            <div className="flex items-center gap-1">
+              <IconButton label="Previous example" onClick={() => go(-1)}>
+                <ChevronLeft />
+              </IconButton>
+              <span className="w-10 text-center text-xs text-subtle tabular-nums">
+                {index + 1} / {EXAMPLES.length}
+              </span>
+              <IconButton label="Next example" onClick={() => go(1)}>
+                <ChevronRight />
+              </IconButton>
+            </div>
+            <span className="hidden items-center gap-1.5 text-xs text-subtle sm:flex">
+              <kbd className="rounded border border-line bg-wash px-1.5 font-sans">←</kbd>
+              <kbd className="rounded border border-line bg-wash px-1.5 font-sans">→</kbd>
+              for another line
+            </span>
+            <ButtonLink href="/signin" size="sm">
+              Try with your resume <ArrowRight />
+            </ButtonLink>
+          </div>
+        </div>
+        <p className="mt-4 text-center text-xs text-subtle">
+          Every skill links back to the words that prove it. Lines above are fictional.
+        </p>
+      </FadeIn>
+    </section>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-wash-strong hover:text-fg [&>svg]:size-4"
+    >
+      {children}
+    </button>
+  );
+}

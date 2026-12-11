@@ -29,7 +29,7 @@ export function CurrentRoleCard({
   if (error) return <Notice tone="bad">{errorMessage(error)}</Notice>;
   if (!data)
     return (
-      <Card glow={false}>
+      <Card>
         <Skeleton className="h-3 w-28" />
         <Skeleton className="mt-5 h-8 w-1/2" />
         <Skeleton className="mt-3 h-3 w-3/4" />
@@ -66,7 +66,7 @@ export function CurrentRoleCard({
                 key={c.slug}
                 type="button"
                 onClick={() => onChoose(c.slug)}
-                className="rounded-full border border-line-strong bg-white/[0.02] px-3 py-1.5 text-sm transition-colors hover:border-brand/60 hover:bg-brand/10"
+                className="rounded-full border border-line-strong bg-wash px-3 py-1.5 text-sm transition-colors hover:border-brand/60 hover:bg-brand/10"
               >
                 {c.title}
               </button>
@@ -129,7 +129,7 @@ function RoleRow({
         href={href}
         onPointerEnter={prefetch}
         onFocus={prefetch}
-        className="group block rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.04]"
+        className="group block rounded-xl px-3 py-3 transition-colors hover:bg-wash-strong"
       >
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 font-medium">

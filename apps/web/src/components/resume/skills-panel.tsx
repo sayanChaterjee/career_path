@@ -15,9 +15,9 @@ const KINDS = [
 ] as const;
 
 const DOT: Record<Strength, string> = {
-  strong: "bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153/0.8)]",
-  medium: "bg-amber-400",
-  weak: "bg-zinc-500",
+  strong: "bg-good-dot",
+  medium: "bg-warn-dot",
+  weak: "bg-subtle",
 };
 
 const STRENGTH_HELP: Record<Strength, string> = {
@@ -46,7 +46,7 @@ function Evidence({ skill }: { skill: ResumeSkill }) {
             <> · written as “{skill.mention}”</>
           )}
         </p>
-        <blockquote className="mt-2.5 flex gap-2.5 leading-relaxed text-zinc-200">
+        <blockquote className="mt-2.5 flex gap-2.5 leading-relaxed text-fg">
           <Quote className="mt-0.5 size-4 shrink-0 text-brand" />
           {skill.evidence}
         </blockquote>
@@ -112,8 +112,8 @@ export function SkillsPanel({
                       className={cx(
                         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] transition-colors duration-200",
                         active
-                          ? "border-brand/70 bg-brand/15 text-fg shadow-[0_0_20px_-4px_rgb(139_124_255/0.6)]"
-                          : "border-line-strong bg-white/[0.02] text-zinc-300 hover:border-white/25 hover:bg-white/[0.05]",
+                          ? "border-brand/70 bg-brand/15 text-fg"
+                          : "border-line-strong bg-wash text-muted hover:border-subtle hover:bg-wash-strong",
                       )}
                     >
                       <span className={cx("size-1.5 rounded-full", DOT[s])} />

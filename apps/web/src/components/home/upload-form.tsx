@@ -96,13 +96,9 @@ export function UploadForm() {
                   "group relative flex min-h-52 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed px-6 py-10 text-center transition-all duration-300",
                   dragging
                     ? "scale-[1.01] border-brand bg-brand/[0.07]"
-                    : "border-line-strong bg-white/[0.015] hover:border-white/25 hover:bg-white/[0.03]",
+                    : "border-line-strong bg-wash hover:border-subtle hover:bg-wash",
                 )}
               >
-                <div
-                  aria-hidden
-                  className="bg-grid absolute inset-0 opacity-40 [mask-image:radial-gradient(circle_at_center,#000,transparent_70%)]"
-                />
                 <input
                   ref={input}
                   type="file"
@@ -128,14 +124,14 @@ export function UploadForm() {
                         e.stopPropagation();
                         setFile(null);
                       }}
-                      className="ml-2 rounded-md p-1 text-subtle hover:bg-white/10 hover:text-fg"
+                      className="ml-2 rounded-md p-1 text-subtle hover:bg-track hover:text-fg"
                     >
                       <X className="size-4" />
                     </button>
                   </div>
                 ) : (
                   <div className="relative">
-                    <span className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-line-strong bg-elevated shadow-[0_0_40px_-8px_rgb(139_124_255/0.6)] transition-transform duration-500 ease-out-expo group-hover:-translate-y-1">
+                    <span className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-line-strong bg-elevated transition-transform duration-500 ease-out-expo group-hover:-translate-y-1">
                       <FileUp className="size-5 text-brand" />
                     </span>
                     <p className="mt-4 font-medium">Drop your resume here, or click to choose</p>
@@ -158,10 +154,10 @@ export function UploadForm() {
                 rows={9}
                 aria-label="Resume text"
                 placeholder="Paste the text of your resume…"
-                className="min-h-52 w-full resize-y rounded-xl border border-line-strong bg-white/[0.02] p-4 text-sm leading-relaxed outline-none placeholder:text-subtle focus:border-brand/60"
+                className="min-h-52 w-full resize-y rounded-xl border border-line-strong bg-wash p-4 text-sm leading-relaxed outline-none placeholder:text-subtle focus:border-brand/60"
               />
               <div className="mt-1.5 flex items-center gap-3">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-track">
                   <div
                     className="h-full rounded-full bg-linear-to-r from-brand to-brand-2 transition-[width] duration-300"
                     style={{ width: `${Math.min(100, (length / MIN_TEXT) * 100)}%` }}

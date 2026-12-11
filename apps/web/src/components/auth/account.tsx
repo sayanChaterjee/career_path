@@ -49,7 +49,7 @@ export function Account() {
         </Button>
       </Card>
 
-      <Card className="border-rose-500/15" glow={false}>
+      <Card className="border-bad/20">
         <CardTitle icon={<ShieldAlert />}>Danger zone</CardTitle>
         <p className="text-sm leading-relaxed text-muted">
           Deletes your account, every resume you uploaded, its extracted skills and all your plans.
@@ -67,9 +67,9 @@ export function Account() {
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              className="mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/[0.06] p-3"
+              className="mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-bad/25 bg-bad/[0.06] p-3"
             >
-              <p className="mr-auto text-sm text-rose-200">Delete everything for good?</p>
+              <p className="mr-auto text-sm text-bad">Delete everything for good?</p>
               <Button
                 variant="ghost"
                 size="sm"
@@ -80,7 +80,7 @@ export function Account() {
               </Button>
               <Button
                 size="sm"
-                className="bg-rose-500 text-white shadow-none hover:bg-rose-400"
+                className="bg-rose-600 text-white shadow-none hover:bg-rose-700"
                 disabled={remove.isPending}
                 onClick={() => remove.mutate()}
               >

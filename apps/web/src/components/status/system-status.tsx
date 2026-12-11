@@ -104,14 +104,14 @@ function CheckCard({
             <span className="ml-1 text-sm font-normal text-subtle">ms</span>
           </>
         ) : (
-          <span className="text-base text-rose-300">{check.error ?? "down"}</span>
+          <span className="text-base text-bad">{check.error ?? "down"}</span>
         )}
       </p>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-track">
         <div
           className={cx(
             "h-full rounded-full transition-[width] duration-700",
-            up ? "bg-linear-to-r from-emerald-500 to-teal-300" : "bg-rose-500",
+            up ? "bg-good-dot" : "bg-bad-dot",
           )}
           style={{ width: up ? `${Math.max(4, Math.min(100, 100 - latency))}%` : "100%" }}
         />
@@ -128,13 +128,13 @@ function Dot({ up, large }: { up: boolean; large?: boolean }) {
       className={cx(
         "relative inline-flex rounded-full",
         large ? "size-3" : "size-2",
-        up ? "bg-emerald-400" : "bg-rose-500",
+        up ? "bg-good-dot" : "bg-bad-dot",
       )}
     >
       <span
         className={cx(
           "absolute inset-0 animate-ping rounded-full opacity-60",
-          up ? "bg-emerald-400" : "bg-rose-500",
+          up ? "bg-good-dot" : "bg-bad-dot",
         )}
       />
     </span>

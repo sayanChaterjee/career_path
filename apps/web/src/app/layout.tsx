@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { connection } from "next/server";
-import { Backdrop } from "@/components/fx/background";
-import { Footer, Header } from "@/components/layout/shell";
+import { currentTheme } from "@/components/layout/shell";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -15,24 +14,28 @@ export const metadata: Metadata = {
     "Resume to proven skills, the gap to your next role, the routes people take and a plan to get there",
 };
 
-export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark" };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fcfcfb" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
+  const theme = await currentTheme();
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-ink text-fg">
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ${theme === "system" ? "" : theme}`}
+    >
+      <body className="grain flex min-h-full flex-col bg-ink text-fg">
         <noscript>
           <style>
             {"[data-reveal]{opacity:1!important;transform:none!important;filter:none!important}"}
           </style>
         </noscript>
-        <Backdrop />
-        <Providers>
-          <Header />
-          {children}
-          <Footer />
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

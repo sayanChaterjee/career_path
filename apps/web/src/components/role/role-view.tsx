@@ -37,8 +37,8 @@ export function RoleView() {
       <BackLink href={back}>Your profile</BackLink>
       <div>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="animate-fade-up text-3xl font-semibold tracking-tight sm:text-4xl">
-            <span className="text-gradient">{role.title}</span>
+          <h1 className="animate-fade-up text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
+            {role.title}
           </h1>
           <Badge>{FAMILY[role.family] ?? role.family}</Badge>
           {role.isEntryLevel && <Badge tone="good">entry level</Badge>}

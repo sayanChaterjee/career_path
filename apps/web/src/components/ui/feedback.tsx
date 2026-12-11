@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import { cx } from "@/lib/cx";
 
 const NOTICE = {
-  neutral: ["border-line bg-white/[0.03] text-zinc-300", Info],
-  good: ["border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-200", CheckCircle2],
-  warn: ["border-amber-400/20 bg-amber-400/[0.06] text-amber-100", AlertTriangle],
-  bad: ["border-rose-400/20 bg-rose-400/[0.06] text-rose-200", XCircle],
+  neutral: ["border-line bg-wash text-muted", Info],
+  good: ["border-good/20 bg-good/[0.06] text-good", CheckCircle2],
+  warn: ["border-warn/25 bg-warn/[0.07] text-warn", AlertTriangle],
+  bad: ["border-bad/20 bg-bad/[0.06] text-bad", XCircle],
 } as const;
 
 export function Notice({
@@ -56,7 +56,7 @@ export function SkeletonCard({ lines = 3, className }: { lines?: number; classNa
     <div
       role="status"
       aria-label="Loading"
-      className={cx("rounded-2xl border border-line bg-raised/60 p-6", className)}
+      className={cx("rounded-2xl border border-line bg-raised p-6", className)}
     >
       <Skeleton className="h-3 w-28" />
       <Skeleton className="mt-5 h-6 w-2/3" />
@@ -81,7 +81,7 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
 
 export function Kicker({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-white/[0.03] px-3 py-1 text-xs text-muted backdrop-blur">
+    <span className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-raised px-3 py-1 text-xs text-muted">
       <span className="size-1.5 animate-pulse-ring rounded-full bg-brand" />
       {children}
     </span>

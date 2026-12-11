@@ -47,8 +47,8 @@ export function SignIn() {
         <GoogleIcon />
         Continue with Google
       </a>
-      <div className="flex gap-3 rounded-xl border border-line bg-white/[0.02] p-3.5 text-xs leading-relaxed text-subtle">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-400" />
+      <div className="flex gap-3 rounded-xl border border-line bg-wash p-3.5 text-xs leading-relaxed text-subtle">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-good" />
         <p>
           We use your Google account only to know who you are: your email and name. Your resumes and
           plans are visible to you alone, and you can delete your account and everything in it at

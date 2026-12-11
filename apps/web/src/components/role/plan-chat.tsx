@@ -45,7 +45,7 @@ function Weeks({ body }: { body: PlanBody }) {
           <span className="relative z-10 mt-2 flex size-[27px] shrink-0 items-center justify-center rounded-full border border-line-strong bg-ink text-[11px] font-semibold text-muted tabular-nums">
             {w.week}
           </span>
-          <div className="min-w-0 flex-1 rounded-xl border border-line bg-white/[0.02] p-3.5 transition-colors hover:border-line-strong">
+          <div className="min-w-0 flex-1 rounded-xl border border-line bg-wash p-3.5 transition-colors hover:border-line-strong">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-sm font-medium">{w.title}</p>
               <span className="flex items-center gap-1 text-xs text-subtle tabular-nums">
@@ -60,10 +60,10 @@ function Weeks({ body }: { body: PlanBody }) {
                 </Badge>
               ))}
             </div>
-            <ul className="mt-2.5 space-y-1 text-sm leading-relaxed text-zinc-300">
+            <ul className="mt-2.5 space-y-1 text-sm leading-relaxed text-muted">
               {w.tasks.map((t, j) => (
                 <li key={j} className="flex gap-2">
-                  <span className="mt-2 size-1 shrink-0 rounded-full bg-zinc-500" />
+                  <span className="mt-2 size-1 shrink-0 rounded-full bg-subtle" />
                   {t}
                 </li>
               ))}
@@ -77,7 +77,7 @@ function Weeks({ body }: { body: PlanBody }) {
 
 function Thinking({ text }: { text: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-line bg-white/[0.02] px-4 py-3.5">
+    <div className="flex items-center gap-3 rounded-2xl border border-line bg-wash px-4 py-3.5">
       <span className="relative flex size-7 items-center justify-center rounded-full bg-brand/15 text-brand">
         <Bot className="size-4" />
         <span className="absolute inset-0 animate-pulse-ring rounded-full" />
@@ -117,7 +117,7 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
       initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       transition={{ duration: 0.5, ease: EASE }}
-      className="rounded-2xl border border-line bg-white/[0.02] p-4"
+      className="rounded-2xl border border-line bg-wash p-4"
     >
       <div className="flex flex-wrap gap-1.5">
         <Badge>
@@ -135,7 +135,7 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
           <Badge tone="warn">{data.usage!.autoDeferred} set aside by the checker</Badge>
         )}
       </div>
-      <p className="mt-3 text-sm leading-relaxed text-zinc-200">{body.summary}</p>
+      <p className="mt-3 text-sm leading-relaxed text-fg">{body.summary}</p>
       {body.path.length > 1 && (
         <p className="mt-2 text-xs text-subtle">
           Route: {body.path.map((r) => r.title).join(" → ")}
@@ -355,7 +355,7 @@ export function PlanChat({
                   animate={{ opacity: 1, y: 0 }}
                   className="flex justify-end"
                 >
-                  <p className="max-w-[85%] rounded-2xl rounded-br-md bg-linear-to-br from-brand to-violet-500 px-4 py-2.5 text-sm text-white shadow-[0_8px_24px_-12px_rgb(139_124_255/0.9)]">
+                  <p className="max-w-[85%] rounded-2xl rounded-br-md bg-inverse px-4 py-2.5 text-sm text-inverse-fg">
                     {p.message}
                   </p>
                 </m.div>
@@ -379,7 +379,7 @@ export function PlanChat({
                     type="button"
                     disabled={busy}
                     onClick={() => send(undefined, s)}
-                    className="rounded-full border border-line-strong bg-white/[0.02] px-3 py-1 text-xs text-muted transition-colors hover:border-brand/50 hover:bg-brand/10 hover:text-fg disabled:opacity-40"
+                    className="rounded-full border border-line-strong bg-wash px-3 py-1 text-xs text-muted transition-colors hover:border-brand/50 hover:bg-brand/10 hover:text-fg disabled:opacity-40"
                   >
                     {s}
                   </button>
@@ -391,7 +391,7 @@ export function PlanChat({
           <form
             onSubmit={send}
             className={cx(
-              "flex items-center gap-2 rounded-2xl border bg-white/[0.02] p-1.5 pl-4 transition-colors focus-within:border-brand/60",
+              "flex items-center gap-2 rounded-2xl border bg-wash p-1.5 pl-4 transition-colors focus-within:border-brand/60",
               canRevise ? "border-line-strong" : "border-line opacity-60",
             )}
           >

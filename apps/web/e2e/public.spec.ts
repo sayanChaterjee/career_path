@@ -1,18 +1,63 @@
 import { expect, test } from "@playwright/test";
 
-test("a signed-out visitor is sent to sign-in, and the page loads without CSP errors", async ({
-  page,
-}) => {
+function watchErrors(page: import("@playwright/test").Page) {
   const problems: string[] = [];
   page.on("console", (m) => {
     if (m.type() === "error") problems.push(m.text());
   });
   page.on("pageerror", (e) => problems.push(e.message));
+  return problems;
+}
+
+test("a signed-out visitor sees the landing page at / without CSP errors", async ({ page }) => {
+  const problems = watchErrors(page);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/signin/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: /read like a hiring manager/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get started" }).first()).toHaveAttribute(
+    "href",
+    "/signin",
+  );
+  await page.getByRole("button", { name: "Next example" }).click();
+  await expect(page.getByText("2 / 4")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a signed-out visitor is sent to sign-in from a private page", async ({ page }) => {
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/signin\?next=%2Faccount$/);
   await expect(page.getByRole("heading", { name: "Sign in to CareerPath" })).toBeVisible();
   await expect(page.getByRole("link", { name: /google/i })).toBeVisible();
-  expect(problems).toEqual([]);
+});
+
+test("the theme follows the system and a choice is kept across reloads", async ({ browser }) => {
+  const context = await browser.newContext({ colorScheme: "dark" });
+  const page = await context.newPage();
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.goto("/");
+  expect(await background()).toBe("rgb(0, 0, 0)");
+  await page.getByRole("radio", { name: "Light theme" }).first().click();
+  expect(await background()).toBe("rgb(252, 252, 251)");
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  expect(await background()).toBe("rgb(252, 252, 251)");
+  const cookie = (await context.cookies()).find((c) => c.name === "cp_theme");
+  expect(cookie?.value).toBe("light");
+  await page.getByRole("radio", { name: "System theme" }).first().click();
+  await page.reload();
+  expect(await background()).toBe("rgb(0, 0, 0)");
+  await context.close();
+});
+
+test("the landing page carries a per-request script nonce", async ({ request }) => {
+  const res = await request.get("/");
+  const csp = res.headers()["content-security-policy"]!;
+  const nonce = /'nonce-([^']+)'/.exec(csp)![1]!;
+  const tags = (await res.text()).match(/<script\b[^>]*>/g) ?? [];
+  expect(tags.length).toBeGreaterThan(0);
+  for (const tag of tags) expect(tag).toContain(`nonce="${nonce}"`);
 });
 
 test("the sign-in page sends security headers and a fresh script nonce", async ({ request }) => {
@@ -36,6 +81,13 @@ test("the sign-in page sends security headers and a fresh script nonce", async (
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+
+  test("the landing page is readable", async ({ page }) => {
+    await page.goto("/");
+    const heading = page.locator("h1[data-reveal]");
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS("opacity", "1");
+  });
 
   test("the sign-in page is readable", async ({ page }) => {
     await page.goto("/signin");

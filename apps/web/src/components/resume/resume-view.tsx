@@ -33,7 +33,7 @@ function Experience({ items }: { items: Resume["experiences"] }) {
           <li key={e.position} className="relative text-sm">
             <span
               aria-hidden
-              className={`absolute top-1.5 -left-[24.5px] size-2 rounded-full ring-4 ring-raised ${e.isCurrent ? "bg-brand" : "bg-zinc-600"}`}
+              className={`absolute top-1.5 -left-[24.5px] size-2 rounded-full ring-4 ring-raised ${e.isCurrent ? "bg-brand" : "bg-line-strong"}`}
             />
             <p className="font-medium">
               {e.title}
@@ -149,7 +149,7 @@ export function ResumeView() {
               </Button>
               <Button
                 size="sm"
-                className="bg-rose-500 text-white shadow-none hover:bg-rose-400"
+                className="bg-rose-600 text-white shadow-none hover:bg-rose-700"
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(undefined, { onSuccess: () => router.push("/") })}
               >
@@ -184,8 +184,8 @@ export function ResumeView() {
       {data.status === "succeeded" && (
         <>
           <div>
-            <h1 className="animate-fade-up text-3xl font-semibold tracking-tight sm:text-4xl">
-              Your <span className="text-gradient">profile</span>
+            <h1 className="animate-fade-up text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
+              Your profile
             </h1>
             <p className="mt-2 animate-fade-up text-sm text-muted [animation-delay:0.1s]">
               Analysed {new Date(data.createdAt).toLocaleDateString()} ·{" "}

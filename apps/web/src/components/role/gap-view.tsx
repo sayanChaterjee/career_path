@@ -21,21 +21,21 @@ const SECTIONS: {
     title: "To learn",
     help: "Essential for the role and not on your resume.",
     tone: "bad",
-    bar: "bg-rose-400",
+    bar: "bg-bad-dot",
   },
   {
     status: "transferable",
     title: "Close to what you know",
     help: "A similar skill from the same family; it counts for half.",
     tone: "warn",
-    bar: "bg-amber-400",
+    bar: "bg-warn-dot",
   },
   {
     status: "met",
     title: "Already covered",
     help: "Shown by your resume, directly or through a more specific skill.",
     tone: "good",
-    bar: "bg-emerald-400",
+    bar: "bg-good-dot",
   },
 ];
 
@@ -75,10 +75,7 @@ function Requirement({ item, bar }: { item: GapItem; bar: string }) {
         {[0.2, 0.4, 0.6, 0.8, 1].map((t) => (
           <span
             key={t}
-            className={cx(
-              "flex-1 rounded-sm",
-              item.importance >= t - 0.1 ? bar : "bg-white/[0.07]",
-            )}
+            className={cx("flex-1 rounded-sm", item.importance >= t - 0.1 ? bar : "bg-track")}
             style={{ height: `${4 + t * 10}px` }}
           />
         ))}
@@ -106,8 +103,8 @@ export function GapView({ gap }: { gap: Gap }) {
                 checked={showOptional}
                 onChange={(e) => setShowOptional(e.target.checked)}
               />
-              <span className="h-4 w-7 rounded-full bg-white/10 transition-colors peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-brand" />
-              <span className="absolute top-0.5 left-0.5 size-3 rounded-full bg-white transition-transform peer-checked:translate-x-3" />
+              <span className="h-4 w-7 rounded-full bg-track transition-colors peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-brand" />
+              <span className="absolute top-0.5 left-0.5 size-3 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-3" />
             </span>
             optional skills
           </label>
@@ -119,25 +116,25 @@ export function GapView({ gap }: { gap: Gap }) {
       <div className="flex flex-col items-center gap-6 sm:flex-row">
         <Ring value={gap.readiness} label="Readiness for this role" />
         <div className="w-full flex-1">
-          <div className="flex h-2 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="flex h-2 overflow-hidden rounded-full bg-track">
             <span
-              className="bg-emerald-400 transition-all duration-700"
+              className="bg-good-dot transition-all duration-700"
               style={{ width: `${(met / total) * 100}%` }}
             />
             <span
-              className="bg-amber-400 transition-all duration-700"
+              className="bg-warn-dot transition-all duration-700"
               style={{ width: `${(transferable / total) * 100}%` }}
             />
             <span
-              className="bg-rose-400/80 transition-all duration-700"
+              className="bg-bad-dot transition-all duration-700"
               style={{ width: `${(missing / total) * 100}%` }}
             />
           </div>
           <dl className="mt-4 grid grid-cols-3 gap-3 text-center sm:text-left">
             {[
-              ["Covered", met, "text-emerald-300"],
-              ["Close", transferable, "text-amber-200"],
-              ["To learn", missing, "text-rose-300"],
+              ["Covered", met, "text-good"],
+              ["Close", transferable, "text-warn"],
+              ["To learn", missing, "text-bad"],
             ].map(([label, n, color]) => (
               <div key={label as string}>
                 <dt className="text-[11px] tracking-wider text-subtle uppercase">{label}</dt>

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const apiUrl = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
 const SESSION_COOKIES = ["__Host-cp_session", "cp_session"];
-const PUBLIC_PAGES = new Set(["/signin"]);
+const PUBLIC_PAGES = new Set(["/signin", "/welcome"]);
 
 function forward(request: NextRequest) {
   const target = new URL(
@@ -35,13 +35,15 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
   ].join("; ");
 }
 
-function page(request: NextRequest) {
+function page(request: NextRequest, rewrite?: string) {
   const nonce = btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development");
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);
-  const response = NextResponse.next({ request: { headers } });
+  const response = rewrite
+    ? NextResponse.rewrite(new URL(rewrite, request.url), { request: { headers } })
+    : NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }
@@ -51,8 +53,9 @@ export function proxy(request: NextRequest) {
   if (pathname === "/api" || pathname.startsWith("/api/")) return forward(request);
   if (PUBLIC_PAGES.has(pathname)) return page(request);
   if (SESSION_COOKIES.some((name) => request.cookies.has(name))) return page(request);
+  if (pathname === "/") return page(request, "/welcome");
   const signin = new URL("/signin", request.url);
-  if (pathname !== "/") signin.searchParams.set("next", pathname + search);
+  signin.searchParams.set("next", pathname + search);
   return NextResponse.redirect(signin);
 }
 

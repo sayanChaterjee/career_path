@@ -398,7 +398,7 @@ a skill, which was not a realistic plan.
 
 ## Frontend
 
-- Pages: home (upload by file or paste, recent resumes), profile (`/resumes/:id`: current role,
+- Pages: a public landing page, sign-in, home (upload by file or paste, recent resumes), profile (`/resumes/:id`: current role,
   skills with evidence, next moves, best-fit roles) and role (`/resumes/:id/roles/:slug`: path
   graph, gap, plan chat). Every page renders per request (the root layout awaits `connection()`),
   because the CSP carries a fresh script nonce; the views are client components under `Suspense`.
@@ -419,12 +419,24 @@ a skill, which was not a realistic plan.
   next user of the browser sees nothing of the last one.
 - Prefetch: hovering or focusing a role prefetches its gap and paths, and hovering a resume
   prefetches the resume, so most navigations render from cache.
-- Design system: a pure black theme from Tailwind v4 `@theme` tokens (surfaces, lines, text, three
-  brand colours, an expo ease). Primitives live in `components/ui` (card with a pointer-following
-  glow, button with a spinning conic border for the main action, badge, meter, ring, segmented
-  control, skeletons); effects in `components/fx` (spotlight, aurora and grid backdrop, word-by-word
-  reveal, fade-in on scroll). Effects are CSS where they can be: the conic border uses
-  `@property --angle`, and the route graph's flowing edges animate `stroke-dashoffset`.
+- Landing page: signed-out visitors on `/` get `/welcome` through a proxy rewrite, so the URL
+  stays `/`; every other private path still redirects to sign-in. The page explains the product
+  with working demos rather than screenshots: a resume line that types itself and turns into
+  skill chips (arrow keys switch examples), and three app-window mock-ups (extract, compare,
+  plan) driven by one `requestAnimationFrame` timeline that starts when the window scrolls into
+  view, shows the elapsed time and has a Replay button. Resume lines in the demos are fictional
+  and the figures quoted come from the eval reports. Routes are split into an `(app)` group with
+  the signed-in header and a `(public)` group with the marketing nav.
+- Design system: light and dark themes from one set of CSS variables, each written once with
+  `light-dark()`, exposed to Tailwind v4 through `@theme inline` (surfaces, lines, text, wash,
+  inverse, status colours). The choice (light, dark or system) is a `cp_theme` cookie that the
+  root layout reads on the server and turns into a class on `<html>`; with no cookie the browser's
+  `prefers-color-scheme` decides. Because the server renders the right class there is no flash of
+  the wrong theme and no inline script, which the CSP would block. The look is deliberately
+  calm: off-white or black canvas, hairline borders, a light paper grain from an SVG data URI,
+  pill buttons in the inverse colour, tight headline tracking. Primitives live in
+  `components/ui` (card, button, badge, meter, ring, segmented control, skeletons) and
+  `components/fx` (word-by-word reveal, fade-in on scroll).
 - Motion: `motion` through `LazyMotion` with `m` components, and the animation features load as a
   separate chunk after first paint. `MotionConfig reducedMotion="user"` and a CSS
   `prefers-reduced-motion` rule turn animation off for users who ask. Counters use a small

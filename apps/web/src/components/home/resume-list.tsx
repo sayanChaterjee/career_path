@@ -22,7 +22,7 @@ export function ResumeList() {
 
   if (isPending)
     return (
-      <Card glow={false}>
+      <Card>
         <Skeleton className="h-3 w-32" />
         <Skeleton className="mt-5 h-10 w-full" />
         <Skeleton className="mt-2 h-10 w-full" />
@@ -46,7 +46,7 @@ export function ResumeList() {
               <Link
                 href={`/resumes/${r.id}`}
                 onPointerEnter={() => void client.prefetchQuery(queries.resume(r.id))}
-                className="group flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.04]"
+                className="group flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-wash-strong"
               >
                 <span className="flex items-center gap-3 text-sm">
                   <span className="flex size-8 items-center justify-center rounded-lg border border-line bg-elevated text-subtle transition-colors group-hover:text-brand">

@@ -6,7 +6,7 @@ export function Select({ className, children, ...props }: ComponentProps<"select
   return (
     <div className={cx("relative", className)}>
       <select
-        className="h-10 w-full cursor-pointer appearance-none rounded-xl border border-line-strong bg-white/[0.03] pr-9 pl-3.5 text-sm text-fg transition-colors outline-none hover:border-white/25 focus:border-brand/60 [&>optgroup]:bg-elevated [&>option]:bg-elevated"
+        className="h-10 w-full cursor-pointer appearance-none rounded-xl border border-line-strong bg-raised pr-9 pl-3.5 text-sm text-fg transition-colors outline-none hover:border-subtle focus:border-brand/60 [&>optgroup]:bg-elevated [&>option]:bg-elevated"
         {...props}
       >
         {children}
@@ -38,12 +38,12 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="relative grid rounded-xl border border-line bg-white/[0.03] p-1 text-sm"
+      className="relative grid rounded-xl border border-line bg-wash p-1 text-sm"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 rounded-lg bg-white/[0.09] shadow-[inset_0_1px_0_0_rgb(255_255_255/0.08)] transition-transform duration-300 ease-out-expo"
+        className="absolute inset-y-1 left-1 rounded-lg bg-raised shadow-(--shadow-card) ring-1 ring-line transition-transform duration-300 ease-out-expo"
         style={{
           width: `calc((100% - 0.5rem) / ${options.length})`,
           transform: `translateX(${index * 100}%)`,
@@ -58,7 +58,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cx(
             "relative z-10 rounded-lg px-3 py-1.5 font-medium transition-colors",
-            o.value === value ? "text-fg" : "text-subtle hover:text-zinc-300",
+            o.value === value ? "text-fg" : "text-subtle hover:text-fg",
           )}
         >
           {o.label}

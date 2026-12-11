@@ -95,16 +95,9 @@ export function PathGraph({ data }: { data: PathList }) {
         >
           <defs>
             <linearGradient id="edge-active" x1="0" x2="1">
-              <stop offset="0" stopColor="#8b7cff" />
-              <stop offset="1" stopColor="#5ad1ff" />
+              <stop offset="0" stopColor="var(--brand)" />
+              <stop offset="1" stopColor="var(--brand-2)" />
             </linearGradient>
-            <linearGradient id="node-target" x1="0" x2="1" y1="0" y2="1">
-              <stop offset="0" stopColor="#6d5cff" />
-              <stop offset="1" stopColor="#2a8fc0" />
-            </linearGradient>
-            <filter id="node-glow" x="-30%" y="-60%" width="160%" height="220%">
-              <feGaussianBlur stdDeviation="8" />
-            </filter>
           </defs>
           {edges.map((e) => {
             const a = pos(nodes.get(e.from)!);
@@ -122,7 +115,7 @@ export function PathGraph({ data }: { data: PathList }) {
                   d={d}
                   fill="none"
                   strokeWidth={1 + 3 * e.strength}
-                  stroke={active ? "url(#edge-active)" : "rgb(255 255 255 / 0.1)"}
+                  stroke={active ? "url(#edge-active)" : "var(--line-strong)"}
                   className="transition-[stroke] duration-500"
                 >
                   <title>{`${Math.round(e.strength * 100)}% move strength`}</title>
@@ -131,8 +124,8 @@ export function PathGraph({ data }: { data: PathList }) {
                   <path
                     d={d}
                     fill="none"
-                    stroke="#fff"
-                    strokeOpacity={0.7}
+                    stroke="var(--raised)"
+                    strokeOpacity={0.8}
                     strokeWidth={1.25}
                     strokeDasharray="2 10"
                     strokeLinecap="round"
@@ -154,31 +147,21 @@ export function PathGraph({ data }: { data: PathList }) {
                 className="transition-opacity duration-500"
                 opacity={active || target || start ? 1 : 0.55}
               >
-                {target && (
-                  <rect
-                    width={W}
-                    height={H}
-                    rx={12}
-                    fill="#8b7cff"
-                    opacity={0.45}
-                    filter="url(#node-glow)"
-                  />
-                )}
                 <rect
                   width={W}
                   height={H}
                   rx={12}
-                  fill={target ? "url(#node-target)" : "#0d0d10"}
+                  fill={target ? "var(--inverse)" : "var(--raised)"}
                   stroke={
-                    target
-                      ? "rgb(255 255 255 / 0.25)"
-                      : active
-                        ? "#8b7cff"
-                        : "rgb(255 255 255 / 0.12)"
+                    target ? "var(--inverse)" : active ? "var(--brand)" : "var(--line-strong)"
                   }
                   strokeWidth={1.25}
                 />
-                <text x={12} y={23} className={cx("text-[13px] font-medium", "fill-fg")}>
+                <text
+                  x={12}
+                  y={23}
+                  className={cx("text-[13px] font-medium", target ? "fill-inverse-fg" : "fill-fg")}
+                >
                   {short(n.title)}
                   <title>{n.title}</title>
                 </text>
@@ -187,7 +170,7 @@ export function PathGraph({ data }: { data: PathList }) {
                   y={41}
                   className={cx(
                     "text-[11px]",
-                    target ? "fill-white/75" : start ? "fill-brand" : "fill-subtle",
+                    target ? "fill-inverse-fg/70" : start ? "fill-brand" : "fill-subtle",
                   )}
                 >
                   {start
@@ -219,13 +202,13 @@ export function PathGraph({ data }: { data: PathList }) {
                 "flex w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors",
                 i === selected
                   ? "border-brand/40 bg-brand/[0.08]"
-                  : "border-transparent hover:bg-white/[0.04]",
+                  : "border-transparent hover:bg-wash-strong",
               )}
             >
               <span
                 className={cx(
                   "mt-1 size-3 shrink-0 rounded-full border-2 transition-colors",
-                  i === selected ? "border-brand bg-brand/40" : "border-zinc-600",
+                  i === selected ? "border-brand bg-brand/40" : "border-line-strong",
                 )}
               />
               <span className="min-w-0">
