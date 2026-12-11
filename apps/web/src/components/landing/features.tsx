@@ -13,6 +13,7 @@ export function Features() {
       />
       <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-2">
         <Panel
+          color="violet"
           icon={<Database />}
           title="A real skills graph"
           body="19,335 skills and 113,417 aliases merged from ESCO, O*NET, Wikidata and Stack Overflow, so “k8s” and “Kubernetes” are the same thing."
@@ -20,6 +21,7 @@ export function Features() {
           <AliasArt />
         </Panel>
         <Panel
+          color="sky"
           icon={<GitBranch />}
           title="Routes people take"
           body="Next roles ranked by how often people actually make the move, then personalised by the skills you already have."
@@ -27,6 +29,7 @@ export function Features() {
           <RouteArt />
         </Panel>
         <Panel
+          color="green"
           icon={<LockKeyhole />}
           title="Private by default"
           body="Emails, phone numbers and links are removed before any model reads your resume. Only you can see your resumes and plans, and deleting your account deletes them."
@@ -34,6 +37,7 @@ export function Features() {
           <RedactArt />
         </Panel>
         <Panel
+          color="amber"
           icon={<ShieldCheck />}
           title="AI with a fallback for everything"
           body="Each model call is checked. When a provider is slow or out of quota the next one takes over, and a rule-based planner is always there."
@@ -45,24 +49,40 @@ export function Features() {
   );
 }
 
+const TINTS = {
+  violet: ["bg-brand/12 text-accent-fg", "bg-brand/15"],
+  sky: ["bg-sky-500/12 text-sky-600 dark:text-sky-300", "bg-sky-500/12"],
+  green: ["bg-emerald-500/12 text-good", "bg-emerald-500/12"],
+  amber: ["bg-amber-500/14 text-warn", "bg-amber-500/12"],
+} as const;
+
 function Panel({
+  color,
   icon,
   title,
   body,
   children,
 }: {
+  color: keyof typeof TINTS;
   icon: ReactNode;
   title: string;
   body: string;
   children: ReactNode;
 }) {
+  const tint = TINTS[color];
   return (
-    <div className="bg-ink">
+    <div className="group relative isolate overflow-hidden bg-ink">
+      <div
+        aria-hidden
+        className={`absolute -top-24 -right-24 -z-10 size-64 rounded-full opacity-60 blur-3xl transition-opacity duration-700 group-hover:opacity-100 ${tint[1]}`}
+      />
       <FadeIn className="flex h-full flex-col p-6 sm:p-8">
-        <span className="flex size-8 items-center justify-center rounded-lg border border-line bg-raised text-fg [&>svg]:size-4">
+        <span
+          className={`flex size-9 items-center justify-center rounded-xl [&>svg]:size-4 ${tint[0]}`}
+        >
           {icon}
         </span>
-        <h3 className="mt-5 text-lg font-semibold tracking-tight">{title}</h3>
+        <h3 className="mt-5 text-lg font-bold tracking-tight">{title}</h3>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">{body}</p>
         <div className="mt-8 flex flex-1 items-end">{children}</div>
       </FadeIn>

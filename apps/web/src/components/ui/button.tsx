@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cx } from "@/lib/cx";
 
-type Variant = "primary" | "brand" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "contrast" | "brand" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const SIZES: Record<Size, string> = {
@@ -13,6 +13,7 @@ const SIZES: Record<Size, string> = {
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-inverse text-inverse-fg hover:opacity-85",
+  contrast: "bg-inverse-fg text-inverse hover:opacity-90",
   brand:
     "bg-brand-solid text-white hover:opacity-90 shadow-[0_8px_24px_-12px_var(--color-brand-solid)]",
   secondary: "border border-line-strong bg-raised text-fg hover:bg-wash-strong",

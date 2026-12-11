@@ -6,6 +6,13 @@ import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
 
+export const SESSION_COOKIES = ["__Host-cp_session", "cp_session"];
+
+export async function isSignedIn() {
+  const jar = await cookies();
+  return SESSION_COOKIES.some((name) => jar.has(name));
+}
+
 export async function currentTheme() {
   return parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 }
@@ -15,7 +22,7 @@ export async function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-ink/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-        <Logo />
+        <Logo href="/dashboard" />
         <div className="flex items-center gap-3">
           <ThemeToggle initial={theme} className="max-sm:hidden" />
           <Suspense>
@@ -32,7 +39,7 @@ export async function Footer() {
   return (
     <footer className="mt-24 border-t border-line">
       <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-xs text-subtle sm:flex-row sm:px-8">
-        <p>Skills data from ESCO, O*NET, Wikidata and Stack Overflow.</p>
+        <p>© {new Date().getFullYear()} CareerPath</p>
         <div className="flex items-center gap-5">
           <nav className="flex gap-5">
             <Link href="/status" className="transition-colors hover:text-fg">

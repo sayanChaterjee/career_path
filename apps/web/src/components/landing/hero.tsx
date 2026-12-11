@@ -40,7 +40,7 @@ function highlight(line: string, shown: number, marks: string[]) {
   return out;
 }
 
-export function Hero() {
+export function Hero({ start }: { start: string }) {
   const [index, setIndex] = useState(0);
   const example = EXAMPLES[index]!;
   const typing = example.line.length * TYPE_MS;
@@ -58,7 +58,13 @@ export function Hero() {
   };
 
   return (
-    <section className="relative px-5 pt-16 pb-10 text-center sm:px-8 sm:pt-24">
+    <section className="relative isolate px-5 pt-16 pb-10 text-center sm:px-8 sm:pt-24">
+      <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+        <div className="bg-dots fade-mask absolute inset-0" />
+        <div className="absolute top-[-10%] left-1/2 h-[34rem] w-[60rem] -translate-x-[70%] rounded-full bg-(--glow-1) blur-3xl" />
+        <div className="absolute top-[5%] left-1/2 h-[28rem] w-[44rem] -translate-x-[5%] rounded-full bg-(--glow-2) blur-3xl" />
+      </div>
+      <FloatingCards />
       <FadeIn>
         <span className="inline-flex items-center gap-2 rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
           <span className="size-1.5 rounded-full bg-good-dot" />
@@ -67,7 +73,7 @@ export function Hero() {
       </FadeIn>
       <TextReveal
         text="Your resume, read like a hiring manager would."
-        className="mx-auto mt-6 max-w-4xl text-[2.6rem] leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-6xl lg:text-[4.1rem]"
+        className="mx-auto mt-6 max-w-4xl text-[2.7rem] leading-[1.02] font-bold tracking-[-0.025em] text-balance sm:text-6xl lg:text-[4.4rem]"
         delay={0.05}
       />
       <FadeIn delay={0.35}>
@@ -142,16 +148,49 @@ export function Hero() {
               <kbd className="rounded border border-line bg-wash px-1.5 font-sans">→</kbd>
               for another line
             </span>
-            <ButtonLink href="/signin" size="sm">
+            <ButtonLink href={start} size="sm">
               Try with your resume <ArrowRight />
             </ButtonLink>
           </div>
         </div>
-        <p className="mt-4 text-center text-xs text-subtle">
-          Every skill links back to the words that prove it. Lines above are fictional.
-        </p>
       </FadeIn>
     </section>
+  );
+}
+
+function FloatingCards() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-[29rem] -z-10 hidden xl:block"
+    >
+      <div className="float absolute left-[max(1.5rem,calc(50%-38.5rem))] w-56 rotate-[-4deg] rounded-2xl border border-line bg-raised/90 p-4 text-left shadow-(--shadow-card) backdrop-blur">
+        <p className="text-[10px] font-medium tracking-[0.14em] text-subtle uppercase">Readiness</p>
+        <p className="mt-1 text-3xl font-bold tabular-nums">68%</p>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-track">
+          <div className="h-full w-[68%] rounded-full bg-linear-to-r from-brand to-brand-2" />
+        </div>
+        <p className="mt-2 text-xs text-muted">Backend → Cloud engineer</p>
+      </div>
+      <div className="float absolute top-52 left-[max(2rem,calc(50%-37rem))] w-48 rotate-[3deg] rounded-2xl border border-line bg-raised/90 p-3.5 text-left shadow-(--shadow-card) backdrop-blur [animation-delay:-3s]">
+        <p className="flex items-center gap-1.5 text-xs font-medium">
+          <span className="size-1.5 rounded-full bg-good-dot" /> Kubernetes
+        </p>
+        <p className="mt-1 font-mono text-[10px] text-subtle">“services on Kubernetes”</p>
+      </div>
+      <div className="float absolute right-[max(1.5rem,calc(50%-38.5rem))] w-60 rotate-[4deg] rounded-2xl border border-line bg-raised/90 p-4 text-left shadow-(--shadow-card) backdrop-blur [animation-delay:-1.5s]">
+        <p className="text-[10px] font-medium tracking-[0.14em] text-subtle uppercase">
+          Week 3 · 8 h
+        </p>
+        <p className="mt-1 text-sm font-bold">Cloud networking</p>
+        <p className="mt-1 text-xs text-muted">VPCs, subnets and security groups</p>
+      </div>
+      <div className="float absolute top-48 right-[max(2rem,calc(50%-37rem))] w-44 rotate-[-3deg] rounded-2xl bg-inverse p-3.5 text-left text-inverse-fg shadow-(--shadow-card) [animation-delay:-4.5s]">
+        <p className="text-xs opacity-70">Next move</p>
+        <p className="mt-0.5 text-sm font-bold">Platform engineer</p>
+        <p className="mt-1 text-[10px] opacity-70">strength 51%</p>
+      </div>
+    </div>
   );
 }
 

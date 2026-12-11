@@ -398,7 +398,8 @@ a skill, which was not a realistic plan.
 
 ## Frontend
 
-- Pages: a public landing page, sign-in, home (upload by file or paste, recent resumes), profile (`/resumes/:id`: current role,
+- Pages: a public landing page, sign-in, dashboard (upload by file or paste, recent resumes),
+  profile (`/resumes/:id`: current role,
   skills with evidence, next moves, best-fit roles) and role (`/resumes/:id/roles/:slug`: path
   graph, gap, plan chat). Every page renders per request (the root layout awaits `connection()`),
   because the CSP carries a fresh script nonce; the views are client components under `Suspense`.
@@ -419,10 +420,12 @@ a skill, which was not a realistic plan.
   next user of the browser sees nothing of the last one.
 - Prefetch: hovering or focusing a role prefetches its gap and paths, and hovering a resume
   prefetches the resume, so most navigations render from cache.
-- Landing page: signed-out visitors on `/` get `/welcome` through a proxy rewrite, so the URL
-  stays `/`; every other private path still redirects to sign-in. The page explains the product
+- Landing page: `/` is the public landing page for everyone; the signed-in home (upload and
+  recent resumes) is `/dashboard`, and the landing page's buttons lead there when a session
+  cookie is present. Every private path still redirects signed-out visitors to sign-in. The page explains the product
   with working demos rather than screenshots: a resume line that types itself and turns into
-  skill chips (arrow keys switch examples), and three app-window mock-ups (extract, compare,
+  skill chips (arrow keys switch examples), and a scrolling strip of example skills, floating example cards around
+  the hero, and three app-window mock-ups (extract, compare,
   plan) driven by one `requestAnimationFrame` timeline that starts when the window scrolls into
   view, shows the elapsed time and has a Replay button. Resume lines in the demos are fictional
   and the figures quoted come from the eval reports. Routes are split into an `(app)` group with
@@ -434,7 +437,8 @@ a skill, which was not a realistic plan.
   `prefers-color-scheme` decides. Because the server renders the right class there is no flash of
   the wrong theme and no inline script, which the CSP would block. The look is deliberately
   calm: off-white or black canvas, hairline borders, a light paper grain from an SVG data URI,
-  pill buttons in the inverse colour, tight headline tracking. Primitives live in
+  pill buttons in the inverse colour, the Play typeface, dot and line grids with soft colour glows
+  to give each landing section its own texture. Primitives live in
   `components/ui` (card, button, badge, meter, ring, segmented control, skeletons) and
   `components/fx` (word-by-word reveal, fade-in on scroll).
 - Motion: `motion` through `LazyMotion` with `m` components, and the animation features load as a

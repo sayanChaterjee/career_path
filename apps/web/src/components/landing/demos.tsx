@@ -38,7 +38,10 @@ export function Demos() {
     setTab(TABS[(i + 1) % TABS.length]!.id);
   };
   return (
-    <section id="how" className="mx-auto w-full max-w-6xl scroll-mt-20 px-5 py-24 sm:px-8">
+    <section
+      id="how"
+      className="relative isolate mx-auto w-full max-w-6xl scroll-mt-20 px-5 py-24 sm:px-8"
+    >
       <SectionIntro
         kicker="How it works"
         title="From a PDF to a plan you can start on Monday."
@@ -55,8 +58,8 @@ export function Demos() {
               setTab(t.id);
             }}
             className={cx(
-              "group relative bg-ink p-5 text-left transition-colors sm:p-6",
-              tab === t.id ? "bg-raised" : "hover:bg-raised/60",
+              "group relative bg-raised/70 p-5 text-left backdrop-blur transition-colors sm:p-6",
+              tab === t.id ? "bg-raised!" : "hover:bg-raised",
             )}
           >
             <span className="flex items-center gap-2 text-sm font-medium">
@@ -83,7 +86,11 @@ export function Demos() {
           </button>
         ))}
       </div>
-      <div className="mt-6">
+      <div className="relative mt-6">
+        <div
+          aria-hidden
+          className="absolute inset-x-10 -top-6 bottom-10 -z-10 rounded-[3rem] bg-linear-to-r from-(--glow-1) to-(--glow-2) blur-3xl"
+        />
         {tab === "extract" && <ExtractDemo key="extract" onDone={auto ? next : undefined} />}
         {tab === "gap" && <GapDemo key="gap" onDone={auto ? next : undefined} />}
         {tab === "plan" && <PlanDemo key="plan" onDone={auto ? next : undefined} />}
@@ -105,7 +112,7 @@ export function SectionIntro({
     <div className="grid gap-6 border-t border-line pt-8 md:grid-cols-[1fr_1.1fr] md:gap-12">
       <div>
         <p className="text-xs font-medium tracking-[0.16em] text-subtle uppercase">{kicker}</p>
-        <h2 className="mt-3 text-3xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance sm:text-[2.6rem]">
+        <h2 className="mt-3 text-3xl leading-[1.1] font-bold tracking-[-0.02em] text-balance sm:text-[2.8rem]">
           {title}
         </h2>
       </div>

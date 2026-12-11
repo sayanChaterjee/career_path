@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Play } from "next/font/google";
 import { connection } from "next/server";
 import { currentTheme } from "@/components/layout/shell";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const play = Play({ variable: "--font-play", subsets: ["latin"], weight: ["400", "700"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ${theme === "system" ? "" : theme}`}
+      className={`${play.variable} ${geistMono.variable} h-full antialiased ${theme === "system" ? "" : theme}`}
     >
       <body className="grain flex min-h-full flex-col bg-ink text-fg">
         <noscript>

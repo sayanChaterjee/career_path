@@ -128,7 +128,7 @@ export function ResumeView() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackLink href="/">All resumes</BackLink>
+        <BackLink href="/dashboard">All resumes</BackLink>
         <AnimatePresence mode="wait" initial={false}>
           {confirming ? (
             <m.div
@@ -151,7 +151,9 @@ export function ResumeView() {
                 size="sm"
                 className="bg-rose-600 text-white shadow-none hover:bg-rose-700"
                 disabled={remove.isPending}
-                onClick={() => remove.mutate(undefined, { onSuccess: () => router.push("/") })}
+                onClick={() =>
+                  remove.mutate(undefined, { onSuccess: () => router.push("/dashboard") })
+                }
               >
                 {remove.isPending ? <Spinner /> : <Trash2 />} Delete
               </Button>

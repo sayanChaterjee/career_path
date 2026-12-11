@@ -25,6 +25,11 @@ test("a signed-out visitor sees the landing page at / without CSP errors", async
   expect(problems).toEqual([]);
 });
 
+test("a signed-out visitor is sent to sign-in from the dashboard", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard$/);
+});
+
 test("a signed-out visitor is sent to sign-in from a private page", async ({ page }) => {
   await page.goto("/account");
   await expect(page).toHaveURL(/\/signin\?next=%2Faccount$/);

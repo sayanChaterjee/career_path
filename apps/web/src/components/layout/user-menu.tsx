@@ -57,9 +57,9 @@ export function UserMenu() {
 
   return (
     <div ref={root} className="flex items-center gap-2">
-      {pathname !== "/" && (
+      {pathname !== "/dashboard" && (
         <Link
-          href="/"
+          href="/dashboard"
           className={buttonStyles({
             variant: "ghost",
             size: "sm",

@@ -17,7 +17,8 @@ const ERRORS: Record<string, string> = {
 };
 
 function safeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
+  if (!raw || raw === "/" || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\"))
+    return "/dashboard";
   return raw;
 }
 
