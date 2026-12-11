@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Activity, LogOut, Plus, UserRound } from "lucide-react";
+import { Activity, House, LayoutDashboard, LogOut, Plus, UserRound } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -94,6 +94,13 @@ export function UserMenu() {
                 <p className="truncate text-sm font-medium">{user.name ?? "Signed in"}</p>
                 <p className="truncate text-xs text-subtle">{user.email}</p>
               </div>
+              <div className="my-1 h-px bg-line" />
+              <MenuLink href="/dashboard" icon={<LayoutDashboard />}>
+                Dashboard
+              </MenuLink>
+              <MenuLink href="/" icon={<House />}>
+                Home page
+              </MenuLink>
               <div className="my-1 h-px bg-line" />
               <MenuLink href="/account" icon={<UserRound />}>
                 Account

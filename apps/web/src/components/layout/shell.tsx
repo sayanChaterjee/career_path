@@ -42,6 +42,9 @@ export async function Footer() {
         <p>© {new Date().getFullYear()} CareerPath</p>
         <div className="flex items-center gap-5">
           <nav className="flex gap-5">
+            <Link href="/" className="transition-colors hover:text-fg">
+              Home
+            </Link>
             <Link href="/status" className="transition-colors hover:text-fg">
               Status
             </Link>

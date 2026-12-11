@@ -154,7 +154,7 @@ export function UploadForm() {
                 rows={9}
                 aria-label="Resume text"
                 placeholder="Paste the text of your resume…"
-                className="min-h-52 w-full resize-y rounded-xl border border-line-strong bg-wash p-4 text-sm leading-relaxed outline-none placeholder:text-subtle focus:border-brand/60"
+                className="min-h-52 w-full resize-y rounded-xl border border-line-strong bg-wash p-4 text-sm leading-relaxed outline-none placeholder:text-subtle focus:border-brand/60 focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_15%,transparent)]"
               />
               <div className="mt-1.5 flex items-center gap-3">
                 <div className="h-1 flex-1 overflow-hidden rounded-full bg-track">

@@ -391,7 +391,7 @@ export function PlanChat({
           <form
             onSubmit={send}
             className={cx(
-              "flex items-center gap-2 rounded-2xl border bg-wash p-1.5 pl-4 transition-colors focus-within:border-brand/60",
+              "flex items-center gap-2 rounded-2xl border bg-wash p-1.5 pl-4 transition-[border,box-shadow] focus-within:border-brand/60 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_15%,transparent)]",
               canRevise ? "border-line-strong" : "border-line opacity-60",
             )}
           >
