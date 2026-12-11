@@ -12,7 +12,13 @@ import { providerError, rateLimitWait } from "../llm/errors";
 import { MAX_OUTPUT_TOKENS, type LlmCandidate } from "../resumes/extraction/llm";
 import { pathRoles, type PlanContext, type Scope } from "./context";
 import type { Trace } from "./tracer";
-import { parseDraft, PlanDraft, PlanDraftShape, validatePlan, type Validation } from "./validate";
+import {
+  parseDraft,
+  PlanDraftShape,
+  validatePlan,
+  type PlanDraft,
+  type Validation,
+} from "./validate";
 
 export class PlanError extends Error {
   constructor(
@@ -188,8 +194,6 @@ function pathsView(ctx: PlanContext) {
   };
 }
 
-const draftSchema = (c: LlmCandidate) => (c.provider === "gemini" ? PlanDraftShape : PlanDraft);
-
 const providerOptions = (c: LlmCandidate) => ({
   groq: c.reasoningEffort ? { reasoningEffort: c.reasoningEffort } : {},
 });
@@ -241,7 +245,7 @@ export async function runAgent(
     }),
     submit_plan: tool({
       description: "Submit the finished plan. Returns accepted or a list of issues to fix.",
-      inputSchema: draftSchema(candidate),
+      inputSchema: PlanDraftShape,
     }),
   };
   const messages: ModelMessage[] = [
@@ -426,7 +430,7 @@ export async function runOneShot(
         model: candidate.languageModel,
         system: fill(ONESHOT_SYSTEM, ctx),
         prompt: `<data>\n${JSON.stringify(data)}\n</data>\n\nBuild a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward "${ctx.target.slug}".${revisionNote(ctx)}`,
-        output: Output.object({ schema: draftSchema(candidate) }),
+        output: Output.object({ schema: PlanDraftShape }),
         temperature: 0,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         maxRetries: 1,

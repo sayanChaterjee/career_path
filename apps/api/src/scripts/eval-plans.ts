@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { wrapLanguageModel, type LanguageModelMiddleware } from "ai";
 import { sql } from "drizzle-orm";
@@ -231,6 +231,8 @@ async function main() {
     };
   });
 
+  const reportPath = join(repoRoot, "docs/plan-eval.md");
+  const kept = keptSections(existsSync(reportPath) ? readFileSync(reportPath, "utf8") : "");
   const model = models[0] ? `${models[0].provider} \`${models[0].model}\`` : "none";
   const lines = [
     "# Plan evaluation",
@@ -250,10 +252,11 @@ async function main() {
     "## Reading it",
     "",
     "- A degraded row shows the baseline plan that was served in its place.",
-    "- Each skill now needs at least 6 hours (3 if transferable), with a week's hours split evenly among its skills. Before this rule the agent scheduled 77 % of essentials at about 4 hours each; now it schedules 49 % at about 8, and defers the rest.",
-    "- One-shot passed once in 8: with no repair round, a draft in the wrong JSON shape, with skills short of hours or with essentials left out is final.",
-    "- The agent served a valid plan every time. Only 1 first draft was valid; validator feedback fixed most, and auto-defer (deferring essentials still left out or short of hours after the last repair) was needed for 2 skills in all. No draft in any mode used a skill outside the gap data or one the person already has.",
+    "- Each skill needs at least 6 hours (3 if transferable), with a week's hours split evenly among its skills; essentials that do not fit are deferred, never squeezed in.",
+    "- One-shot has no repair round: a draft in the wrong JSON shape, with skills short of hours or with essentials left out is final, so it is a floor for the model, not the production path.",
+    ...agentNotes(rows),
     "",
+    ...kept,
     "## Cases",
     "",
     "| Case | Start → target | Open essentials | " +
@@ -276,10 +279,39 @@ async function main() {
   ];
   console.log(lines.join("\n"));
   if (write) {
-    writeFileSync(join(repoRoot, "docs/plan-eval.md"), lines.join("\n"));
+    writeFileSync(reportPath, lines.join("\n"));
     console.log("wrote docs/plan-eval.md");
   }
   await handle.close();
+}
+
+const GENERATED_SECTIONS = new Set(["Reading it", "Cases"]);
+
+function keptSections(report: string): string[] {
+  const out: string[] = [];
+  let keep = false;
+  for (const line of report.split("\n")) {
+    const heading = /^## (.+)$/.exec(line);
+    if (heading) keep = !GENERATED_SECTIONS.has(heading[1]!.trim());
+    if (keep) out.push(line);
+  }
+  while (out.length && out[out.length - 1] === "") out.pop();
+  return out.length ? [...out, ""] : [];
+}
+
+function agentNotes(rows: Row[]): string[] {
+  const agent = rows.filter((r) => r.mode === "agent");
+  if (!agent.length) return [];
+  const valid = agent.filter((r) => !r.outcome.degraded).length;
+  const firstTry = agent.filter((r) => r.outcome.firstTryValid).length;
+  const autoDeferred = agent.reduce((n, r) => n + r.outcome.usage.autoDeferred, 0);
+  const grounding = rows.reduce((n, r) => n + r.grounding, 0);
+  return [
+    `- The agent served a valid plan in ${valid} of ${agent.length} cases, ${firstTry} on the first draft; validator feedback fixed the rest${autoDeferred ? `, with auto-defer needed for ${autoDeferred} skill${autoDeferred === 1 ? "" : "s"}` : ""}.`,
+    grounding
+      ? `- ${grounding} first-draft skill${grounding === 1 ? " was" : "s were"} outside the gap data or already held; the validator rejects them.`
+      : "- No first draft in any mode used a skill outside the gap data or one the person already has.",
+  ];
 }
 
 main().catch((err) => {

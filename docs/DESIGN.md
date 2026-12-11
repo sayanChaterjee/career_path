@@ -388,12 +388,13 @@ than the budget, the plan ends early and says the rest is for experience in the 
 
 ### Evaluation (docs/plan-eval.md)
 
-8 eval resumes, Groq `gpt-oss-20b`, 8 weeks at 8 hours, with the minimum-hours rule: the agent
-served a valid plan every time (12.5 % on the first draft; auto-defer needed for 2 skills in all)
-and scheduled 49 % of open essentials at about 8 hours each, deferring the rest; one-shot passed
-once in 8; the baseline is always valid and schedules 26 % at 16 hours each. No mode used a skill
-outside the gap data. Before the minimum-hours rule the agent scheduled 77 % at about 4 hours a
-skill, which was not a realistic plan.
+8 eval resumes, Groq `gpt-oss-20b`, 8 weeks at 8 hours, minimum-hours rule, essential-only scope
+and the limit-free tool schema: the agent served a valid plan every time (5 of 8 on the first draft)
+and scheduled 94 % of open essentials at about 9 hours each, deferring the rest; one-shot passed 0
+of 8 (it was 3 of 8 with the strict schema, within the noise of 8 cases, and it has no repair
+round); the baseline is always valid and schedules 60 % at 16 hours each. No agent draft used a
+skill outside the gap data. Before the minimum-hours rule the agent scheduled 77 % at about 4 hours
+a skill, which was not a realistic plan.
 
 ## Frontend
 
@@ -487,8 +488,8 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
 - Several models: Groq limits are per model, so the chain is `gpt-oss-20b`, then
   `GROQ_FALLBACK_MODELS` (`gpt-oss-120b`), then Gemini (`gemini-3.5-flash-lite`, a separate
   provider) for plans when all of Groq is out or down. Gemini rejected the plan schema's length
-  limits ("too many states for serving") until the fallback was measured, so it gets the schema
-  without them and the server enforces the limits instead (docs/plan-eval.md). Gemini's free tier may use what it receives
+  limits ("too many states for serving") until the fallback was measured, so every provider now
+  gets the schema without them and the server enforces the limits instead (docs/plan-eval.md). Gemini's free tier may use what it receives
   to improve its models, so resume text never goes to it (`GEMINI_FOR_EXTRACTION=false`); plans
   send it only derived skills, seniority, roles and the revision message.
 - Circuit breaker (`modules/llm/pool.ts`): a 429 benches that model until the provider's reset
