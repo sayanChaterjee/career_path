@@ -116,8 +116,10 @@ export function Hero({ start }: { start: string }) {
         <kbd className="rounded border border-line bg-wash px-1.5 font-sans">→</kbd>
         or wait for the next
       </span>
-      <ButtonLink href={start} size="sm">
-        Try with your resume <ArrowRight />
+      <ButtonLink href={start} size="sm" className="shrink-0">
+        <span className="sm:hidden">Try yours</span>
+        <span className="max-sm:hidden">Try with your resume</span>
+        <ArrowRight />
       </ButtonLink>
     </div>
   );

@@ -109,14 +109,16 @@ export function SectionIntro({
   body: string;
 }) {
   return (
-    <div className="grid gap-6 border-t border-line pt-8 md:grid-cols-[1fr_1.1fr] md:gap-12">
+    <div className="grid gap-6 border-t border-line pt-8 text-center md:grid-cols-[1fr_1.1fr] md:gap-12 md:text-left">
       <div>
         <p className="text-xs font-medium tracking-[0.16em] text-subtle uppercase">{kicker}</p>
         <h2 className="mt-3 text-3xl leading-[1.1] font-bold tracking-[-0.02em] text-balance sm:text-[2.8rem]">
           {title}
         </h2>
       </div>
-      <p className="self-end text-base leading-relaxed text-muted sm:text-lg">{body}</p>
+      <p className="mx-auto max-w-xl self-end text-base leading-relaxed text-muted sm:text-lg md:mx-0 md:max-w-none">
+        {body}
+      </p>
     </div>
   );
 }

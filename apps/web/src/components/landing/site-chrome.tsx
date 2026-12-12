@@ -58,9 +58,9 @@ export async function SiteFooter() {
     : [{ href: "/signin", label: "Sign in" }];
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-10 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-6 px-5 py-10 text-center text-sm sm:flex-row sm:justify-between sm:px-8 sm:text-left">
         <Logo />
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-muted">
+        <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-muted">
           {sections.map((l) => (
             <SectionLink key={l.section} section={l.section} className="hover:text-fg">
               {l.label}
