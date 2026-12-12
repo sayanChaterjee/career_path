@@ -256,7 +256,7 @@ export function PlanChat({
   const revise = useRevisePlan(resumeId);
   const [message, setMessage] = useState("");
   const [fresh, setFresh] = useState(false);
-  const bottom = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   const { thread, earlier } = threadOf(list.data?.items ?? [], target);
   const lastId = thread.at(-1)?.id ?? null;
@@ -275,7 +275,8 @@ export function PlanChat({
   };
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const el = scroller.current;
+    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [thread.length, latest?.status]);
 
   const firstSkill = latest?.plan?.weeks[0]?.skills[0]?.label;
@@ -289,7 +290,7 @@ export function PlanChat({
   const showForm = list.data && (thread.length === 0 || fresh);
 
   return (
-    <Card className="flex flex-col">
+    <Card className="flex max-h-[min(85dvh,52rem)] flex-col lg:max-h-[calc(100dvh-7.5rem)]">
       <CardTitle
         icon={<Sparkles />}
         aside={
@@ -303,68 +304,76 @@ export function PlanChat({
         Learning plan
       </CardTitle>
 
-      {list.isPending && (
-        <div className="space-y-3">
-          <Skeleton className="h-16 w-full rounded-2xl" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      )}
+      <div
+        ref={scroller}
+        className="-mx-2 -my-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3 [mask-image:linear-gradient(to_bottom,transparent,#000_0.75rem,#000_calc(100%-0.75rem),transparent)] [scrollbar-gutter:stable]"
+      >
+        {list.isPending && (
+          <div className="space-y-3">
+            <Skeleton className="h-16 w-full rounded-2xl" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        )}
 
-      {showForm && (
-        <div className="space-y-5">
-          <p className="text-sm leading-relaxed text-muted">
-            An AI planner reads your gap and the routes to{" "}
-            <span className="text-fg">{targetTitle}</span>, then writes a week-by-week plan. A
-            checker rejects any skill that is not in your gap or that you already have, and makes
-            sure each skill gets enough hours.
-          </p>
-          <BudgetForm
-            busy={start.isPending}
-            onSubmit={(weeks, hoursPerWeek) =>
-              start.mutate(
-                { target, from, weeks, hoursPerWeek },
-                { onSuccess: () => setFresh(false) },
-              )
-            }
-          />
-          {fresh && (
-            <button
-              type="button"
-              onClick={() => setFresh(false)}
-              className="w-full text-center text-xs text-subtle hover:text-fg"
-            >
-              Back to the current plan
-            </button>
-          )}
-        </div>
-      )}
+        {showForm && (
+          <div className="space-y-5">
+            <p className="text-sm leading-relaxed text-muted">
+              An AI planner reads your gap and the routes to{" "}
+              <span className="text-fg">{targetTitle}</span>, then writes a week-by-week plan. A
+              checker rejects any skill that is not in your gap or that you already have, and makes
+              sure each skill gets enough hours.
+            </p>
+            <BudgetForm
+              busy={start.isPending}
+              onSubmit={(weeks, hoursPerWeek) =>
+                start.mutate(
+                  { target, from, weeks, hoursPerWeek },
+                  { onSuccess: () => setFresh(false) },
+                )
+              }
+            />
+            {fresh && (
+              <button
+                type="button"
+                onClick={() => setFresh(false)}
+                className="w-full text-center text-xs text-subtle hover:text-fg"
+              >
+                Back to the current plan
+              </button>
+            )}
+          </div>
+        )}
+
+        {thread.length > 0 && !fresh && (
+          <div className="space-y-4">
+            {earlier > 0 && (
+              <p className="text-xs text-subtle">
+                Showing your latest plan and its changes; {earlier} earlier{" "}
+                {earlier === 1 ? "plan is" : "plans are"} kept.
+              </p>
+            )}
+            {thread.map((p) => (
+              <div key={p.id} className="space-y-3">
+                {p.message && (
+                  <m.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex justify-end"
+                  >
+                    <p className="max-w-[85%] rounded-2xl rounded-br-md bg-inverse px-4 py-2.5 text-sm text-inverse-fg">
+                      {p.message}
+                    </p>
+                  </m.div>
+                )}
+                <PlanMessage resumeId={resumeId} planId={p.id} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {thread.length > 0 && !fresh && (
-        <div className="space-y-4">
-          {earlier > 0 && (
-            <p className="text-xs text-subtle">
-              Showing your latest plan and its changes; {earlier} earlier{" "}
-              {earlier === 1 ? "plan is" : "plans are"} kept.
-            </p>
-          )}
-          {thread.map((p) => (
-            <div key={p.id} className="space-y-3">
-              {p.message && (
-                <m.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="flex justify-end"
-                >
-                  <p className="max-w-[85%] rounded-2xl rounded-br-md bg-inverse px-4 py-2.5 text-sm text-inverse-fg">
-                    {p.message}
-                  </p>
-                </m.div>
-              )}
-              <PlanMessage resumeId={resumeId} planId={p.id} />
-            </div>
-          ))}
-          <div ref={bottom} />
-
+        <div className="shrink-0 space-y-3 border-t border-line pt-4 mt-4">
           <AnimatePresence>
             {canRevise && (
               <m.div
