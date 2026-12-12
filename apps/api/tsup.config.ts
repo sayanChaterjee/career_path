@@ -7,7 +7,10 @@ const external = workspacePackages.flatMap((dir) =>
 );
 
 export default defineConfig({
-  entry: ["src/main.ts"],
+  entry: {
+    main: "src/main.ts",
+    "parse-worker": "src/modules/resumes/extraction/parse-worker.ts",
+  },
   format: ["esm"],
   platform: "node",
   target: "node22",

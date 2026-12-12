@@ -184,6 +184,29 @@ describe.skipIf(!hasTestDb)("Google sign-in", () => {
     expect(grace.headers.location).toBe("/resumes/abc?from=qa");
   });
 
+  it("caps new accounts but always lets existing users back in", async () => {
+    let left = 1;
+    auth.allowSignUp = async () => left-- > 0;
+    app = build();
+    expect((await signIn()).headers.location).toBe("/resumes/abc?from=qa");
+    const grace = await signIn({ ...ada, sub: "google-grace", email: "grace@example.com" }, "g");
+    expect(grace.headers.location).toBe("/signin?error=signups_paused");
+    expect(cookiesOf(grace)["cp_session"]).toBeUndefined();
+    expect((await signIn(ada, "code-2")).headers.location).toBe("/resumes/abc?from=qa");
+  });
+
+  it("signs out of every device at once", async () => {
+    const first = value(cookiesOf(await signIn())["cp_session"]!);
+    const second = value(cookiesOf(await signIn(ada, "code-2"))["cp_session"]!);
+    await request(app)
+      .post("/auth/logout-all")
+      .set("Origin", ORIGIN)
+      .set("Cookie", first)
+      .expect(204);
+    await request(app).get("/auth/me").set("Cookie", first).expect(401);
+    await request(app).get("/auth/me").set("Cookie", second).expect(401);
+  });
+
   it("never redirects off site after sign-in", async () => {
     google.identities.set("code-1", ada);
     const { flow, state } = await start("//evil.example/x");

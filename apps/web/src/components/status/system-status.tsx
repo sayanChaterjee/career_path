@@ -1,26 +1,40 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Database, Layers, Server, Zap } from "lucide-react";
+import { Database, Gauge, Layers, Server } from "lucide-react";
 import type { ReactNode } from "react";
-import type { DependencyCheck, HealthResponse } from "@careerpath/contracts";
+import type { HealthResponse } from "@careerpath/contracts";
 import { Card } from "@/components/ui/card";
 import { Notice, SkeletonCard } from "@/components/ui/feedback";
 import { errorMessage } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { queries } from "@/lib/queries";
 
-const CHECKS: { key: keyof HealthResponse["checks"]; label: string; icon: ReactNode }[] = [
-  { key: "postgres", label: "PostgreSQL", icon: <Database /> },
-  { key: "redisQueue", label: "Redis · queue", icon: <Layers /> },
-  { key: "redisCache", label: "Redis · cache", icon: <Zap /> },
+const SERVICES: {
+  key: keyof HealthResponse["services"];
+  label: string;
+  detail: string;
+  icon: ReactNode;
+}[] = [
+  {
+    key: "data",
+    label: "Accounts and saved data",
+    detail: "Your resumes and plans",
+    icon: <Database />,
+  },
+  {
+    key: "processing",
+    label: "Reading and planning",
+    detail: "New uploads and plans",
+    icon: <Layers />,
+  },
+  {
+    key: "limits",
+    label: "Speed and fair use",
+    detail: "Caching and usage limits",
+    icon: <Gauge />,
+  },
 ];
-
-function uptime(seconds: number) {
-  if (seconds < 120) return `${seconds}s`;
-  if (seconds < 7200) return `${Math.round(seconds / 60)} min`;
-  return `${Math.round(seconds / 3600)} h`;
-}
 
 export function SystemStatus() {
   const { data, error, dataUpdatedAt, isPending } = useQuery(queries.health());
@@ -39,84 +53,41 @@ export function SystemStatus() {
   return (
     <div className="space-y-4">
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Dot up={ok} large />
-            <div>
-              <p className="text-lg font-medium">{ok ? "All systems operational" : "Degraded"}</p>
-              <p className="text-xs text-subtle">
-                Checked {new Date(dataUpdatedAt).toLocaleTimeString()} · refreshes every 5 s
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-6 text-sm">
-            <Stat label="Role" value={data.role} />
-            <Stat label="Uptime" value={uptime(data.uptimeSeconds)} />
+        <div className="flex items-center gap-3">
+          <Dot up={ok} large />
+          <div>
+            <p className="text-lg font-medium">{ok ? "All systems operational" : "Degraded"}</p>
+            <p className="text-xs text-subtle">
+              Checked {new Date(dataUpdatedAt).toLocaleTimeString()} · refreshes every 5 s
+            </p>
           </div>
         </div>
       </Card>
       <div className="grid gap-4 sm:grid-cols-3">
-        {CHECKS.map((c) => (
-          <CheckCard key={c.key} label={c.label} icon={c.icon} check={data.checks[c.key]} />
-        ))}
+        {SERVICES.map((s) => {
+          const up = data.services[s.key] === "up";
+          return (
+            <Card key={s.key} className="p-5!">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2 text-sm text-muted [&>svg]:size-4">
+                  {s.icon}
+                  {s.label}
+                </span>
+                <Dot up={up} />
+              </div>
+              <p className={cx("mt-4 text-lg font-semibold", up ? "text-fg" : "text-bad")}>
+                {up ? "Working" : "Unavailable"}
+              </p>
+              <p className="mt-1 text-xs text-subtle">{s.detail}</p>
+            </Card>
+          );
+        })}
       </div>
       <p className="flex items-center gap-2 text-xs text-subtle">
         <Server className="size-3.5" /> The API runs on a free host that sleeps after 15 idle
         minutes; the first request after that can take up to a minute.
       </p>
     </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-[11px] tracking-wider text-subtle uppercase">{label}</p>
-      <p className="font-medium tabular-nums">{value}</p>
-    </div>
-  );
-}
-
-function CheckCard({
-  label,
-  icon,
-  check,
-}: {
-  label: string;
-  icon: ReactNode;
-  check: DependencyCheck;
-}) {
-  const up = check.status === "up";
-  const latency = up ? (check.latencyMs ?? 0) : 0;
-  return (
-    <Card className="p-5!">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm text-muted [&>svg]:size-4">
-          {icon}
-          {label}
-        </span>
-        <Dot up={up} />
-      </div>
-      <p className="mt-4 text-2xl font-semibold tabular-nums">
-        {up ? (
-          <>
-            {latency}
-            <span className="ml-1 text-sm font-normal text-subtle">ms</span>
-          </>
-        ) : (
-          <span className="text-base text-bad">{check.error ?? "down"}</span>
-        )}
-      </p>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-track">
-        <div
-          className={cx(
-            "h-full rounded-full transition-[width] duration-700",
-            up ? "bg-good-dot" : "bg-bad-dot",
-          )}
-          style={{ width: up ? `${Math.max(4, Math.min(100, 100 - latency))}%` : "100%" }}
-        />
-      </div>
-    </Card>
   );
 }
 

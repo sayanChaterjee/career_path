@@ -28,18 +28,20 @@ describe("GET /health", () => {
     expect(res.status).toBe(200);
     const body = HealthResponse.parse(res.body);
     expect(body.status).toBe("ok");
-    expect(body.checks.postgres.status).toBe("up");
+    expect(body.services.data).toBe("up");
+    expect(res.body).not.toHaveProperty("role");
+    expect(res.body).not.toHaveProperty("uptimeSeconds");
   });
 
-  it("returns 503 and names the failing dependency", async () => {
+  it("returns 503 and names the failing service without internal detail", async () => {
     const res = await request(appWith({ redisCache: fail }))
       .get("/health")
       .set("Cookie", cookie);
     expect(res.status).toBe(503);
     const body = HealthResponse.parse(res.body);
     expect(body.status).toBe("degraded");
-    expect(body.checks.redisCache).toMatchObject({ status: "down", error: "connection refused" });
-    expect(body.checks.postgres.status).toBe("up");
+    expect(body.services).toEqual({ data: "up", processing: "up", limits: "down" });
+    expect(JSON.stringify(res.body)).not.toMatch(/refused|redis|postgres/i);
   });
 
   it("times out a dependency that never answers", async () => {
@@ -47,7 +49,7 @@ describe("GET /health", () => {
       .get("/health")
       .set("Cookie", cookie);
     expect(res.status).toBe(503);
-    expect(res.body.checks.postgres.error).toMatch(/timed out/);
+    expect(res.body.services.data).toBe("down");
   }, 5_000);
 });
 

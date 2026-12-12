@@ -46,6 +46,7 @@ const EnvSchema = z
     GROQ_FALLBACK_MODELS: list(z.string()).default(["openai/gpt-oss-120b"]),
     GROQ_REASONING_EFFORT: z.enum(["none", "default", "low", "medium", "high"]).default("low"),
     GROQ_DAILY_TOKENS: z.coerce.number().int().min(0).default(180_000),
+    USER_DAILY_TOKENS: z.coerce.number().int().min(0).default(40_000),
     EVAL_GROQ_MODEL: z.string().default("qwen/qwen3.8-27b"),
     EVAL_GROQ_API_KEY: optional(z.string()),
     OLLAMA_BASE_URL: optional(z.url()),
@@ -61,7 +62,7 @@ const EnvSchema = z
     UPLOADS_PER_HOUR: z.coerce.number().int().positive().default(10),
     UPLOADS_PER_DAY: z.coerce.number().int().positive().default(20),
     PLANS_PER_HOUR: z.coerce.number().int().positive().default(6),
-    PLANS_PER_DAY: z.coerce.number().int().positive().default(30),
+    PLANS_PER_DAY: z.coerce.number().int().positive().default(12),
     PLAN_MODE: z.enum(["agent", "oneshot", "baseline"]).default("agent"),
     LANGFUSE_PUBLIC_KEY: optional(z.string()),
     LANGFUSE_SECRET_KEY: optional(z.string()),
@@ -77,8 +78,10 @@ const EnvSchema = z
           .filter(Boolean),
       ),
     ),
-    SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+    SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     SIGN_INS_PER_HOUR: z.coerce.number().int().positive().default(30),
+    SIGN_UPS_PER_DAY: z.coerce.number().int().positive().default(100),
+    SIGN_UPS_PER_IP_PER_DAY: z.coerce.number().int().positive().default(3),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.ROLE === "worker" || env.INTERNAL_API_KEY, {
     path: ["INTERNAL_API_KEY"],

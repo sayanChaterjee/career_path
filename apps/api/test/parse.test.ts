@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDocument, sniffType } from "../src/modules/resumes/extraction/parse";
+import { parseDocument, sniffType, zipVerdict } from "../src/modules/resumes/extraction/parse";
 import { minimalPdf } from "./helpers/pdf";
 
 describe("sniffType", () => {
@@ -44,5 +44,56 @@ describe("parseDocument", () => {
     await expect(parseDocument(Buffer.from("PK\u0003\u0004word/"), "docx")).rejects.toMatchObject({
       code: "unreadable_file",
     });
+  });
+});
+
+async function docx(paragraphs: number, extra: Record<string, string> = {}) {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  zip.file(
+    "[Content_Types].xml",
+    '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+  );
+  zip.file(
+    "_rels/.rels",
+    '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+  );
+  const para = (i: number) =>
+    `<w:p><w:r><w:t>Line ${i}: Go, PostgreSQL and Kafka</w:t></w:r></w:p>`;
+  zip.file(
+    "word/document.xml",
+    `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${Array.from({ length: paragraphs }, (_, i) => para(i)).join("")}</w:body></w:document>`,
+  );
+  for (const [name, body] of Object.entries(extra)) zip.file(name, body);
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+describe("hostile files", () => {
+  it("reads an ordinary DOCX in an isolated thread", async () => {
+    const parsed = await parseDocument(await docx(40), "docx");
+    expect(parsed.text).toContain("PostgreSQL");
+  });
+
+  it("refuses a DOCX whose zip index promises far more than it holds", async () => {
+    const bomb = await docx(1, { "word/padding.xml": "A".repeat(30 * 1024 * 1024) });
+    expect(bomb.length).toBeLessThan(200 * 1024);
+    expect(zipVerdict(bomb)).toBe("too_large");
+    await expect(parseDocument(bomb, "docx")).rejects.toMatchObject({ code: "file_too_complex" });
+    expect(zipVerdict(await docx(40))).toBe("ok");
+  });
+
+  it("stops a parse that runs out of memory without harming the process", async () => {
+    const big = await docx(60_000);
+    await expect(
+      parseDocument(big, "docx", { timeoutMs: 20_000, memoryMb: 16 }),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/file_too_complex|unreadable_file/) });
+    const parsed = await parseDocument(await docx(5), "docx");
+    expect(parsed.text).toContain("Kafka");
+  });
+
+  it("kills a parse that overruns its time", async () => {
+    await expect(
+      parseDocument(await docx(20_000), "docx", { timeoutMs: 1, memoryMb: 128 }),
+    ).rejects.toMatchObject({ code: "parse_timeout" });
   });
 });

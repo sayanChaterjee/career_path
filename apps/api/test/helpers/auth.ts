@@ -18,6 +18,8 @@ export function testAuth() {
         sessions.delete(hash);
       },
       deleteUser: unused,
+      userExists: unused,
+      deleteSessionsForUser: unused,
     },
     google: null,
     allowedEmails: null,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, ShieldAlert, Trash2, UserRound } from "lucide-react";
+import { LogOut, MonitorSmartphone, ShieldAlert, Trash2, UserRound } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useState } from "react";
 import { Avatar } from "@/components/layout/user-menu";
@@ -15,6 +15,7 @@ import { queries } from "@/lib/queries";
 export function Account() {
   const me = useQuery(queries.me());
   const signOut = useSignOut();
+  const signOutAll = useSignOut(true);
   const remove = useDeleteAccount();
   const [confirming, setConfirming] = useState(false);
 
@@ -39,14 +40,26 @@ export function Account() {
             {user.name && <p className="truncate text-sm text-subtle">{user.email}</p>}
           </div>
         </div>
-        <Button
-          variant="secondary"
-          className="mt-6"
-          disabled={signOut.isPending}
-          onClick={() => signOut.mutate()}
-        >
-          {signOut.isPending ? <Spinner /> : <LogOut />} Sign out
-        </Button>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            disabled={signOut.isPending || signOutAll.isPending}
+            onClick={() => signOut.mutate()}
+          >
+            {signOut.isPending ? <Spinner /> : <LogOut />} Sign out
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={signOut.isPending || signOutAll.isPending}
+            onClick={() => signOutAll.mutate()}
+          >
+            {signOutAll.isPending ? <Spinner /> : <MonitorSmartphone />} Sign out everywhere
+          </Button>
+        </div>
+        <p className="mt-3 text-xs text-subtle">
+          Sign out everywhere ends your session on every device, for example after using a shared
+          computer.
+        </p>
       </Card>
 
       <Card className="border-bad/20">

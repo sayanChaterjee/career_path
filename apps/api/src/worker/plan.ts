@@ -17,6 +17,7 @@ export type PlanProcessorDeps = {
   career: CareerService;
   models: LlmCandidate[];
   pool?: ModelPool;
+  poolFor?: (ownerHash: string) => ModelPool;
   upgrader?: Upgrader;
   tracer: Tracer;
   logger: Logger;
@@ -26,7 +27,8 @@ export type PlanProcessorDeps = {
 type PlanRow = NonNullable<Awaited<ReturnType<PlanRepository["loadForJob"]>>>;
 
 export function createPlanProcessor(deps: PlanProcessorDeps) {
-  const { plans, career, models, pool, upgrader, tracer, logger, llmTimeoutMs } = deps;
+  const { plans, career, models, upgrader, tracer, logger, llmTimeoutMs } = deps;
+  const poolOf = (ownerHash: string) => deps.poolFor?.(ownerHash) ?? deps.pool;
 
   const later = (planId: string, round: number) =>
     scheduleUpgrade(models.length > 0 ? upgrader : undefined, planId, round, (at) =>
@@ -34,6 +36,7 @@ export function createPlanProcessor(deps: PlanProcessorDeps) {
     );
 
   async function plan(row: PlanRow, onStep?: (s: string) => void) {
+    const pool = poolOf(row.ownerHash);
     const profile = await career.profileForResume(row.resumeId);
     const parent = row.parentId ? await plans.loadForJob(row.parentId) : undefined;
     const ctx = await buildContext(career, profile, {

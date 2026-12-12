@@ -33,7 +33,10 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
         code: "invalid_request",
         message: "Request validation failed",
         requestId,
-        details: err.issues,
+        details: err.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
       },
     };
   } else if (err?.type === "entity.parse.failed") {

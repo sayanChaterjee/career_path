@@ -14,14 +14,17 @@ export function healthRouter(
     res.json({ status: "ok" });
   });
 
-  router.get("/health", guard, async (_req, res) => {
+  router.get("/health", guard, async (req, res) => {
     const checks = await checkDependencies(probes);
     const allUp = Object.values(checks).every((c) => c.status === "up");
+    if (!allUp) req.log?.warn({ checks, role }, "health check degraded");
     const body: HealthResponse = {
       status: allUp ? "ok" : "degraded",
-      role,
-      uptimeSeconds: Math.round(process.uptime()),
-      checks,
+      services: {
+        data: checks.postgres.status,
+        processing: checks.redisQueue.status,
+        limits: checks.redisCache.status,
+      },
     };
     res.status(allUp ? 200 : 503).json(body);
   });

@@ -22,3 +22,20 @@ describe("request log lines", () => {
     expect(quietPath("/resumes")).toBe(false);
   });
 });
+
+describe("validation errors", () => {
+  it("name the field and the problem, not the schema", async () => {
+    const { default: express } = await import("express");
+    const { default: request } = await import("supertest");
+    const { z } = await import("zod");
+    const { errorHandler } = await import("../src/lib/errors");
+    const app = express();
+    app.post("/", express.json(), (req) => {
+      z.object({ weeks: z.number().int().min(2).max(26) }).parse(req.body);
+    });
+    app.use(errorHandler);
+    const res = await request(app).post("/").send({ weeks: 99 });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([{ path: "weeks", message: expect.any(String) }]);
+  });
+});

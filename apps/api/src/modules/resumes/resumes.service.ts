@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ResumeCreated, ResumeStatus } from "@careerpath/contracts";
 import { AppError } from "../../lib/errors";
-import { sniffType, type SourceType } from "./extraction/parse";
+import { sniffType, zipVerdict, type SourceType } from "./extraction/parse";
 import type { ResumeRepository } from "./resumes.repository";
 
 export type ExtractionQueue = {
@@ -50,6 +50,13 @@ export function createResumeService({ repo, queue, retentionDays }: ResumeServic
         const sniffed = sniffType(input.bytes);
         if (!sniffed) {
           throw new AppError(415, "unsupported_file", "Upload a PDF, a DOCX or a plain-text file");
+        }
+        if (sniffed === "docx" && zipVerdict(input.bytes) === "too_large") {
+          throw new AppError(
+            413,
+            "file_too_complex",
+            "This DOCX expands too far to read safely; export it as a PDF instead",
+          );
         }
         bytes = input.bytes;
         sourceType = sniffed;

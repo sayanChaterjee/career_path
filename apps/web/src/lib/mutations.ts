@@ -66,10 +66,13 @@ export function useRevisePlan(resumeId: string) {
   });
 }
 
-export function useSignOut() {
+export function useSignOut(everywhere = false) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => apiSend("POST", "/auth/logout", z.unknown()).catch(() => null),
+    mutationFn: () =>
+      apiSend("POST", everywhere ? "/auth/logout-all" : "/auth/logout", z.unknown()).catch(
+        () => null,
+      ),
     onSettled: () => {
       client.clear();
       toSignInPage();

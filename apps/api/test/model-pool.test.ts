@@ -7,6 +7,9 @@ import {
   memoryStore,
   MIN_COOLDOWN_MS,
   OUTAGE_COOLDOWN_MS,
+  resilientStore,
+  withOwnerBudget,
+  type PoolStore,
 } from "../src/modules/llm/pool";
 import type { LlmCandidate } from "../src/modules/resumes/extraction/llm";
 
@@ -146,5 +149,44 @@ describe("createModelPool", () => {
     await pool.failed(groq20, apiError(429, "try again in 1m"));
     await pool.succeeded(groq20, 5);
     expect(await pool.available([groq20])).toEqual([groq20]);
+  });
+});
+
+const brokenStore: PoolStore = {
+  get: () => Promise.reject(new Error("down")),
+  setUntil: () => Promise.reject(new Error("down")),
+  add: () => Promise.reject(new Error("down")),
+};
+
+describe("Redis outages", () => {
+  it("still enforces the daily token budget when Redis is down", async () => {
+    const pool = createModelPool({
+      store: resilientStore(brokenStore),
+      dailyTokens: () => 1_000,
+    });
+    expect(await pool.available([groq20])).toEqual([groq20]);
+    await pool.succeeded(groq20, 1_200);
+    expect(await pool.available([groq20])).toEqual([]);
+  });
+});
+
+describe("withOwnerBudget", () => {
+  it("hides every model from a user past their daily share, but not from others", async () => {
+    const store = memoryStore();
+    const pool = createModelPool({ store });
+    const alice = withOwnerBudget(pool, "alice", { dailyTokens: 1_000, store });
+    const bob = withOwnerBudget(pool, "bob", { dailyTokens: 1_000, store });
+    await alice.succeeded(groq20, 600);
+    expect(await alice.available([groq20, gemini])).toHaveLength(2);
+    await alice.failed(groq20, new Error("bad output"), 500);
+    expect(await alice.available([groq20, gemini])).toEqual([]);
+    expect(await alice.nextAvailableIn([groq20])).toBeGreaterThan(0);
+    expect(await bob.available([groq20, gemini])).toHaveLength(2);
+  });
+
+  it("is a no-op when the cap is zero", async () => {
+    const store = memoryStore();
+    const pool = createModelPool({ store });
+    expect(withOwnerBudget(pool, "x", { dailyTokens: 0, store })).toBe(pool);
   });
 });

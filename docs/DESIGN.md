@@ -461,7 +461,8 @@ a skill, which was not a realistic plan.
 'nonce-…' 'strict-dynamic'`, so no inline or injected script runs unless Next.js rendered it.
   Static shells and Partial Prerendering were given up for this: Next.js cannot put a nonce into
   HTML built ahead of time, and hash-based SRI does not cover its inline bootstrap scripts (tried;
-  the page did not hydrate). Styles stay `'unsafe-inline'` because motion writes inline styles. There
+  the page did not hydrate). Style elements need the nonce too (`style-src-elem`); only style
+  attributes stay `'unsafe-inline'` (`style-src-attr`), because React renders `style` props. There
   are no external images, so avatars are initials rather than Google profile photos.
 - Confidence: skill strength is strong at 0.85 or more, medium at 0.6, otherwise weak; clicking a
   skill shows the resume line it came from. When the current role is not confident, the profile
@@ -489,8 +490,12 @@ a skill, which was not a realistic plan.
   `AUTH_ALLOWED_EMAILS` is set. The return path must be a same-site path, so the flow cannot
   redirect off site.
 - Sessions: a 32-byte random token in an HttpOnly, Secure, SameSite=Lax `__Host-` cookie; only its
-  SHA-256 is stored, so a database leak gives no working sessions. They last `SESSION_DAYS` (14)
-  and are swept by the cleanup job; sign-out deletes the row. Responses behind a session are
+  SHA-256 is stored, so a database leak gives no working sessions. They last `SESSION_DAYS` (7)
+  and are swept by the cleanup job; sign-out deletes the row, and "Sign out everywhere" on the
+  account page deletes every session of the user.
+- New accounts: the site is open to any Google account, so new accounts are capped instead of
+  allowlisted: `SIGN_UPS_PER_DAY` (100) in total and `SIGN_UPS_PER_IP_PER_DAY` (3). Existing users
+  are never refused; a refused newcomer sees "try again tomorrow". Responses behind a session are
   `Cache-Control: private, no-store`.
 - Ownership: rows keep `owner_hash`, now `sha256("user:" + user id)`, so the resume and plan code
   did not change. Resumes uploaded before sign-in existed belong to no account and expire.
@@ -530,8 +535,10 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   in its last "tokens per day" 429, whichever is lower, so a model with a smaller limit than
   assumed corrects itself after one refusal. Tokens spent by a run that then failed (an agent
   that never submitted a valid plan) are counted too.
-- Per-user caps: on top of the hourly limits, 20 uploads and 30 plans a day per account, so one
-  user or script cannot drain the shared quota.
+- Per-user caps: on top of the hourly limits, 20 uploads and 12 plans a day per account, and a
+  share of the LLM budget: `USER_DAILY_TOKENS` (40,000, about four agent plans plus extractions).
+  Past it, that user's jobs see no models, so extraction falls back to keywords and plans to the
+  rule-based planner while everyone else keeps the AI.
 - Smaller requests: the agent drops its oldest tool results and earlier drafts once its
   conversation passes about 5,000 tokens, keeping the latest of each, and lists at most 8 options per
   requirement. Re-uploading the same file reuses the stored result and costs no tokens.
@@ -547,8 +554,9 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   revision is not rewritten (the revision would then refine a plan the user never saw), and a plan
   made before its resume's skills were upgraded is marked `outdated`, with a notice asking for a
   new plan.
-- Everything fails open: if Redis is unavailable the pool treats every model as available and the
-  limiters allow the request.
+- Redis outages do not switch the limits off: the limiters and the token budget count in process
+  memory while Redis is unreachable, so the caps still hold on the single instance. Only the
+  stream cap was already per process.
 
 ## Hardening (Phase 6)
 
@@ -571,13 +579,26 @@ Security review, 2026-12-08:
 | Dependencies   | `npm audit`                                                              | 0 in production dependencies; one moderate in esbuild inside drizzle-kit (dev tool, its dev server is not used) |
 | Personal data  | Contact details removed before storage or LLM; resumes expire in 30 days | Already in place; account deletion removes everything                                                           |
 
+Second review, 2026-12-12 (attacker's view):
+
+| Finding                                                                                          | Fix                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A 48 kB DOCX expanded to 326 MB while parsing; a 360 kB one crashed the process (API and worker) | Uploads are refused when the zip index declares more than 25 MB, 1,000 entries or a 100:1 ratio. Parsing runs in a worker thread capped at 128 MB and is killed at the timeout, so a hostile file fails only itself |
+| Flooding the anonymous sign-in route could exhaust Upstash, after which every limit failed open  | An in-memory throttle (20 a minute per IP, 600 in total) runs before Redis; limits and the token budget fall back to memory instead of allowing                                                                     |
+| One user could spend the day's shared LLM budget; many Google accounts multiply every cap        | Per-user token share, 12 plans a day, and caps on new accounts per day and per IP                                                                                                                                   |
+| A stolen cookie lasted 14 days with no way to end other sessions                                 | 7-day sessions and "Sign out everywhere"                                                                                                                                                                            |
+| The status page showed role, uptime, latency and raw dependency errors to any user               | It shows three services as working or unavailable; details go to the log                                                                                                                                            |
+| Validation errors returned the full schema issue                                                 | Field path and message only                                                                                                                                                                                         |
+| CI token had default permissions; actions pinned by tag                                          | `contents: read`; actions pinned to commit SHAs                                                                                                                                                                     |
+| Client IP taken from the first `X-Forwarded-For` hop                                             | `x-real-ip` on Vercel, otherwise the last hop, which the nearest proxy wrote                                                                                                                                        |
+
 Known trade-offs:
 
-- The CSP allows inline styles (motion animates through `style` attributes). Scripts are
-  nonce-only; the cost is that every page is rendered per request instead of served as a static
+- The CSP allows inline style attributes (React `style` props); style elements and scripts are
+  nonce-only. The cost is that every page is rendered per request instead of served as a static
   shell.
-- Rate limits and the stream cap fail open or live in one process: if Redis is down, requests are
-  allowed, and the stream count is per instance (Render runs one).
+- During a Redis outage the limits are counted per process, so with more than one instance each
+  would allow the full limit (Render runs one).
 - A resume's text goes to the LLM, so prompt injection is possible; its output can only name
   skills that exist in the taxonomy and quote lines that exist in the resume, which the evidence
   check verifies.

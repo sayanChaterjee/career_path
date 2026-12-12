@@ -4,6 +4,12 @@ const apiUrl = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
 const SESSION_COOKIES = ["__Host-cp_session", "cp_session"];
 const PUBLIC_PAGES = new Set(["/", "/signin"]);
 
+export function clientIp(headers: Headers, onVercel = Boolean(process.env.VERCEL)) {
+  if (onVercel) return headers.get("x-real-ip")?.trim() || null;
+  const hops = headers.get("x-forwarded-for")?.split(",") ?? [];
+  return hops.at(-1)?.trim() || null;
+}
+
 function forward(request: NextRequest) {
   const target = new URL(
     request.nextUrl.pathname.replace(/^\/api/, "") + request.nextUrl.search,
@@ -14,9 +20,8 @@ function forward(request: NextRequest) {
   headers.delete("x-client-ip");
   const key = process.env.INTERNAL_API_KEY;
   if (key) headers.set("x-internal-key", key);
-  const ip =
-    request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0];
-  if (ip) headers.set("x-client-ip", ip.trim());
+  const ip = clientIp(request.headers);
+  if (ip) headers.set("x-client-ip", ip);
   return NextResponse.rewrite(target, { request: { headers } });
 }
 
@@ -24,7 +29,9 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline'",
+    ...(dev
+      ? ["style-src 'self' 'unsafe-inline'"]
+      : [`style-src-elem 'self' 'nonce-${nonce}'`, "style-src-attr 'unsafe-inline'"]),
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",

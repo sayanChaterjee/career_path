@@ -27,6 +27,18 @@ export function createAuthRepository(db: Database) {
       return row!;
     },
 
+    async userExists(googleSub: string): Promise<boolean> {
+      const [row] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.googleSub, googleSub));
+      return row !== undefined;
+    },
+
+    async deleteSessionsForUser(userId: string) {
+      await db.delete(sessions).where(eq(sessions.userId, userId));
+    },
+
     async createSession(tokenHash: string, userId: string, expiresAt: Date) {
       await db.insert(sessions).values({ tokenHash, userId, expiresAt });
     },

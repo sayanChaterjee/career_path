@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Play } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { currentTheme } from "@/components/layout/shell";
 import { Providers } from "./providers";
@@ -24,6 +25,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   const theme = await currentTheme();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -31,7 +33,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="grain flex min-h-full flex-col bg-ink text-fg">
         <noscript>
-          <style>
+          <style nonce={nonce}>
             {"[data-reveal]{opacity:1!important;transform:none!important;filter:none!important}"}
           </style>
         </noscript>

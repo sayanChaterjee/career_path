@@ -176,3 +176,51 @@ export function createModelPool({
     },
   };
 }
+
+export function resilientStore(primary: PoolStore, backup: PoolStore = memoryStore()): PoolStore {
+  return {
+    get: (keys) => primary.get(keys).catch(() => backup.get(keys)),
+    setUntil: async (key, value, ms) => {
+      await backup.setUntil(key, value, ms);
+      await primary.setUntil(key, value, ms).catch(() => undefined);
+    },
+    add: async (key, amount, ttlSeconds) => {
+      const local = await backup.add(key, amount, ttlSeconds);
+      return primary.add(key, amount, ttlSeconds).catch(() => local);
+    },
+  };
+}
+
+const DAY_MS = 86_400_000;
+
+export type OwnerBudget = { dailyTokens: number; store: PoolStore; now?: () => number };
+
+export function withOwnerBudget(
+  pool: ModelPool,
+  owner: string,
+  { dailyTokens, store, now = Date.now }: OwnerBudget,
+): ModelPool {
+  if (dailyTokens <= 0) return pool;
+  const key = () => `llm:owner:${owner}:${Math.floor(now() / DAY_MS)}`;
+  const spent = async () => Number((await store.get([key()]))[0] ?? 0);
+  const spend = async (tokens: number) => {
+    if (tokens > 0) await store.add(key(), tokens, 2 * 86_400).catch(() => 0);
+  };
+  return {
+    async available(models) {
+      return (await spent()) >= dailyTokens ? [] : pool.available(models);
+    },
+    async failed(model, err, tokens = 0) {
+      await spend(tokens);
+      await pool.failed(model, err, tokens);
+    },
+    async succeeded(model, tokens) {
+      await spend(tokens);
+      await pool.succeeded(model, tokens);
+    },
+    async nextAvailableIn(models) {
+      if ((await spent()) >= dailyTokens) return DAY_MS - (now() % DAY_MS);
+      return pool.nextAvailableIn(models);
+    },
+  };
+}

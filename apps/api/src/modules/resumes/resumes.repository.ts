@@ -145,6 +145,7 @@ export function createResumeRepository(db: Database) {
       const [row] = await db
         .select({
           id: resumes.id,
+          ownerHash: resumes.ownerHash,
           status: resumes.status,
           sourceType: resumes.sourceType,
           content: resumes.content,

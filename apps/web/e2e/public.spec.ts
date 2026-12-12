@@ -105,6 +105,10 @@ test("the sign-in page sends security headers and a fresh script nonce", async (
   const tags = html.match(/<script\b[^>]*>/g) ?? [];
   expect(tags.length).toBeGreaterThan(0);
   for (const tag of tags) expect(tag).toContain(`nonce="${nonce}"`);
+  const styles = csp.split("; ").find((d) => d.startsWith("style-src-elem"))!;
+  expect(styles).toContain(`'nonce-${nonce}'`);
+  expect(styles).not.toContain("'unsafe-inline'");
+  for (const tag of html.match(/<style\b[^>]*>/g) ?? []) expect(tag).toContain(`nonce="${nonce}"`);
   const again = (await request.get("/signin")).headers()["content-security-policy"];
   expect(again).not.toContain(nonce);
   expect(headers["x-content-type-options"]).toBe("nosniff");

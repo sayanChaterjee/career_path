@@ -9,11 +9,11 @@ import { clientIp } from "./lib/internal";
 import { createLogger } from "./lib/logger";
 import { createAuthRepository } from "./modules/auth/auth.repository";
 import { createGoogleClient } from "./modules/auth/google";
-import { allOf, rateLimit } from "./lib/rate-limit";
+import { allOf, memoryRateLimit, quota, rateLimit } from "./lib/rate-limit";
 import { createCacheRedis, createQueueRedis } from "./lib/redis";
 import { createCareerRepository } from "./modules/career/career.repository";
 import { createCareerService } from "./modules/career/career.service";
-import { createModelPool, redisStore } from "./modules/llm/pool";
+import { createModelPool, redisStore, resilientStore, withOwnerBudget } from "./modules/llm/pool";
 import { configuredModels, extractionModels } from "./modules/resumes/extraction/llm";
 import { createPipelineDeps, dataRawDir } from "./modules/resumes/extraction/runtime";
 import { createPlanRepository } from "./modules/plans/plans.repository";
@@ -107,6 +107,18 @@ if (env.ROLE === "api" || env.ROLE === "all") {
     },
   });
 
+  const signUpsPerIp = quota({
+    redis: cacheRedis,
+    prefix: "signup-ip",
+    limit: env.SIGN_UPS_PER_IP_PER_DAY,
+    windowSeconds: 86_400,
+  });
+  const signUpsTotal = quota({
+    redis: cacheRedis,
+    prefix: "signup-all",
+    limit: env.SIGN_UPS_PER_DAY,
+    windowSeconds: 86_400,
+  });
   const app = createApp({
     env,
     logger,
@@ -150,13 +162,22 @@ if (env.ROLE === "api" || env.ROLE === "all") {
           : null,
       allowedEmails: env.AUTH_ALLOWED_EMAILS?.length ? env.AUTH_ALLOWED_EMAILS : null,
       sessionDays: env.SESSION_DAYS,
-      limiter: rateLimit({
-        redis: cacheRedis,
-        prefix: "signin",
-        limit: env.SIGN_INS_PER_HOUR,
-        windowSeconds: 3600,
-        key: (req, res) => clientIp(req, res),
-      }),
+      limiter: allOf(
+        memoryRateLimit({ limit: 600, windowSeconds: 60, key: () => "all" }),
+        memoryRateLimit({ limit: 20, windowSeconds: 60, key: (req, res) => clientIp(req, res) }),
+        rateLimit({
+          redis: cacheRedis,
+          prefix: "signin",
+          limit: env.SIGN_INS_PER_HOUR,
+          windowSeconds: 3600,
+          key: (req, res) => clientIp(req, res),
+        }),
+      ),
+      clientIp,
+      allowSignUp: async (ip) => {
+        const perIp = await signUpsPerIp(ip);
+        return perIp && (await signUpsTotal("all"));
+      },
     },
     plans: {
       service: createPlanService({
@@ -192,12 +213,15 @@ if (env.ROLE === "api" || env.ROLE === "all") {
 }
 
 if (env.ROLE === "worker" || env.ROLE === "all") {
+  const store = resilientStore(redisStore(cacheRedis));
   const pool = createModelPool({
-    store: redisStore(cacheRedis),
+    store,
     dailyTokens: (m) => (m.provider === "groq" ? env.GROQ_DAILY_TOKENS : 0),
     onEvent: (e) =>
       logger.warn({ ...e, until: new Date(e.untilMs).toISOString() }, "llm model paused"),
   });
+  const poolFor = (ownerHash: string) =>
+    withOwnerBudget(pool, ownerHash, { dailyTokens: env.USER_DAILY_TOKENS, store });
   const llm = configuredModels(env);
   const extractors = extractionModels(llm, env);
   const pipeline = {
@@ -258,11 +282,13 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
     upgrader: upgraderFor((resumeId, upgrade) => ({ resumeId, upgrade }), "extract", extractors),
     onUpgraded: (resumeId) => career.forgetResume(resumeId),
     requeue: enqueueExtraction,
+    poolFor,
     plan: {
       plans: planRepo,
       career,
       models: llm,
       pool,
+      poolFor,
       upgrader: upgraderFor((planId, upgrade) => ({ planId, upgrade }), PLAN_JOB, llm),
       tracer,
       llmTimeoutMs: env.LLM_TIMEOUT_MS,

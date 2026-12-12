@@ -13,6 +13,8 @@ const ERRORS: Record<string, string> = {
   failed: "Google sign-in did not complete. Please try again.",
   unverified: "Your Google account's email is not verified.",
   not_allowed: "This Google account does not have access to CareerPath.",
+  signups_paused:
+    "CareerPath has reached its limit of new accounts for today. Please try again tomorrow; existing accounts can still sign in.",
   unavailable: "Sign-in is not configured on this server yet.",
 };
 

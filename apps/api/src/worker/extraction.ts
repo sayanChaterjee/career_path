@@ -7,6 +7,7 @@ import {
   type PipelineDeps,
   type PreparedText,
 } from "../modules/resumes/extraction/pipeline";
+import type { ModelPool } from "../modules/llm/pool";
 import type { ResumeRepository } from "../modules/resumes/resumes.repository";
 import type { ExtractionJob, ExtractionProgress } from "./queues";
 import { scheduleUpgrade, type Upgrader } from "./upgrade";
@@ -17,6 +18,7 @@ export type ExtractionProcessorDeps = {
   logger: Logger;
   upgrader?: Upgrader;
   onUpgraded?: (resumeId: string) => Promise<void>;
+  poolFor?: (ownerHash: string) => ModelPool;
 };
 
 export type ExtractionOutcome = { status: "succeeded" | "skipped"; skills?: number; mode?: string };
@@ -27,7 +29,10 @@ export function createExtractionProcessor({
   logger,
   upgrader,
   onUpgraded,
+  poolFor,
 }: ExtractionProcessorDeps) {
+  const depsFor = (ownerHash: string) =>
+    poolFor ? { ...pipeline, pool: poolFor(ownerHash) } : pipeline;
   const later = (resumeId: string, round: number) =>
     scheduleUpgrade(pipeline.llm.length > 0 ? upgrader : undefined, resumeId, round, (at) =>
       repo.setUpgradeAt(resumeId, at),
@@ -43,7 +48,7 @@ export function createExtractionProcessor({
     try {
       const result = await runPipeline(
         { text: row.text, truncated: row.stats.truncated, redactions: row.stats.redactions },
-        { ...pipeline, allowKeywordFallback: false },
+        { ...depsFor(row.ownerHash), allowKeywordFallback: false },
       );
       if (result.stats.degraded) throw new Error(result.llmErrors.join("; ") || "still degraded");
       await repo.saveResult(resumeId, result);
@@ -96,7 +101,7 @@ export function createExtractionProcessor({
       }
 
       const result = await runPipeline(prepared, {
-        ...pipeline,
+        ...depsFor(row.ownerHash),
         allowKeywordFallback: lastAttempt,
         onStage: (s) => stage(s),
       });

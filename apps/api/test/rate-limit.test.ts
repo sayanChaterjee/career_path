@@ -3,7 +3,7 @@ import type { Redis } from "ioredis";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { errorHandler } from "../src/lib/errors";
-import { allOf, rateLimit } from "../src/lib/rate-limit";
+import { allOf, memoryRateLimit, rateLimit } from "../src/lib/rate-limit";
 
 function fakeRedis(fail = false): Redis {
   const counts = new Map<string, number>();
@@ -53,8 +53,21 @@ describe("rateLimit", () => {
     expect(Number(third.headers["retry-after"])).toBeGreaterThan(0);
   });
 
-  it("fails open when Redis is unavailable", async () => {
-    expect((await request(appWith(fakeRedis(true))).post("/")).status).toBe(200);
+  it("keeps counting in memory when Redis is unavailable", async () => {
+    const app = appWith(fakeRedis(true));
+    expect((await request(app).post("/")).status).toBe(200);
+    expect((await request(app).post("/")).status).toBe(200);
+    expect((await request(app).post("/")).status).toBe(429);
+  });
+
+  it("memoryRateLimit refuses past the limit without touching Redis", async () => {
+    const app = express();
+    app.get("/", memoryRateLimit({ limit: 1, windowSeconds: 60, key: () => "ip" }), (_req, res) => {
+      res.json({ ok: true });
+    });
+    app.use(errorHandler);
+    expect((await request(app).get("/")).status).toBe(200);
+    expect((await request(app).get("/")).status).toBe(429);
   });
 
   it("allOf enforces the tighter of an hourly and a daily cap", async () => {

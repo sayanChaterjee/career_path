@@ -1,5 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { Router, type CookieOptions, type RequestHandler, type Response } from "express";
+import {
+  Router,
+  type CookieOptions,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from "express";
 import type { Me } from "@careerpath/contracts";
 import {
   hashToken,
@@ -15,12 +21,20 @@ import type { GoogleClient } from "./google";
 export type AuthDeps = {
   repo: Pick<
     AuthRepository,
-    "upsertUser" | "createSession" | "findSession" | "deleteSession" | "deleteUser"
+    | "upsertUser"
+    | "createSession"
+    | "findSession"
+    | "deleteSession"
+    | "deleteUser"
+    | "userExists"
+    | "deleteSessionsForUser"
   >;
   google: GoogleClient | null;
   allowedEmails: string[] | null;
   sessionDays: number;
   limiter: RequestHandler;
+  allowSignUp?: (ip: string) => Promise<boolean>;
+  clientIp?: (req: Request, res: Response) => string;
 };
 
 const FLOW_MAX_AGE_MS = 10 * 60_000;
@@ -42,7 +56,7 @@ function same(a: string, b: string): boolean {
 }
 
 export function authRouter(
-  { repo, google, allowedEmails, sessionDays, limiter }: AuthDeps,
+  { repo, google, allowedEmails, sessionDays, limiter, allowSignUp, clientIp }: AuthDeps,
   guard: RequestHandler,
   secure: boolean,
 ): Router {
@@ -104,6 +118,13 @@ export function authRouter(
     }
 
     try {
+      if (allowSignUp && !(await repo.userExists(identity.sub))) {
+        const ip = clientIp ? clientIp(req, res) : (req.ip ?? "unknown");
+        if (!(await allowSignUp(ip))) {
+          req.log?.warn("sign-up refused: new-account limit reached");
+          return fail(res, "signups_paused");
+        }
+      }
       const user = await repo.upsertUser(identity);
       const token = random();
       const expiresAt = new Date(Date.now() + sessionDays * 24 * 3600_000);
@@ -124,6 +145,16 @@ export function authRouter(
     try {
       const token = sessionToken(req.headers.cookie, secure);
       if (token) await repo.deleteSession(hashToken(token));
+      res.clearCookie(sessionCookie, base);
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/logout-all", guard, async (_req, res, next) => {
+    try {
+      await repo.deleteSessionsForUser(userOf(res).id);
       res.clearCookie(sessionCookie, base);
       res.status(204).end();
     } catch (err) {

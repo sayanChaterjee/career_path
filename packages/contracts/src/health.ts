@@ -12,12 +12,10 @@ export type DependencyCheck = z.infer<typeof DependencyCheck>;
 
 export const HealthResponse = z.object({
   status: z.enum(["ok", "degraded"]),
-  role: z.enum(["api", "worker", "all"]),
-  uptimeSeconds: z.number().nonnegative(),
-  checks: z.object({
-    postgres: DependencyCheck,
-    redisQueue: DependencyCheck,
-    redisCache: DependencyCheck,
+  services: z.object({
+    data: DependencyStatus,
+    processing: DependencyStatus,
+    limits: DependencyStatus,
   }),
 });
 export type HealthResponse = z.infer<typeof HealthResponse>;

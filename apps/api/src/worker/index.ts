@@ -31,6 +31,7 @@ export interface WorkerDeps {
   pipeline: ExtractionProcessorDeps["pipeline"];
   upgrader?: ExtractionProcessorDeps["upgrader"];
   onUpgraded?: ExtractionProcessorDeps["onUpgraded"];
+  poolFor?: ExtractionProcessorDeps["poolFor"];
   requeue: (resumeId: string) => Promise<void>;
   plan?: Omit<PlanProcessorDeps, "logger">;
   sweepSessions?: () => Promise<number>;
@@ -84,6 +85,7 @@ export function startWorkers({
   pipeline,
   upgrader,
   onUpgraded,
+  poolFor,
   requeue,
   plan,
   sweepSessions,
@@ -111,6 +113,7 @@ export function startWorkers({
     logger: log,
     ...(upgrader ? { upgrader } : {}),
     ...(onUpgraded ? { onUpgraded } : {}),
+    ...(poolFor ? { poolFor } : {}),
   });
   const planner = plan ? createPlanProcessor({ ...plan, logger: log }) : undefined;
   const extraction = new Worker<ExtractionJob | PlanJob>(
