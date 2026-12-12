@@ -80,6 +80,7 @@ const EnvSchema = z
     ),
     SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     SIGN_INS_PER_HOUR: z.coerce.number().int().positive().default(30),
+    TURNSTILE_SECRET_KEY: optional(z.string().min(1)),
     SIGN_UPS_PER_DAY: z.coerce.number().int().positive().default(100),
     SIGN_UPS_PER_IP_PER_DAY: z.coerce.number().int().positive().default(3),
   })

@@ -29,7 +29,7 @@ export default function SignInPage() {
       <FadeIn delay={0.4} className="mt-10">
         <Card>
           <Suspense>
-            <SignIn />
+            <SignIn siteKey={process.env.TURNSTILE_SITE_KEY || null} />
           </Suspense>
         </Card>
       </FadeIn>

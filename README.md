@@ -24,7 +24,7 @@ same process that built the system, and one reviewer has rated four plans (all "
 | Career paths       | Real journey in the top 3 paths for 62.5 %; path query p95 **6.3 ms** (recursive CTE, 2,070 role pairs)                                                                        | Personalising by skill gap: first step right 62.5 % vs 56.3 % | [career-eval](docs/career-eval.md)         |
 | Learning plans     | Tool-calling agent with a validator: **8/8** valid plans (5 on the first draft), 94 % of open essentials scheduled, 0 grounding errors; fallbacks gpt-oss-120b 8/8, Gemini 7/7 | One-shot prompt 0/8 valid; rule-based baseline schedules 60 % | [plan-eval](docs/plan-eval.md)             |
 | API under load     | **400 reads/s at 25 ms p95**, up to ~666/s, 0 failed requests; mixed load with uploads and plans, 0 failures                                                                   | 789 ms p95 at 400/s before the profiled fix (+70 % capacity)  | [load-test](docs/load-test.md)             |
-| Tests and security | 251 tests (unit, integration on a real Postgres, browser); every route checked for 401 and 404; no secrets in history                                                          | 2 access-control and resource gaps found and fixed            | [DESIGN](docs/DESIGN.md#hardening-phase-6) |
+| Tests and security | 258 tests (unit, integration on a real Postgres, browser); every route checked for 401 and 404; no secrets in history                                                          | 2 access-control and resource gaps found and fixed            | [DESIGN](docs/DESIGN.md#hardening-phase-6) |
 
 ## Stack
 
@@ -253,6 +253,17 @@ second, with no failed requests; a CPU profile found the bottleneck and the fix 
 limits: [docs/load-test.md](docs/load-test.md). The security review and its findings are in
 [docs/DESIGN.md](docs/DESIGN.md#hardening-phase-6).
 
+## Handling abuse
+
+The log warns when a user reaches their daily AI share or a model's budget passes 50 % and 80 %.
+To act on it, with `DATABASE_URL` and `REDIS_CACHE_URL` pointing at production:
+
+```bash
+npm run users -- top                  # today's AI tokens per user
+npm run users -- block <email|owner>  # ends their sessions and refuses sign-in
+npm run users -- unblock <email|owner>
+```
+
 ## Deploy
 
 Everything runs on free tiers with no credit card. Put the database, Redis and the API in one
@@ -283,12 +294,14 @@ except `/health/live`, and refuses to start in production without one. Generate 
 | `BULLMQ_DRAIN_DELAY_SECONDS=30`              | keeps Upstash under its monthly limit                                  |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | Google OAuth client (below)                                            |
 | `AUTH_ALLOWED_EMAILS`                        | optional: comma-separated allowlist                                    |
+| `TURNSTILE_SECRET_KEY`                       | optional: Turnstile secret, pairs with the web site key                |
 | `USER_DAILY_TOKENS`, `SIGN_UPS_PER_DAY`      | optional: per-user LLM share, new accounts a day (defaults 40000, 100) |
 
-| Vercel variable    | Value               |
-| ------------------ | ------------------- |
-| `API_INTERNAL_URL` | the Render URL      |
-| `INTERNAL_API_KEY` | the same shared key |
+| Vercel variable      | Value                                                          |
+| -------------------- | -------------------------------------------------------------- |
+| `API_INTERNAL_URL`   | the Render URL                                                 |
+| `INTERNAL_API_KEY`   | the same shared key                                            |
+| `TURNSTILE_SITE_KEY` | optional: Cloudflare Turnstile site key (bot check on sign-in) |
 
 Google sign-in: in Google Cloud Console create an OAuth client of type "Web application" with the
 redirect URIs `<web origin>/api/auth/google/callback` (the Vercel URL, and

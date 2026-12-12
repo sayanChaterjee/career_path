@@ -51,6 +51,7 @@ export type PoolOptions = {
   dailyTokens?: (model: LlmCandidate) => number;
   now?: () => number;
   onEvent?: (event: { model: string; state: "cooling" | "exhausted"; untilMs: number }) => void;
+  onDrain?: (event: { model: string; share: number; used: number; budget: number }) => void;
 };
 
 export type ModelPool = {
@@ -64,6 +65,7 @@ export const MIN_COOLDOWN_MS = 15_000;
 export const MAX_COOLDOWN_MS = 24 * 3_600_000;
 export const OUTAGE_COOLDOWN_MS = 30_000;
 export const LEARNED_LIMIT_SHARE = 0.9;
+export const DRAIN_MARKS = [0.5, 0.8];
 
 const HOUR = 3_600_000;
 const WINDOW_HOURS = 24;
@@ -100,6 +102,7 @@ export function createModelPool({
   dailyTokens = () => 0,
   now = Date.now,
   onEvent,
+  onDrain,
 }: PoolOptions): ModelPool {
   const coolKey = (m: LlmCandidate) => `llm:cool:${id(m)}`;
   const limitKey = (m: LlmCandidate) => `llm:limit:${id(m)}`;
@@ -135,12 +138,31 @@ export function createModelPool({
     });
   }
 
+  async function usage(model: LlmCandidate) {
+    const first = hourOf(now()) - WINDOW_HOURS + 1;
+    const keys = Array.from({ length: WINDOW_HOURS }, (_, i) => usedKey(model, first + i));
+    const values = await store.get([limitKey(model), ...keys]).catch(() => [] as (string | null)[]);
+    const budget = budgetOf(model, Number(values[0] ?? 0));
+    const used = values.slice(1).reduce((sum, v) => sum + Number(v ?? 0), 0);
+    return { used, budget };
+  }
+
   async function spend(model: LlmCandidate, tokens: number) {
     if (tokens <= 0) return;
     const before = await readyAt([model]);
     await store
       .add(usedKey(model, hourOf(now())), tokens, (WINDOW_HOURS + 2) * 3_600)
       .catch(() => 0);
+    if (onDrain) {
+      const { used, budget } = await usage(model);
+      if (budget > 0) {
+        const crossed = DRAIN_MARKS.filter(
+          (mark) => used >= budget * mark && used - tokens < budget * mark,
+        );
+        if (crossed.length)
+          onDrain({ model: id(model), share: Math.max(...crossed), used, budget });
+      }
+    }
     const after = await readyAt([model]);
     if (after[0]! > now() && before[0]! <= now())
       onEvent?.({ model: id(model), state: "exhausted", untilMs: after[0]! });
@@ -193,18 +215,25 @@ export function resilientStore(primary: PoolStore, backup: PoolStore = memorySto
 
 const DAY_MS = 86_400_000;
 
-export type OwnerBudget = { dailyTokens: number; store: PoolStore; now?: () => number };
+export type OwnerBudget = {
+  dailyTokens: number;
+  store: PoolStore;
+  now?: () => number;
+  onExhausted?: (owner: string, spent: number) => void;
+};
 
 export function withOwnerBudget(
   pool: ModelPool,
   owner: string,
-  { dailyTokens, store, now = Date.now }: OwnerBudget,
+  { dailyTokens, store, now = Date.now, onExhausted }: OwnerBudget,
 ): ModelPool {
   if (dailyTokens <= 0) return pool;
   const key = () => `llm:owner:${owner}:${Math.floor(now() / DAY_MS)}`;
   const spent = async () => Number((await store.get([key()]))[0] ?? 0);
   const spend = async (tokens: number) => {
-    if (tokens > 0) await store.add(key(), tokens, 2 * 86_400).catch(() => 0);
+    if (tokens <= 0) return;
+    const total = await store.add(key(), tokens, 2 * 86_400).catch(() => 0);
+    if (total >= dailyTokens && total - tokens < dailyTokens) onExhausted?.(owner, total);
   };
   return {
     async available(models) {

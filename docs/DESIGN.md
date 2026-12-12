@@ -592,6 +592,21 @@ Second review, 2026-12-12 (attacker's view):
 | CI token had default permissions; actions pinned by tag                                          | `contents: read`; actions pinned to commit SHAs                                                                                                                                                                     |
 | Client IP taken from the first `X-Forwarded-For` hop                                             | `x-real-ip` on Vercel, otherwise the last hop, which the nearest proxy wrote                                                                                                                                        |
 
+Abuse response (added after the second review): a free public site cannot stop someone with
+many Google accounts from spending its shared LLM quota, only make it slower and visible, and the
+worst outcome is a day of keyword extraction and rule-based plans.
+
+- Bot check: with `TURNSTILE_SITE_KEY` (web) and `TURNSTILE_SECRET_KEY` (API) set, the sign-in
+  page shows a Cloudflare Turnstile check, and `/auth/google` verifies its token with Cloudflare
+  before redirecting to Google, so scripts cannot create accounts or sessions. If Cloudflare is
+  unreachable the check lets sign-in through and logs it. Without the keys the check is off.
+- Monitoring: the log warns when a user reaches their daily AI share ("user reached their daily
+  AI share", with the owner hash) and when a model's shared budget passes 50 % and 80 % ("llm
+  daily budget draining").
+- Blocking: `npm run users -- top` lists today's AI use per user; `find`, `block` and `unblock`
+  take an email or the owner hash from the log. Blocking sets `users.blocked_at`, deletes every
+  session, and sign-in then answers "suspended for misuse".
+
 Known trade-offs:
 
 - The CSP allows inline style attributes (React `style` props); style elements and scripts are

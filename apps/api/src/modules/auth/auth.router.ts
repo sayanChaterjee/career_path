@@ -17,6 +17,7 @@ import {
 } from "../../lib/owner";
 import type { AuthRepository } from "./auth.repository";
 import type { GoogleClient } from "./google";
+import type { HumanCheck } from "./turnstile";
 
 export type AuthDeps = {
   repo: Pick<
@@ -26,7 +27,7 @@ export type AuthDeps = {
     | "findSession"
     | "deleteSession"
     | "deleteUser"
-    | "userExists"
+    | "userStatus"
     | "deleteSessionsForUser"
   >;
   google: GoogleClient | null;
@@ -34,6 +35,7 @@ export type AuthDeps = {
   sessionDays: number;
   limiter: RequestHandler;
   allowSignUp?: (ip: string) => Promise<boolean>;
+  isHuman?: HumanCheck;
   clientIp?: (req: Request, res: Response) => string;
 };
 
@@ -56,7 +58,7 @@ function same(a: string, b: string): boolean {
 }
 
 export function authRouter(
-  { repo, google, allowedEmails, sessionDays, limiter, allowSignUp, clientIp }: AuthDeps,
+  { repo, google, allowedEmails, sessionDays, limiter, allowSignUp, isHuman, clientIp }: AuthDeps,
   guard: RequestHandler,
   secure: boolean,
 ): Router {
@@ -69,9 +71,14 @@ export function authRouter(
     res.redirect(303, `/signin?error=${code}`);
   };
 
-  router.get("/google", limiter, (req, res) => {
+  router.get("/google", limiter, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!google) return fail(res, "unavailable");
+    if (isHuman) {
+      const token = typeof req.query.cf === "string" ? req.query.cf : undefined;
+      const ip = clientIp ? clientIp(req, res) : (req.ip ?? "unknown");
+      if (!(await isHuman(token, ip))) return fail(res, "challenge");
+    }
     const state = random();
     const verifier = random();
     const nonce = random();
@@ -118,7 +125,12 @@ export function authRouter(
     }
 
     try {
-      if (allowSignUp && !(await repo.userExists(identity.sub))) {
+      const status = await repo.userStatus(identity.sub);
+      if (status === "blocked") {
+        req.log?.warn("sign-in refused: account is blocked");
+        return fail(res, "blocked");
+      }
+      if (allowSignUp && status === "new") {
         const ip = clientIp ? clientIp(req, res) : (req.ip ?? "unknown");
         if (!(await allowSignUp(ip))) {
           req.log?.warn("sign-up refused: new-account limit reached");

@@ -2,10 +2,11 @@
 
 import { ShieldCheck } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Me } from "@careerpath/contracts";
 import { buttonStyles } from "@/components/ui/button";
 import { Notice } from "@/components/ui/feedback";
+import { Turnstile } from "./turnstile";
 
 const ERRORS: Record<string, string> = {
   cancelled: "Sign-in was cancelled.",
@@ -16,6 +17,8 @@ const ERRORS: Record<string, string> = {
   signups_paused:
     "CareerPath has reached its limit of new accounts for today. Please try again tomorrow; existing accounts can still sign in.",
   unavailable: "Sign-in is not configured on this server yet.",
+  challenge: "The quick check that you are not a bot did not pass. Please try again.",
+  blocked: "This account has been suspended for misuse.",
 };
 
 function safeNext(raw: string | null): string {
@@ -24,7 +27,9 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
-export function SignIn() {
+export function SignIn({ siteKey }: { siteKey: string | null }) {
+  const [token, setToken] = useState<string | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const error = params.get("error");
@@ -43,13 +48,43 @@ export function SignIn() {
   return (
     <div className="space-y-5">
       {error && <Notice tone="bad">{ERRORS[error] ?? ERRORS.failed}</Notice>}
-      <a
-        href={`/api/auth/google?next=${encodeURIComponent(next)}`}
-        className={buttonStyles({ variant: "primary", size: "lg", className: "w-full" })}
-      >
-        <GoogleIcon />
-        Continue with Google
-      </a>
+      {siteKey && (
+        <Turnstile
+          siteKey={siteKey}
+          onToken={(t) => {
+            setToken(t);
+            if (t) setCheckFailed(false);
+          }}
+          onError={() => setCheckFailed(true)}
+        />
+      )}
+      {checkFailed && (
+        <Notice tone="warn">
+          The bot check could not load. Check your connection or turn off content blockers, then
+          reload the page.
+        </Notice>
+      )}
+      {siteKey && !token ? (
+        <span
+          aria-disabled
+          className={buttonStyles({
+            variant: "primary",
+            size: "lg",
+            className: "w-full cursor-not-allowed opacity-50",
+          })}
+        >
+          <GoogleIcon />
+          Continue with Google
+        </span>
+      ) : (
+        <a
+          href={`/api/auth/google?next=${encodeURIComponent(next)}${token ? `&cf=${encodeURIComponent(token)}` : ""}`}
+          className={buttonStyles({ variant: "primary", size: "lg", className: "w-full" })}
+        >
+          <GoogleIcon />
+          Continue with Google
+        </a>
+      )}
       <div className="flex gap-3 rounded-xl border border-line bg-wash p-3.5 text-xs leading-relaxed text-subtle">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-good" />
         <p>

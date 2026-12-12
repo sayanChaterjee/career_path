@@ -18,7 +18,7 @@ export function testAuth() {
         sessions.delete(hash);
       },
       deleteUser: unused,
-      userExists: unused,
+      userStatus: unused,
       deleteSessionsForUser: unused,
     },
     google: null,

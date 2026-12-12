@@ -29,7 +29,8 @@
     "data:report": "npm run report -w @careerpath/data --",
     "eval:extraction": "npm run eval:extraction -w @careerpath/api --",
     "eval:career": "npm run eval:career -w @careerpath/api --",
-    "eval:plans": "npm run eval:plans -w @careerpath/api --"
+    "eval:plans": "npm run eval:plans -w @careerpath/api --",
+    "users": "npm run users -w @careerpath/api --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

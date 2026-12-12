@@ -195,6 +195,27 @@ describe.skipIf(!hasTestDb)("Google sign-in", () => {
     expect((await signIn(ada, "code-2")).headers.location).toBe("/resumes/abc?from=qa");
   });
 
+  it("a blocked account loses its sessions and cannot sign in again, until unblocked", async () => {
+    const session = value(cookiesOf(await signIn())["cp_session"]!);
+    const { id } = (await handle.pool.query("select id from users")).rows[0];
+    await repo.setBlocked(id, true);
+    await request(app).get("/auth/me").set("Cookie", session).expect(401);
+    expect((await signIn(ada, "code-2")).headers.location).toBe("/signin?error=blocked");
+    await repo.setBlocked(id, false);
+    expect((await signIn(ada, "code-3")).headers.location).toBe("/resumes/abc?from=qa");
+  });
+
+  it("asks for a passed bot check before going to Google, when one is configured", async () => {
+    auth.isHuman = async (token) => token === "good";
+    app = build();
+    const missing = await request(app).get("/auth/google?next=/dashboard");
+    expect(missing.headers.location).toBe("/signin?error=challenge");
+    const bad = await request(app).get("/auth/google?cf=bad");
+    expect(bad.headers.location).toBe("/signin?error=challenge");
+    const good = await request(app).get("/auth/google?cf=good");
+    expect(good.headers.location).toMatch(/^https:\/\/accounts\.example\//);
+  });
+
   it("signs out of every device at once", async () => {
     const first = value(cookiesOf(await signIn())["cp_session"]!);
     const second = value(cookiesOf(await signIn(ada, "code-2"))["cp_session"]!);

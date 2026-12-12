@@ -190,3 +190,34 @@ describe("withOwnerBudget", () => {
     expect(withOwnerBudget(pool, "x", { dailyTokens: 0, store })).toBe(pool);
   });
 });
+
+describe("monitoring", () => {
+  it("reports when a model's daily budget passes half and four fifths", async () => {
+    const marks: number[] = [];
+    const pool = createModelPool({
+      store: memoryStore(),
+      dailyTokens: () => 1_000,
+      onDrain: (e) => marks.push(e.share),
+    });
+    await pool.succeeded(groq20, 400);
+    await pool.succeeded(groq20, 200);
+    await pool.succeeded(groq20, 100);
+    await pool.succeeded(groq20, 150);
+    await pool.succeeded(groq20, 50);
+    expect(marks).toEqual([0.5, 0.8]);
+  });
+
+  it("reports once when a user reaches their daily share", async () => {
+    const store = memoryStore();
+    const owners: string[] = [];
+    const user = withOwnerBudget(createModelPool({ store }), "alice", {
+      dailyTokens: 1_000,
+      store,
+      onExhausted: (owner) => owners.push(owner),
+    });
+    await user.succeeded(groq20, 900);
+    await user.succeeded(groq20, 200);
+    await user.succeeded(groq20, 200);
+    expect(owners).toEqual(["alice"]);
+  });
+});

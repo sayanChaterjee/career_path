@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { SessionUser } from "@careerpath/contracts";
 import { resumes, sessions, users, type Database } from "@careerpath/db";
 import type { GoogleIdentity } from "./google";
@@ -27,12 +27,23 @@ export function createAuthRepository(db: Database) {
       return row!;
     },
 
-    async userExists(googleSub: string): Promise<boolean> {
+    async userStatus(googleSub: string): Promise<"new" | "active" | "blocked"> {
       const [row] = await db
-        .select({ id: users.id })
+        .select({ blockedAt: users.blockedAt })
         .from(users)
         .where(eq(users.googleSub, googleSub));
-      return row !== undefined;
+      if (!row) return "new";
+      return row.blockedAt ? "blocked" : "active";
+    },
+
+    async setBlocked(userId: string, blocked: boolean) {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({ blockedAt: blocked ? sql`now()` : null })
+          .where(eq(users.id, userId));
+        if (blocked) await tx.delete(sessions).where(eq(sessions.userId, userId));
+      });
     },
 
     async deleteSessionsForUser(userId: string) {
@@ -48,7 +59,13 @@ export function createAuthRepository(db: Database) {
         .select({ id: users.id, email: users.email, name: users.name, picture: users.picture })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
-        .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
+        .where(
+          and(
+            eq(sessions.tokenHash, tokenHash),
+            gt(sessions.expiresAt, now),
+            isNull(users.blockedAt),
+          ),
+        );
       return row;
     },
 

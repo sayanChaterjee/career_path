@@ -7,6 +7,7 @@ import { createApp } from "./app";
 import { loadEnv } from "./config/env";
 import { clientIp } from "./lib/internal";
 import { createLogger } from "./lib/logger";
+import { createTurnstile } from "./modules/auth/turnstile";
 import { createAuthRepository } from "./modules/auth/auth.repository";
 import { createGoogleClient } from "./modules/auth/google";
 import { allOf, memoryRateLimit, quota, rateLimit } from "./lib/rate-limit";
@@ -174,6 +175,9 @@ if (env.ROLE === "api" || env.ROLE === "all") {
         }),
       ),
       clientIp,
+      ...(env.TURNSTILE_SECRET_KEY
+        ? { isHuman: createTurnstile({ secret: env.TURNSTILE_SECRET_KEY, logger }) }
+        : {}),
       allowSignUp: async (ip) => {
         const perIp = await signUpsPerIp(ip);
         return perIp && (await signUpsTotal("all"));
@@ -219,9 +223,15 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
     dailyTokens: (m) => (m.provider === "groq" ? env.GROQ_DAILY_TOKENS : 0),
     onEvent: (e) =>
       logger.warn({ ...e, until: new Date(e.untilMs).toISOString() }, "llm model paused"),
+    onDrain: (e) => logger.warn(e, "llm daily budget draining"),
   });
   const poolFor = (ownerHash: string) =>
-    withOwnerBudget(pool, ownerHash, { dailyTokens: env.USER_DAILY_TOKENS, store });
+    withOwnerBudget(pool, ownerHash, {
+      dailyTokens: env.USER_DAILY_TOKENS,
+      store,
+      onExhausted: (owner, spent) =>
+        logger.warn({ owner, spent }, "user reached their daily AI share"),
+    });
   const llm = configuredModels(env);
   const extractors = extractionModels(llm, env);
   const pipeline = {
