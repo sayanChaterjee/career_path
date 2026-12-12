@@ -79,6 +79,48 @@ export function Hero({ start }: { start: string }) {
     if (e.key === "ArrowLeft") go(-1);
   };
 
+  const footer = (
+    <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2.5">
+      <div className="flex items-center gap-1">
+        <IconButton label="Previous example" onClick={() => go(-1)}>
+          <ChevronLeft />
+        </IconButton>
+        <div className="flex items-center gap-1.5 px-1">
+          {EXAMPLES.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Example ${i + 1}`}
+              aria-current={i === index}
+              onClick={() => show(() => i)}
+              className={cx(
+                "relative h-1.5 overflow-hidden rounded-full bg-track transition-[width] duration-500",
+                i === index ? "w-8" : "w-1.5 hover:bg-subtle",
+              )}
+            >
+              {i === index && (
+                <span
+                  className="absolute inset-y-0 left-0 rounded-full bg-fg"
+                  style={{ width: `${Math.min(100, (elapsed / duration) * 100)}%` }}
+                />
+              )}
+            </button>
+          ))}
+        </div>
+        <IconButton label="Next example" onClick={() => go(1)}>
+          <ChevronRight />
+        </IconButton>
+      </div>
+      <span className="hidden items-center gap-1.5 text-xs text-subtle sm:flex">
+        <kbd className="rounded border border-line bg-wash px-1.5 font-sans">←</kbd>
+        <kbd className="rounded border border-line bg-wash px-1.5 font-sans">→</kbd>
+        or wait for the next
+      </span>
+      <ButtonLink href={start} size="sm">
+        Try with your resume <ArrowRight />
+      </ButtonLink>
+    </div>
+  );
   return (
     <section className="relative isolate px-5 pt-16 pb-10 text-center sm:px-8 sm:pt-24">
       <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
@@ -110,97 +152,91 @@ export function Hero({ start }: { start: string }) {
       </FadeIn>
 
       <FadeIn delay={0.5} className="mx-auto mt-12 max-w-3xl text-left">
-        <div
-          ref={ref}
-          tabIndex={0}
-          onKeyDown={onKey}
-          onPointerEnter={() => setPaused(true)}
-          onPointerLeave={() => setPaused(false)}
-          onFocus={() => setPaused(true)}
-          onBlur={() => setPaused(false)}
-          aria-label="Example: a resume line and the skills found in it. Use the arrow keys for another example."
-          className="rounded-[22px] border border-line-strong bg-raised p-2 shadow-(--shadow-card) outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
-        >
-          <AutoHeight>
-            <div className="rounded-2xl bg-wash p-5 sm:p-6">
-              <div className="flex items-center gap-2 text-xs text-subtle">
-                <FileText className="size-3.5" aria-hidden />
+        <div className="relative">
+          <div aria-hidden inert className="invisible rounded-[22px] border border-line-strong p-2">
+            <div className="rounded-2xl p-5 sm:p-6">
+              <div className="flex items-center gap-2 text-xs">
+                <FileText className="size-3.5" />
                 resume.pdf · experience
               </div>
-              <div className="mt-3 grid text-lg leading-relaxed text-muted sm:text-xl">
-                <p aria-hidden className="invisible [grid-area:1/1]">
-                  {highlight(example.line, example.line.length, marks)}
-                </p>
-                <p className="[grid-area:1/1]">
-                  {highlight(example.line, shown, marks)}
-                  {shown < example.line.length && (
-                    <span className="ml-0.5 inline-block h-5 w-[2px] translate-y-1 animate-pulse bg-fg" />
-                  )}
-                </p>
+              <div className="mt-3 grid text-lg leading-relaxed sm:text-xl">
+                {EXAMPLES.map((e) => (
+                  <p key={e.line} className="[grid-area:1/1]">
+                    {highlight(
+                      e.line,
+                      e.line.length,
+                      e.skills.map((s) => s.evidence),
+                    )}
+                  </p>
+                ))}
               </div>
             </div>
             <div className="grid px-4 pt-4 pb-3">
-              <div aria-hidden className="invisible flex flex-wrap gap-2 [grid-area:1/1]">
-                {example.skills.map((s) => (
-                  <SkillChip key={s.name} kind={s.kind} name={s.name} />
-                ))}
-              </div>
-              <div className="flex flex-wrap content-start items-start gap-2 [grid-area:1/1]">
-                <AnimatePresence>
-                  {example.skills.slice(0, found).map((s) => (
-                    <m.span
-                      key={`${index}-${s.name}`}
-                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    >
-                      <SkillChip kind={s.kind} name={s.name} />
-                    </m.span>
+              {EXAMPLES.map((e) => (
+                <div key={e.line} className="flex flex-wrap gap-2 [grid-area:1/1]">
+                  {e.skills.map((s) => (
+                    <SkillChip key={s.name} kind={s.kind} name={s.name} />
                   ))}
-                </AnimatePresence>
-              </div>
+                </div>
+              ))}
             </div>
-          </AutoHeight>
-          <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2.5">
-            <div className="flex items-center gap-1">
-              <IconButton label="Previous example" onClick={() => go(-1)}>
-                <ChevronLeft />
-              </IconButton>
-              <div className="flex items-center gap-1.5 px-1">
-                {EXAMPLES.map((_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-label={`Example ${i + 1}`}
-                    aria-current={i === index}
-                    onClick={() => show(() => i)}
-                    className={cx(
-                      "relative h-1.5 overflow-hidden rounded-full bg-track transition-[width] duration-500",
-                      i === index ? "w-8" : "w-1.5 hover:bg-subtle",
-                    )}
-                  >
-                    {i === index && (
-                      <span
-                        className="absolute inset-y-0 left-0 rounded-full bg-fg"
-                        style={{ width: `${Math.min(100, (elapsed / duration) * 100)}%` }}
-                      />
-                    )}
-                  </button>
-                ))}
-              </div>
-              <IconButton label="Next example" onClick={() => go(1)}>
-                <ChevronRight />
-              </IconButton>
+            {footer}
+          </div>
+          <div className="absolute inset-x-0 top-0">
+            <div
+              ref={ref}
+              tabIndex={0}
+              onKeyDown={onKey}
+              onPointerEnter={() => setPaused(true)}
+              onPointerLeave={() => setPaused(false)}
+              onFocus={() => setPaused(true)}
+              onBlur={() => setPaused(false)}
+              aria-label="Example: a resume line and the skills found in it. Use the arrow keys for another example."
+              className="rounded-[22px] border border-line-strong bg-raised p-2 shadow-(--shadow-card) outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+            >
+              <AutoHeight>
+                <div className="rounded-2xl bg-wash p-5 sm:p-6">
+                  <div className="flex items-center gap-2 text-xs text-subtle">
+                    <FileText className="size-3.5" aria-hidden />
+                    resume.pdf · experience
+                  </div>
+                  <div className="mt-3 grid text-lg leading-relaxed text-muted sm:text-xl">
+                    <p aria-hidden className="invisible [grid-area:1/1]">
+                      {highlight(example.line, example.line.length, marks)}
+                    </p>
+                    <p className="[grid-area:1/1]">
+                      {highlight(example.line, shown, marks)}
+                      {shown < example.line.length && (
+                        <span className="ml-0.5 inline-block h-5 w-[2px] translate-y-1 animate-pulse bg-fg" />
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid px-4 pt-4 pb-3">
+                  <div aria-hidden className="invisible flex flex-wrap gap-2 [grid-area:1/1]">
+                    {example.skills.map((s) => (
+                      <SkillChip key={s.name} kind={s.kind} name={s.name} />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap content-start items-start gap-2 [grid-area:1/1]">
+                    <AnimatePresence>
+                      {example.skills.slice(0, found).map((s) => (
+                        <m.span
+                          key={`${index}-${s.name}`}
+                          initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                          <SkillChip kind={s.kind} name={s.name} />
+                        </m.span>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </AutoHeight>
+              {footer}
             </div>
-            <span className="hidden items-center gap-1.5 text-xs text-subtle sm:flex">
-              <kbd className="rounded border border-line bg-wash px-1.5 font-sans">←</kbd>
-              <kbd className="rounded border border-line bg-wash px-1.5 font-sans">→</kbd>
-              or wait for the next
-            </span>
-            <ButtonLink href={start} size="sm">
-              Try with your resume <ArrowRight />
-            </ButtonLink>
           </div>
         </div>
       </FadeIn>
