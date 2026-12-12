@@ -61,7 +61,7 @@ test("a signed-out visitor is sent to sign-in from a private page", async ({ pag
   await page.goto("/account");
   await expect(page).toHaveURL(/\/signin\?next=%2Faccount$/);
   await expect(page.getByRole("heading", { name: "Sign in to CareerPath" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /google/i })).toBeVisible();
+  await expect(page.getByText("Continue with Google")).toBeVisible();
 });
 
 test("the theme follows the system and a choice is kept across reloads", async ({ browser }) => {
