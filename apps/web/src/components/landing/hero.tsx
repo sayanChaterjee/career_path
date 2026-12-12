@@ -2,7 +2,14 @@
 
 import { ArrowRight, ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { FadeIn, TextReveal } from "@/components/fx/reveal";
 import { ButtonLink } from "@/components/ui/button";
 import { cx } from "@/lib/cx";
@@ -51,6 +58,7 @@ export function Hero({ start }: { start: string }) {
   const [paused, setPaused] = useState(false);
   const shown = Math.min(example.line.length, Math.floor(elapsed / TYPE_MS));
   const found = Math.max(0, Math.floor((elapsed - typing - 200) / 180) + 1);
+  const marks = example.skills.map((s) => s.evidence);
 
   const show = useCallback(
     (next: (i: number) => number) => {
@@ -113,46 +121,47 @@ export function Hero({ start }: { start: string }) {
           aria-label="Example: a resume line and the skills found in it. Use the arrow keys for another example."
           className="rounded-[22px] border border-line-strong bg-raised p-2 shadow-(--shadow-card) outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
         >
-          <div className="rounded-2xl bg-wash p-5 sm:p-6">
-            <div className="flex items-center gap-2 text-xs text-subtle">
-              <FileText className="size-3.5" aria-hidden />
-              resume.pdf · experience
+          <AutoHeight>
+            <div className="rounded-2xl bg-wash p-5 sm:p-6">
+              <div className="flex items-center gap-2 text-xs text-subtle">
+                <FileText className="size-3.5" aria-hidden />
+                resume.pdf · experience
+              </div>
+              <div className="mt-3 grid text-lg leading-relaxed text-muted sm:text-xl">
+                <p aria-hidden className="invisible [grid-area:1/1]">
+                  {highlight(example.line, example.line.length, marks)}
+                </p>
+                <p className="[grid-area:1/1]">
+                  {highlight(example.line, shown, marks)}
+                  {shown < example.line.length && (
+                    <span className="ml-0.5 inline-block h-5 w-[2px] translate-y-1 animate-pulse bg-fg" />
+                  )}
+                </p>
+              </div>
             </div>
-            <p className="mt-3 min-h-[3.5rem] text-lg leading-relaxed text-muted sm:text-xl">
-              {highlight(
-                example.line,
-                shown,
-                example.skills.map((s) => s.evidence),
-              )}
-              {shown < example.line.length && (
-                <span className="ml-0.5 inline-block h-5 w-[2px] translate-y-1 animate-pulse bg-fg" />
-              )}
-            </p>
-          </div>
-          <div className="flex min-h-[4.75rem] flex-wrap content-start items-start gap-2 px-4 pt-4 pb-3">
-            <AnimatePresence>
-              {example.skills.slice(0, found).map((s) => (
-                <m.span
-                  key={`${index}-${s.name}`}
-                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                  className="inline-flex items-center gap-2 rounded-full border border-line bg-raised py-1 pr-3 pl-1.5 text-sm"
-                >
-                  <span
-                    className={cx(
-                      "rounded-full px-1.5 py-px text-[10px] font-medium tracking-wide uppercase",
-                      s.kind === "practice" ? "bg-warn/10 text-warn" : "bg-brand/10 text-accent-fg",
-                    )}
-                  >
-                    {s.kind}
-                  </span>
-                  {s.name}
-                </m.span>
-              ))}
-            </AnimatePresence>
-          </div>
+            <div className="grid px-4 pt-4 pb-3">
+              <div aria-hidden className="invisible flex flex-wrap gap-2 [grid-area:1/1]">
+                {example.skills.map((s) => (
+                  <SkillChip key={s.name} kind={s.kind} name={s.name} />
+                ))}
+              </div>
+              <div className="flex flex-wrap content-start items-start gap-2 [grid-area:1/1]">
+                <AnimatePresence>
+                  {example.skills.slice(0, found).map((s) => (
+                    <m.span
+                      key={`${index}-${s.name}`}
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <SkillChip kind={s.kind} name={s.name} />
+                    </m.span>
+                  ))}
+                </AnimatePresence>
+              </div>
+            </div>
+          </AutoHeight>
           <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2.5">
             <div className="flex items-center gap-1">
               <IconButton label="Previous example" onClick={() => go(-1)}>
@@ -196,6 +205,44 @@ export function Hero({ start }: { start: string }) {
         </div>
       </FadeIn>
     </section>
+  );
+}
+
+function AutoHeight({ children }: { children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      className="overflow-hidden motion-safe:transition-[height] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.16,1,0.3,1)]"
+      style={height === null ? undefined : { height }}
+    >
+      <div ref={inner}>{children}</div>
+    </div>
+  );
+}
+
+function SkillChip({ kind, name }: { kind: string; name: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-raised py-1 pr-3 pl-1.5 text-sm">
+      <span
+        className={cx(
+          "rounded-full px-1.5 py-px text-[10px] font-medium tracking-wide uppercase",
+          kind === "practice" ? "bg-warn/10 text-warn" : "bg-brand/10 text-accent-fg",
+        )}
+      >
+        {kind}
+      </span>
+      {name}
+    </span>
   );
 }
 
