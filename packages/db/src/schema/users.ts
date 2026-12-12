@@ -8,6 +8,7 @@ export const users = pgTable("users", {
   picture: text("picture"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }).notNull().defaultNow(),
+  blockedAt: timestamp("blocked_at", { withTimezone: true }),
 });
 
 export const sessions = pgTable(
