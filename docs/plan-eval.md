@@ -19,6 +19,34 @@ Valid plan: passed the validator (otherwise the baseline is served, marked degra
 - The agent served a valid plan in 8 of 8 cases, 5 on the first draft; validator feedback fixed the rest.
 - 1 first-draft skill was outside the gap data or already held; the validator rejects them.
 
+## Fair baseline: draft + repair (2026-12-13)
+
+The one-shot row above has no repair round, so it is a floor, not a competitor. Draft mode gets the
+same data as one-shot, fetched in code instead of through tools, then up to two repair rounds with
+the validator's issues and the same auto-defer as the agent. Run with `npm run eval:plans` on the
+spare eval model `qwen/qwen3.8-27b` (the production model's quota serves the live site), 8 cases,
+8 weeks at 8 hours. 95 % intervals: Wilson for valid plans, bootstrap over cases for essentials
+scheduled, paired on the same cases for differences.
+
+| Mode     | Valid plan     | Valid first try | Essentials scheduled | LLM calls | Tokens |
+| -------- | -------------- | --------------- | -------------------- | --------- | ------ |
+| baseline | 8/8 (68–100 %) | 8/8             | 59.6 % (51–73 %)     | 0         | 0      |
+| oneshot  | 3/8 (14–69 %)  | 3/8             | 63.8 % (52–81 %)     | 1.0       | 1,646  |
+| draft    | 7/8 (53–98 %)  | 3/8             | 70.2 % (60–84 %)     | 2.3       | 5,859  |
+| agent    | 7/8 (53–98 %)  | 4/8             | 93.6 % (85–100 %)    | 4.0       | 8,079  |
+
+- Agent − draft, essentials scheduled: +23.4 points (+2.3 to +38.6). The interval excludes zero:
+  given the same data, the tool loop schedules more of what the person needs, for about 38 % more
+  tokens. Draft reaches valid plans mostly by deferring essentials.
+- Draft − baseline: +10.6 points (+2.0 to +20.0); agent − baseline: +34.0 points (+17.6 to +45.1).
+- The two modes fail on different cases: the agent degraded on android-dev (5 calls), where one
+  draft call was valid at once; draft degraded on it-support, where the agent succeeded.
+- Times are not a measure of speed. The eval paces calls to the free tier's tokens-per-minute
+  limit, so nearly every call took about 60 s whatever its size (a 1,468-token call took 60.9 s).
+  Plan latency in production needs its own measurement; the 123.9 s median above has the same
+  pacing in it.
+- Cost shows $0.00 because the eval model has no entry in the price table.
+
 ## Limit-free tool schema (2026-12-11)
 
 The table above is the first run after every provider got the limit-free `submit_plan` schema that
