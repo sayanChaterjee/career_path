@@ -35,6 +35,11 @@ test("on a phone the site menu opens, closes with Escape and its links scroll", 
 
 test("a signed-out visitor sees the landing page at / without CSP errors", async ({ page }) => {
   const problems = watchErrors(page);
+  let warmed = false;
+  await page.route("**/api/health/live", (route) => {
+    warmed = true;
+    return route.fulfill({ json: { status: "ok" } });
+  });
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
   await expect(
@@ -50,6 +55,7 @@ test("a signed-out visitor sees the landing page at / without CSP errors", async
     "true",
   );
   expect(problems).toEqual([]);
+  expect(warmed).toBe(true);
 });
 
 test("a signed-out visitor is sent to sign-in from the dashboard", async ({ page }) => {
