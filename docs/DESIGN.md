@@ -267,6 +267,31 @@ excerpt (2026-12-08) added Argo CD among others: coverage 92.7 %, hybrid end-to-
   (`npm run data:import`) to reach a database. The cost is that a construction resume saying
   "retrofit" now gets the Android library; this app is for software roles.
 
+## Why skills alone barely identify a role (investigated 2026-12-13)
+
+The career eval names the right role from skills alone for 9.1 % of held-out titles (title only:
+63.6 %). Three checks:
+
+- Roles are not too alike. Essential-skill Jaccard between the 46 roles averages 0.089 over 1,035
+  pairs (p90 0.193). A few neighbours are near-duplicates: ML engineer and AI application developer
+  0.74, DevOps and platform engineer 0.70, frontend and full-stack developer 0.70. These cost top-1
+  but not top-3.
+- The histories are too sparse to test it. They come from public career stories: a role entry
+  names a median of 2 skills, 51 of 192 entries name none, and a person has a median of 4 skills by
+  the time of a move, against about 33 essentials per role. On the 8 extraction-eval resumes (16 to
+  20 gold skills each, with known roles) skills alone put the right role first for 3 of 8 and in the
+  top 3 for 5 of 8. The 9.1 % mostly measures the test data, not the method.
+- Role requirements lean on ESCO's abstract wording and on generic tools. Test automation engineer
+  has 20 essentials, such as "apply ICT systems theory", "manage system testing", Docker, PostgreSQL
+  and AWS. A QA resume's Playwright, pytest, TestNG, Postman, REST Assured, JMeter and Jenkins are
+  not requirements at all, so that resume ranked the role 13th, behind IT project manager. Backend
+  (7th) and DevOps (8th) resumes lose to neighbouring or more senior roles in the same way.
+
+Next steps, not done: a hand-checked list of concrete tools per role (the `extraSkills` field in
+`seed/roles.ts` already allows it), and career histories from real resumes rather than short stories, so skills-only
+matching can be measured fairly. The app is not affected as much as the eval suggests, because it
+uses the title when there is one and asks when it is unsure.
+
 ## Gap and paths
 
 ### Why a plain set difference is wrong
