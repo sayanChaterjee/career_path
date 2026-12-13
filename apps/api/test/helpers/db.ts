@@ -6,6 +6,10 @@ const base = process.env.TEST_DATABASE_URL;
 
 export const hasTestDb = !!base && new URL(base).pathname.replace("/", "").endsWith("_test");
 
+if (!hasTestDb && process.env.CI) {
+  throw new Error("CI must run the integration tests: set TEST_DATABASE_URL to a *_test database");
+}
+
 export async function apiTestDb(): Promise<DbHandle> {
   const url = new URL(base!);
   const name = url.pathname.replace("/", "").replace(/_test$/, "_api_test");

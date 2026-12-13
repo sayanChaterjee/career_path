@@ -9,6 +9,10 @@ import { fixtureOptions, fixtureSeeds, fixtureSources } from "./fixtures/sources
 const url = process.env.TEST_DATABASE_URL;
 const safe = !!url && new URL(url).pathname.replace("/", "").endsWith("_test");
 
+if (!safe && process.env.CI) {
+  throw new Error("CI must run the integration tests: set TEST_DATABASE_URL to a *_test database");
+}
+
 describe.skipIf(!safe)("persistTaxonomy against Postgres", () => {
   let handle: DbHandle;
 
