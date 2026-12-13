@@ -5,6 +5,7 @@ import { embedTexts } from "@careerpath/data/embed";
 import { substitutionGroups } from "@careerpath/data/groups";
 import { createApp } from "./app";
 import { loadEnv } from "./config/env";
+import { configurePrices } from "./modules/llm/cost";
 import { clientIp } from "./lib/internal";
 import { createLogger } from "./lib/logger";
 import { createTurnstile } from "./modules/auth/turnstile";
@@ -40,6 +41,7 @@ import {
 } from "./worker/queues";
 
 const env = loadEnv();
+configurePrices(env.LLM_PRICES);
 const logger = createLogger(env);
 
 const database = createDb(env.DATABASE_URL);

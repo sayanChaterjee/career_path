@@ -42,7 +42,7 @@ export type PipelineResult = {
   llm: {
     provider: string;
     model: string;
-    usage: { inputTokens: number; outputTokens: number };
+    usage: { inputTokens: number; outputTokens: number; costUsd: number };
   } | null;
   llmErrors: string[];
   timings: Record<string, number>;

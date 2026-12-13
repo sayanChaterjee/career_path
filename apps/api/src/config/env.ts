@@ -25,6 +25,23 @@ const EnvSchema = z
     EXTRACTION_CONCURRENCY: z.coerce.number().int().positive().default(2),
     EXTRACTION_RATE_PER_MINUTE: z.coerce.number().int().positive().default(5),
     LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
+    LLM_PRICES: z
+      .string()
+      .default("{}")
+      .transform((v, ctx) => {
+        try {
+          return JSON.parse(v) as unknown;
+        } catch {
+          ctx.addIssue({ code: "custom", message: "LLM_PRICES must be JSON" });
+          return z.NEVER;
+        }
+      })
+      .pipe(
+        z.record(
+          z.string(),
+          z.object({ input: z.number().nonnegative(), output: z.number().nonnegative() }),
+        ),
+      ),
     LLM_PROVIDERS: z
       .string()
       .default("groq,gemini")

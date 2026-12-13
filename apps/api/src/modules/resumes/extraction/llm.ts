@@ -11,6 +11,7 @@ import {
 import { createOllama } from "ollama-ai-provider-v2";
 import { z } from "zod";
 import type { Env } from "../../../config/env";
+import { costUsd } from "../../llm/cost";
 import { ExtractionError } from "./parse";
 
 export const MAX_OUTPUT_TOKENS = 8192;
@@ -138,7 +139,7 @@ export type LlmResult = {
   extraction: LlmExtraction;
   provider: ProviderName;
   model: string;
-  usage: { inputTokens: number; outputTokens: number };
+  usage: { inputTokens: number; outputTokens: number; costUsd: number };
   attempts: { provider: ProviderName; model: string; error: string }[];
 };
 
@@ -220,6 +221,11 @@ export async function extractWithLlm(
           usage: {
             inputTokens: result.usage.inputTokens ?? 0,
             outputTokens: result.usage.outputTokens ?? 0,
+            costUsd: costUsd(
+              candidate.model,
+              result.usage.inputTokens ?? 0,
+              result.usage.outputTokens ?? 0,
+            ),
           },
           attempts,
         };

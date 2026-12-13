@@ -366,6 +366,15 @@ planner; progress steps go to the row and out over SSE.
   then important optional skills, packed into weeks; what does not fit is deferred.
 - One-shot (eval only by default): the same data in one prompt with a JSON schema, no repair.
 - Tracing: Langfuse ingestion API, optional, batched and fail-open.
+- Cost: `modules/llm/cost.ts` holds list prices in USD per million tokens (checked 2026-12-13:
+  Gemini 3.5 Flash-Lite 0.30 / 2.50 from Google's pricing page; Groq gpt-oss-20b 0.17 / 0.36 and
+  gpt-oss-120b 0.33 / 0.71 from third-party pricing guides, because Groq's page did not show its
+  prices to a script; confirm them in the Groq console). `LLM_PRICES` overrides or extends the
+  table; unpriced models (Ollama) count as free. Each plan stores `usage.costUsd`, including the
+  tokens of models that failed before the one that answered; each extraction stores the cost of its
+  LLM call; Langfuse generations carry input, output and total cost; both evals report cost per
+  1,000 runs. On the free tiers the real bill is zero: the figure is what the same traffic would
+  cost at list prices.
 
 ### Revisions
 

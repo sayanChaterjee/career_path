@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
+import { priceOf } from "../llm/cost";
 
 export type Generation = {
   name: string;
@@ -29,6 +30,21 @@ export type Trace = {
 export type Tracer = {
   trace: (name: string, input: unknown, metadata?: Record<string, unknown>) => Trace;
 };
+
+function generationUsage(g: Generation) {
+  const price = priceOf(g.model);
+  if (!price) return { input: g.usage.input, output: g.usage.output, unit: "TOKENS" };
+  const inputCost = (g.usage.input * price.input) / 1_000_000;
+  const outputCost = (g.usage.output * price.output) / 1_000_000;
+  return {
+    input: g.usage.input,
+    output: g.usage.output,
+    unit: "TOKENS",
+    inputCost,
+    outputCost,
+    totalCost: inputCost + outputCost,
+  };
+}
 
 export const noopTracer: Tracer = {
   trace: () => ({
@@ -75,7 +91,7 @@ export function langfuseTracer({
               output: g.output,
               startTime: g.startTime.toISOString(),
               endTime: g.endTime.toISOString(),
-              usage: { input: g.usage.input, output: g.usage.output, unit: "TOKENS" },
+              usage: generationUsage(g),
             },
             g.endTime,
           );

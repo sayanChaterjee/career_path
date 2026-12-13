@@ -19,7 +19,7 @@ describe("extractWithLlm", () => {
     const result = await extractWithLlm([candidate(jsonModel(extraction))], "resume text");
     expect(result.extraction).toEqual(extraction);
     expect(result.provider).toBe("gemini");
-    expect(result.usage).toEqual({ inputTokens: 900, outputTokens: 300 });
+    expect(result.usage).toEqual({ inputTokens: 900, outputTokens: 300, costUsd: 0 });
   });
 
   it("falls back to the next provider when one is rate limited", async () => {

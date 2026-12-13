@@ -14,6 +14,7 @@ import {
   withRateLimitRetry,
 } from "../src/modules/plans/llm-planner";
 import { budgetFromMessage, reviseBudget } from "../src/modules/plans/revision";
+import { configurePrices } from "../src/modules/llm/cost";
 import { createModelPool, memoryStore } from "../src/modules/llm/pool";
 import { runPlanner } from "../src/modules/plans/runner";
 import { noopTracer } from "../src/modules/plans/tracer";
@@ -568,6 +569,23 @@ describe("runPlanner", () => {
     expect(outcome.usage).toMatchObject({ repairs: 3, autoDeferred: 1 });
     expect(outcome.body.deferred.map((d) => d.label)).toEqual(["Linux"]);
     expect(outcome.issues.map((i) => i.code)).toEqual(["missing_essential"]);
+  });
+
+  it("prices every token the plan spent", async () => {
+    configurePrices({ "mock-agent": { input: 1, output: 2 } });
+    try {
+      const { model } = scripted([[{ tool: "submit_plan", input: draft() }]]);
+      const outcome = await runPlanner(ctx(), {
+        mode: "agent",
+        models: [candidate(model)],
+        tracer: noopTracer,
+      });
+      const { inputTokens, outputTokens, costUsd } = outcome.usage;
+      expect(inputTokens).toBeGreaterThan(0);
+      expect(costUsd).toBeCloseTo((inputTokens + 2 * outputTokens) / 1_000_000, 12);
+    } finally {
+      configurePrices();
+    }
   });
 
   it("builds the baseline directly without any model", async () => {

@@ -1,4 +1,5 @@
 import type { PlanBody, PlanIssue, PlanMode, PlanUsage } from "@careerpath/contracts";
+import { costUsd } from "../llm/cost";
 import type { ModelPool } from "../llm/pool";
 import type { LlmCandidate } from "../resumes/extraction/llm";
 import { baselinePlan } from "./baseline";
@@ -34,6 +35,7 @@ const zero: PlanUsage = {
   inputTokens: 0,
   outputTokens: 0,
   autoDeferred: 0,
+  costUsd: 0,
 };
 
 const add = (a: PlanUsage, b: PlanUsage): PlanUsage => ({
@@ -43,6 +45,12 @@ const add = (a: PlanUsage, b: PlanUsage): PlanUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
   autoDeferred: a.autoDeferred + b.autoDeferred,
+  costUsd: a.costUsd + b.costUsd,
+});
+
+const priced = (model: string, u: PlanUsage): PlanUsage => ({
+  ...u,
+  costUsd: costUsd(model, u.inputTokens, u.outputTokens),
 });
 
 export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise<PlanOutcome> {
@@ -92,11 +100,12 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
           : await runOneShot(ctx, scope, candidate, trace, { timeoutMs });
     } catch (err) {
       await pool?.failed(candidate, err, spent.inputTokens + spent.outputTokens);
+      usage = add(usage, priced(candidate.model, spent));
       attempts.push({ model: candidate.model, error: (err as Error).message.slice(0, 300) });
       continue;
     }
     await pool?.succeeded(candidate, result.usage.inputTokens + result.usage.outputTokens);
-    usage = add(usage, result.usage);
+    usage = add(usage, priced(candidate.model, result.usage));
     if (result.body) {
       await trace.end({ accepted: true, repairs: result.usage.repairs });
       return {

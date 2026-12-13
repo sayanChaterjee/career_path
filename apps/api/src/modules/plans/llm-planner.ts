@@ -206,6 +206,7 @@ export const emptyUsage = (): Counter => ({
   inputTokens: 0,
   outputTokens: 0,
   autoDeferred: 0,
+  costUsd: 0,
 });
 
 export async function runAgent(

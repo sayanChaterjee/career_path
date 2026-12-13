@@ -51,6 +51,7 @@ export const PlanUsage = z.object({
   inputTokens: z.number().int(),
   outputTokens: z.number().int(),
   autoDeferred: z.number().int().default(0),
+  costUsd: z.number().default(0),
 });
 export type PlanUsage = z.infer<typeof PlanUsage>;
 

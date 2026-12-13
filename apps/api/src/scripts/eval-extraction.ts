@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { createDb, type Database } from "@careerpath/db";
 import { embedTexts } from "@careerpath/data/embed";
 import { loadEnv } from "../config/env";
+import { configurePrices } from "../modules/llm/cost";
 import { loadDictionary } from "../modules/resumes/extraction/keyword";
 import { evalModels } from "./eval-models";
 import { createMatcher } from "../modules/resumes/extraction/matcher";
@@ -33,6 +34,7 @@ type CaseResult = {
   mentions: number;
   ms: number;
   tokens: number;
+  cost: number;
   degraded: boolean;
   llmErrors: string[];
   error?: string;
@@ -111,6 +113,7 @@ function score(c: Case, gold: GoldItem[], result: PipelineResult, ms: number): C
     mentions: result.stats.mentions,
     ms,
     tokens: (result.llm?.usage.inputTokens ?? 0) + (result.llm?.usage.outputTokens ?? 0),
+    cost: result.llm?.usage.costUsd ?? 0,
     degraded: result.stats.degraded,
     llmErrors: result.llmErrors,
   };
@@ -181,11 +184,13 @@ function summarize(results: CaseResult[]) {
       0.95,
     ),
     tokens: ok.length === 0 ? 0 : Math.round(ok.reduce((n, r) => n + r.tokens, 0) / ok.length),
+    cost: ok.length === 0 ? 0 : ok.reduce((n, r) => n + r.cost, 0) / ok.length,
   };
 }
 
 async function main() {
   const env = loadEnv();
+  configurePrices(env.LLM_PRICES);
   const args = process.argv.slice(2);
   const modeArg = args.find((a) => a.startsWith("--modes="))?.split("=")[1] ?? "keyword,llm,hybrid";
   const write = args.includes("--write");
@@ -265,6 +270,7 @@ async function main() {
           mentions: 0,
           ms: 0,
           tokens: 0,
+          cost: 0,
           degraded: false,
           llmErrors: [],
           error: err instanceof Error ? err.message : String(err),
@@ -298,11 +304,11 @@ async function main() {
       "",
       "Precision and recall count only gold skills the taxonomy contains. Coverage is the share of gold skills the taxonomy contains; end-to-end recall counts all gold skills.",
       "",
-      "| Mode | Precision | Recall | F1 | Coverage | End-to-end recall | Unsupported quotes | p50 | p95 | Tokens/resume | Errors | Degraded |",
+      "| Mode | Precision | Recall | F1 | Coverage | End-to-end recall | Unsupported quotes | p50 | p95 | Tokens/resume | Cost per 1,000 resumes | Errors | Degraded |",
       "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
       ...report.map(
         ({ mode, summary: s }) =>
-          `| ${mode} | ${pct(s.precision)} | ${pct(s.recall)} | ${pct(s.f1)} | ${pct(s.coverage)} | ${pct(s.endToEndRecall)} | ${s.unsupportedQuotes === null ? "n/a" : pct(s.unsupportedQuotes)} | ${s.p50} ms | ${s.p95} ms | ${s.tokens} | ${s.errors} | ${s.degraded} |`,
+          `| ${mode} | ${pct(s.precision)} | ${pct(s.recall)} | ${pct(s.f1)} | ${pct(s.coverage)} | ${pct(s.endToEndRecall)} | ${s.unsupportedQuotes === null ? "n/a" : pct(s.unsupportedQuotes)} | ${s.p50} ms | ${s.p95} ms | ${s.tokens} | $${(s.cost * 1000).toFixed(2)} | ${s.errors} | ${s.degraded} |`,
       ),
       "",
       ...report.flatMap(({ mode, results }) => [

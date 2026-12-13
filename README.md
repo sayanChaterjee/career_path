@@ -281,20 +281,21 @@ shared `INTERNAL_API_KEY` and the caller's IP; the API answers 404 to anything w
 except `/health/live`, and refuses to start in production without one. Generate the key with
 `openssl rand -hex 32` and set the same value on both services.
 
-| Render variable                              | Value                                                                  |
-| -------------------------------------------- | ---------------------------------------------------------------------- |
-| `DATABASE_URL`                               | Neon connection string                                                 |
-| `REDIS_QUEUE_URL`, `REDIS_CACHE_URL`         | Upstash `rediss://` URL (same for both)                                |
-| `INTERNAL_API_KEY`                           | the shared key                                                         |
-| `WEB_ORIGIN`                                 | the Vercel URL                                                         |
-| `GROQ_API_KEY`                               | LLM for extraction and plans                                           |
-| `GOOGLE_GENERATIVE_AI_API_KEY`               | Gemini, the fallback when Groq is out                                  |
-| `LLM_PROVIDERS=groq,gemini`                  | order of providers (this is the default)                               |
-| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | optional: plan traces in Langfuse                                      |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | Google OAuth client (below)                                            |
-| `AUTH_ALLOWED_EMAILS`                        | optional: comma-separated allowlist                                    |
-| `TURNSTILE_SECRET_KEY`                       | optional: Turnstile secret, pairs with the web site key                |
-| `USER_DAILY_TOKENS`, `SIGN_UPS_PER_DAY`      | optional: per-user LLM share, new accounts a day (defaults 40000, 100) |
+| Render variable                              | Value                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                               | Neon connection string                                                                |
+| `REDIS_QUEUE_URL`, `REDIS_CACHE_URL`         | Upstash `rediss://` URL (same for both)                                               |
+| `INTERNAL_API_KEY`                           | the shared key                                                                        |
+| `WEB_ORIGIN`                                 | the Vercel URL                                                                        |
+| `GROQ_API_KEY`                               | LLM for extraction and plans                                                          |
+| `GOOGLE_GENERATIVE_AI_API_KEY`               | Gemini, the fallback when Groq is out                                                 |
+| `LLM_PROVIDERS=groq,gemini`                  | order of providers (this is the default)                                              |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | optional: plan traces in Langfuse                                                     |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | Google OAuth client (below)                                                           |
+| `AUTH_ALLOWED_EMAILS`                        | optional: comma-separated allowlist                                                   |
+| `TURNSTILE_SECRET_KEY`                       | optional: Turnstile secret, pairs with the web site key                               |
+| `USER_DAILY_TOKENS`, `SIGN_UPS_PER_DAY`      | optional: per-user LLM share, new accounts a day (defaults 40000, 100)                |
+| `LLM_PRICES`                                 | optional: JSON of USD per million tokens, e.g. `{"model":{"input":0.1,"output":0.4}}` |
 
 | Vercel variable      | Value                                                          |
 | -------------------- | -------------------------------------------------------------- |
