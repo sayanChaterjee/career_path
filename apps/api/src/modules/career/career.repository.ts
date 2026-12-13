@@ -37,7 +37,7 @@ export function createCareerRepository(db: Database) {
         join skills s on s.id = rs.skill_id and s.retired_at is null
       `);
       const edges = await db.execute<Edge>(sql`
-        select t.from_role_id as "from", t.to_role_id as "to", t.strength
+        select t.from_role_id as "from", t.to_role_id as "to", t.strength, t.sources
         from role_transitions t
         join roles f on f.id = t.from_role_id and f.retired_at is null
         join roles r on r.id = t.to_role_id and r.retired_at is null

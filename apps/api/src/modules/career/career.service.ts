@@ -11,6 +11,7 @@ import type {
   RoleList,
   RoleSummary,
 } from "@careerpath/contracts";
+import { TransitionSource } from "@careerpath/contracts";
 import { AppError } from "../../lib/errors";
 import type { CareerRepository, Graph, RoleRow } from "./career.repository";
 import {
@@ -350,11 +351,14 @@ export function createCareerService({
       if (from.id === to.id) return { ...head, items: [] };
       const readiness = profile ? readinessAll(g, profile) : undefined;
       const ranked = rankPaths(await rawPaths(g, from, to), readiness, settings.lambda);
+      const sourcesOf = new Map(g.edges.map((e) => [`${e.from}>${e.to}`, e.sources ?? []]));
       const items: CareerPath[] = ranked.slice(0, limit).map((p) => ({
         steps: p.roleIds.map((id, i) => ({
           ...summary(g.byId.get(id)!),
           strength: i === 0 ? null : p.strengths[i - 1]!,
           readiness: readiness && i > 0 ? readiness.get(id)! : null,
+          sources:
+            i === 0 ? [] : (sourcesOf.get(`${p.roleIds[i - 1]}>${id}`) ?? []).filter(isSource),
         })),
         hops: p.roleIds.length - 1,
         likelihood: Math.round(p.likelihood * 1000) / 1000,
@@ -364,5 +368,8 @@ export function createCareerService({
     },
   };
 }
+
+const isSource = (s: string): s is TransitionSource =>
+  (TransitionSource.options as readonly string[]).includes(s);
 
 export type CareerService = ReturnType<typeof createCareerService>;

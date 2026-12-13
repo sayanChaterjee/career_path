@@ -142,8 +142,8 @@ const ctx = (weeks = 4, hoursPerWeek = 8): PlanContext => ({
     items: [
       {
         steps: [
-          { ...backend, strength: null, readiness: null },
-          { ...devops, strength: 0.6, readiness: 0.3 },
+          { ...backend, strength: null, readiness: null, sources: [] },
+          { ...devops, strength: 0.6, readiness: 0.3, sources: ["onet_related"] },
         ],
         hops: 1,
         likelihood: 0.6,

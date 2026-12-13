@@ -262,6 +262,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
       "software-architect",
     ]);
     expect(body.items[0]!.likelihood).toBe(0.64);
+    expect(body.items[0]!.steps.map((s) => s.sources)).toEqual([[], ["manual"], ["manual"]]);
     await request(app).get("/paths?from=junior-developer").set("Cookie", COOKIE).expect(400);
   });
 

@@ -119,9 +119,18 @@ export const NextRoles = z.object({
 });
 export type NextRoles = z.infer<typeof NextRoles>;
 
+export const TransitionSource = z.enum([
+  "onet_related",
+  "shared_occupation",
+  "esco_broader",
+  "manual",
+]);
+export type TransitionSource = z.infer<typeof TransitionSource>;
+
 export const PathStep = RoleSummary.extend({
   strength: z.number().nullable(),
   readiness: z.number().nullable(),
+  sources: z.array(TransitionSource).default([]),
 });
 
 export const CareerPath = z.object({

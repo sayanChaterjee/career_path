@@ -1,4 +1,4 @@
-export type Edge = { from: number; to: number; strength: number };
+export type Edge = { from: number; to: number; strength: number; sources?: string[] };
 
 export type Reach = { reach: number; via: number | null };
 

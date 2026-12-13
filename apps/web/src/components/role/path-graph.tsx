@@ -2,7 +2,7 @@
 
 import { GitFork } from "lucide-react";
 import { useState } from "react";
-import type { PathList } from "@careerpath/contracts";
+import type { PathList, TransitionSource } from "@careerpath/contracts";
 import { Card, CardTitle } from "@/components/ui/card";
 import { cx } from "@/lib/cx";
 import { pct } from "@/lib/format";
@@ -48,6 +48,44 @@ function layout(paths: PathList["items"], from: string, to: string) {
     }),
   );
   return { nodes, edges: [...edges.values()], cols: last + 1, maxRows };
+}
+
+const SOURCE_TEXT: Record<TransitionSource, string> = {
+  onet_related: "O*NET lists the two occupations as related.",
+  shared_occupation: "Both roles fall under the same O*NET occupation.",
+  esco_broader: "ESCO files one occupation under the other.",
+  manual: "A common move, added by hand.",
+};
+
+function RouteWhy({ path }: { path: PathList["items"][number] }) {
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-wash p-3.5">
+      <p className="text-[11px] font-medium tracking-[0.14em] text-subtle uppercase">
+        Why this route
+      </p>
+      <ol className="mt-2 space-y-2.5">
+        {path.steps.slice(1).map((s, i) => (
+          <li key={s.slug} className="text-sm">
+            <span className="font-medium">
+              {path.steps[i]!.title} → {s.title}
+            </span>
+            <span className="text-subtle"> · {pct(s.strength ?? 0)} move strength</span>
+            <span className="block text-xs leading-relaxed text-subtle">
+              {s.sources.length > 0
+                ? s.sources.map((source) => SOURCE_TEXT[source]).join(" ")
+                : "No source recorded for this move."}
+              {s.readiness !== null && ` You already cover ${pct(s.readiness)} of this role.`}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-xs leading-relaxed text-subtle">
+        Route strength multiplies the strength of each move. Strengths come from public occupation
+        data (O*NET, ESCO) and a few hand-picked moves, not from tracking real careers, so treat a
+        route as a well-trodden option, not a forecast. Thicker lines are stronger moves.
+      </p>
+    </div>
+  );
 }
 
 const short = (t: string) => (t.length > 23 ? `${t.slice(0, 22)}…` : t);
@@ -231,10 +269,7 @@ export function PathGraph({ data }: { data: PathList }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs leading-relaxed text-subtle">
-        Route strength multiplies the strength of each move: how common and well documented it is.
-        Thicker lines are stronger moves.
-      </p>
+      {paths[selected] && <RouteWhy path={paths[selected]} />}
     </Card>
   );
 }
