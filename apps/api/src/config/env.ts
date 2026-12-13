@@ -15,8 +15,8 @@ const EnvSchema = z
     REDIS_QUEUE_URL: z.url(),
     REDIS_CACHE_URL: z.url(),
 
-    BULLMQ_DRAIN_DELAY_SECONDS: z.coerce.number().int().positive().default(5),
-    BULLMQ_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
+    BULLMQ_DRAIN_DELAY_SECONDS: z.coerce.number().int().positive().default(30),
+    BULLMQ_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(300_000),
 
     SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 

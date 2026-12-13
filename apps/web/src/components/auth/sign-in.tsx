@@ -30,6 +30,7 @@ function safeNext(raw: string | null): string {
 export function SignIn({ siteKey }: { siteKey: string | null }) {
   const [token, setToken] = useState<string | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
+  const [waking, setWaking] = useState(false);
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const error = params.get("error");
@@ -79,11 +80,17 @@ export function SignIn({ siteKey }: { siteKey: string | null }) {
       ) : (
         <a
           href={`/api/auth/google?next=${encodeURIComponent(next)}${token ? `&cf=${encodeURIComponent(token)}` : ""}`}
+          onClick={() => setTimeout(() => setWaking(true), 4_000)}
           className={buttonStyles({ variant: "primary", size: "lg", className: "w-full" })}
         >
           <GoogleIcon />
           Continue with Google
         </a>
+      )}
+      {waking && (
+        <Notice>
+          Waking the server up. After a quiet spell the first sign-in can take up to a minute.
+        </Notice>
       )}
       <div className="flex gap-3 rounded-xl border border-line bg-wash p-3.5 text-xs leading-relaxed text-subtle">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-good" />

@@ -6,6 +6,7 @@ import { Hero } from "@/components/landing/hero";
 import { SkillMarquee } from "@/components/landing/marquee";
 import { ClosingCta } from "@/components/landing/site-chrome";
 import { Stats } from "@/components/landing/stats";
+import { WarmUp } from "@/components/landing/warm-up";
 
 export const metadata: Metadata = {
   title: "CareerPath: your skills, your gap and a plan to close it",
@@ -15,6 +16,7 @@ export default async function Landing() {
   const start = (await isSignedIn()) ? "/dashboard" : "/signin";
   return (
     <main className="flex-1">
+      <WarmUp />
       <Hero start={start} />
       <SkillMarquee />
       <Demos />

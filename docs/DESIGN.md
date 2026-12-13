@@ -62,6 +62,15 @@ with personal data removed before any LLM call.
 - Deployed: web on Vercel, API and worker on Render, Postgres on Neon, Redis on Upstash. SSE
   streams through the Vercel rewrite (events arrived at 0.8 s and 4.5 s, not buffered). The Upstash
   command count has not been measured.
+- Idle Redis traffic (2026-12-13). A BullMQ worker blocks for `drainDelay` only while its queue has
+  no delayed job; with one it re-polls at least every 10 s. The hourly cleanup and 10-minute sweep
+  were repeatable jobs on a `system` queue, so that worker always had a delayed job and polled
+  Upstash every 10 s. They now run on in-process timers (once 30 s and 60 s after start, then every
+  10 minutes and every hour), which also suits a host that sleeps after 15 idle minutes, and the
+  `system` worker is gone; `ping` jobs go to the extraction queue. Defaults: `drainDelay` 30 s,
+  stalled check every 5 minutes, QueueEvents blocking 30 s. Estimated idle load: about 2,900
+  blocking reads a day for the worker and as many for QueueEvents, plus about 300 stalled checks
+  (an estimate, not a measurement; read the Upstash dashboard after a day).
 - `npm audit` reports a moderate advisory in esbuild bundled by `drizzle-kit` (dev-only tool; the
   advisory concerns esbuild's dev server, which is not used). Not force-fixed.
 - npm 12 blocks dependency install scripts by default (esbuild, msgpackr-extract). Everything works
@@ -328,7 +337,7 @@ weight was chosen on the tuning split.
 ### Flow
 
 `POST /resumes/:id/plans` checks the resume and roles, stores a `queued` plan and adds a `plan` job
-to the extraction queue (jobId = plan id), so no second worker or queue polls Upstash. The worker
+to the extraction queue (jobId = plan id), so no second worker polls Upstash. The worker
 builds a context (profile, seniority, current role, paths, moves, cached gaps) and runs the
 planner; progress steps go to the row and out over SSE.
 
@@ -549,7 +558,7 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   because its drafts failed validation is not retried. Upgrades are delayed BullMQ jobs, so a
   sleeping free-tier host runs any that came due as soon as it wakes; an open page polling for the
   result is enough to wake it. As a safety net the system sweep re-queues an upgrade that is more
-  than 30 minutes overdue, and the page says "in the next few minutes" rather than showing a time
+  than 30 minutes overdue (an in-process timer, every 10 minutes), and the page says "in the next few minutes" rather than showing a time
   that has passed. An upgrade never changes data under the user's feet: a plan that already has a
   revision is not rewritten (the revision would then refine a plan the user never saw), and a plan
   made before its resume's skills were upgraded is marked `outdated`, with a notice asking for a

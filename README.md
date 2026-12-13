@@ -291,7 +291,6 @@ except `/health/live`, and refuses to start in production without one. Generate 
 | `GOOGLE_GENERATIVE_AI_API_KEY`               | Gemini, the fallback when Groq is out                                  |
 | `LLM_PROVIDERS=groq,gemini`                  | order of providers (this is the default)                               |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | optional: plan traces in Langfuse                                      |
-| `BULLMQ_DRAIN_DELAY_SECONDS=30`              | keeps Upstash under its monthly limit                                  |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`   | Google OAuth client (below)                                            |
 | `AUTH_ALLOWED_EMAILS`                        | optional: comma-separated allowlist                                    |
 | `TURNSTILE_SECRET_KEY`                       | optional: Turnstile secret, pairs with the web site key                |
@@ -316,7 +315,10 @@ npm run db:migrate && npm run data:import && npm run data:embed && npm run data:
 ```
 
 The Render free tier sleeps after 15 idle minutes, so the first request after that is slow, and
-the embedding model downloads again after each restart.
+the embedding model downloads again after each restart. The landing and sign-in pages wake the API
+in the background, and signed-in pages show a "waking the server up" notice when a request takes
+more than 4 seconds. Idle Redis traffic is kept low by the BullMQ defaults (`BULLMQ_DRAIN_DELAY_SECONDS`
+30, `BULLMQ_STALLED_INTERVAL_MS` 300000) and by running maintenance on in-process timers.
 
 ## Data attribution
 

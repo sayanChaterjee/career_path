@@ -26,6 +26,7 @@ import { createResumeService } from "./modules/resumes/resumes.service";
 import { startWorkers } from "./worker/index";
 import {
   CLEANUP_JOB,
+  LEGACY_SYSTEM_QUEUE,
   EXTRACTION_JOB_OPTIONS,
   PLAN_JOB,
   PLAN_JOB_OPTIONS,
@@ -59,7 +60,6 @@ const authRepo = createAuthRepository(database.db);
 const extractionQueue = new Queue<ExtractionJob | PlanJob>(QUEUES.extraction, {
   connection: queueRedis,
 });
-const systemQueue = new Queue(QUEUES.system, { connection: queueRedis });
 
 const enqueueExtraction = async (resumeId: string) => {
   await extractionQueue.add(
@@ -95,7 +95,10 @@ let workers: Worker[] = [];
 let queueEvents: QueueEvents | undefined;
 
 if (env.ROLE === "api" || env.ROLE === "all") {
-  queueEvents = new QueueEvents(QUEUES.extraction, { connection: queueRedis.duplicate() });
+  queueEvents = new QueueEvents(QUEUES.extraction, {
+    connection: queueRedis.duplicate(),
+    blockingTimeout: env.BULLMQ_DRAIN_DELAY_SECONDS * 1000,
+  });
   const service = createResumeService({
     repo,
     retentionDays: env.RESUME_RETENTION_DAYS,
@@ -304,21 +307,10 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
       llmTimeoutMs: env.LLM_TIMEOUT_MS,
     },
   });
-  const schedules = [
-    systemQueue.upsertJobScheduler(
-      CLEANUP_JOB,
-      { every: 3600_000 },
-      { name: CLEANUP_JOB, opts: { removeOnComplete: 10, removeOnFail: 10 } },
-    ),
-    systemQueue.upsertJobScheduler(
-      SWEEP_JOB,
-      { every: 10 * 60_000 },
-      { name: SWEEP_JOB, opts: { removeOnComplete: 10, removeOnFail: 10 } },
-    ),
-  ];
-  void Promise.all(schedules).catch((err: unknown) =>
-    logger.warn({ err }, "could not schedule maintenance jobs"),
-  );
+  const legacy = new Queue(LEGACY_SYSTEM_QUEUE, { connection: queueRedis });
+  void Promise.all([legacy.removeJobScheduler(CLEANUP_JOB), legacy.removeJobScheduler(SWEEP_JOB)])
+    .catch((err: unknown) => logger.warn({ err }, "could not remove old maintenance schedules"))
+    .finally(() => legacy.close());
 }
 
 let shuttingDown = false;
@@ -338,7 +330,7 @@ async function shutdown(signal: string) {
       server ? new Promise<void>((resolve) => server!.close(() => resolve())) : undefined,
       ...workers.map((w) => w.close()),
     ]);
-    await Promise.allSettled([queueEvents?.close(), extractionQueue.close(), systemQueue.close()]);
+    await Promise.allSettled([queueEvents?.close(), extractionQueue.close()]);
     await Promise.allSettled([queueRedis.quit(), cacheRedis.quit(), database.close()]);
     logger.info("shutdown complete");
     process.exit(0);

@@ -6,10 +6,11 @@ import type { ResumeRepository } from "../modules/resumes/resumes.repository";
 import { createExtractionProcessor, type ExtractionProcessorDeps } from "./extraction";
 import { createPlanProcessor, type PlanProcessorDeps } from "./plan";
 import {
-  CLEANUP_JOB,
+  CLEANUP_EVERY_MS,
+  PING_JOB,
   QUEUES,
   STUCK_AFTER_MS,
-  SWEEP_JOB,
+  SWEEP_EVERY_MS,
   PLAN_JOB,
   type ExtractionJob,
   type PingJob,
@@ -38,43 +39,51 @@ export interface WorkerDeps {
   retryUpgrades?: () => Promise<number>;
 }
 
-export type SystemResult = PingResult | { deleted: number } | { requeued: number };
+export interface Maintenance {
+  cleanup: () => Promise<{ deleted: number; sessions: number }>;
+  sweep: () => Promise<{ requeued: number; upgrades: number }>;
+}
 
-export function systemProcessor(
+export function maintenanceTasks(
   repo: ResumeRepository,
   requeue: (resumeId: string) => Promise<void>,
   log: Logger,
   sweepSessions: () => Promise<number> = async () => 0,
   retryUpgrades: () => Promise<number> = async () => 0,
-) {
-  return async (job: Job<PingJob, SystemResult>): Promise<SystemResult> => {
-    if (job.name === "ping") {
-      const now = new Date();
-      return {
-        receivedAt: now.toISOString(),
-        latencyMs: now.getTime() - new Date(job.data.sentAt).getTime(),
-      };
-    }
-    if (job.name === CLEANUP_JOB) {
+): Maintenance {
+  return {
+    async cleanup() {
       const deleted = await repo.deleteExpired();
       if (deleted > 0) log.info({ deleted }, "expired resumes deleted");
       const sessions = await sweepSessions();
       if (sessions > 0) log.info({ sessions }, "expired sessions deleted");
-      return { deleted };
-    }
-    if (job.name === SWEEP_JOB) {
+      return { deleted, sessions };
+    },
+    async sweep() {
       const stuck = await repo.findStuck(STUCK_AFTER_MS);
       for (const id of stuck) {
         await repo.touch(id);
         await requeue(id);
       }
       if (stuck.length > 0) log.warn({ requeued: stuck.length }, "requeued stuck resumes");
-      const late = await retryUpgrades();
-      if (late > 0) log.warn({ upgrades: late }, "re-queued overdue upgrades");
-      return { requeued: stuck.length };
-    }
-    throw new Error(`unknown system job: ${job.name}`);
+      const upgrades = await retryUpgrades();
+      if (upgrades > 0) log.warn({ upgrades }, "re-queued overdue upgrades");
+      return { requeued: stuck.length, upgrades };
+    },
   };
+}
+
+export function startMaintenance(tasks: Maintenance, log: Logger): () => void {
+  const run = (name: keyof Maintenance) => () =>
+    void tasks[name]().catch((err: unknown) => log.warn({ err, task: name }, "maintenance failed"));
+  const timers = [
+    setTimeout(run("sweep"), 30_000),
+    setTimeout(run("cleanup"), 60_000),
+    setInterval(run("sweep"), SWEEP_EVERY_MS),
+    setInterval(run("cleanup"), CLEANUP_EVERY_MS),
+  ];
+  for (const t of timers) t.unref();
+  return () => timers.forEach((t) => clearTimeout(t));
 }
 
 export function startWorkers({
@@ -92,20 +101,12 @@ export function startWorkers({
   retryUpgrades,
 }: WorkerDeps): Worker[] {
   const log = logger.child({ component: "worker" });
+  startMaintenance(maintenanceTasks(repo, requeue, log, sweepSessions, retryUpgrades), log);
   const common = {
     connection,
     drainDelay: env.BULLMQ_DRAIN_DELAY_SECONDS,
     stalledInterval: env.BULLMQ_STALLED_INTERVAL_MS,
   };
-
-  const system = new Worker(
-    QUEUES.system,
-    systemProcessor(repo, requeue, log, sweepSessions, retryUpgrades),
-    {
-      ...common,
-      concurrency: 1,
-    },
-  );
 
   const extract = createExtractionProcessor({
     repo,
@@ -116,9 +117,16 @@ export function startWorkers({
     ...(poolFor ? { poolFor } : {}),
   });
   const planner = plan ? createPlanProcessor({ ...plan, logger: log }) : undefined;
-  const extraction = new Worker<ExtractionJob | PlanJob>(
+  const extraction = new Worker<ExtractionJob | PlanJob | PingJob>(
     QUEUES.extraction,
     async (job) => {
+      if (job.name === PING_JOB) {
+        const now = new Date();
+        return {
+          receivedAt: now.toISOString(),
+          latencyMs: now.getTime() - new Date((job.data as PingJob).sentAt).getTime(),
+        } satisfies PingResult;
+      }
       if (job.name === PLAN_JOB) {
         if (!planner) throw new Error("plan jobs are not enabled on this worker");
         return planner(job as Job<PlanJob>);
@@ -132,7 +140,7 @@ export function startWorkers({
     },
   );
 
-  const workers: Worker[] = [system, extraction];
+  const workers: Worker[] = [extraction];
   for (const worker of workers) {
     worker.on("ready", () => log.info({ queue: worker.name }, "worker ready"));
     worker.on("completed", (job) =>

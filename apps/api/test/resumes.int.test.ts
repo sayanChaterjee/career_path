@@ -17,8 +17,8 @@ import {
 } from "../src/modules/resumes/resumes.repository";
 import { createResumeService } from "../src/modules/resumes/resumes.service";
 import { createExtractionProcessor } from "../src/worker/extraction";
-import { systemProcessor } from "../src/worker/index";
-import { SWEEP_JOB, type ExtractionJob, type PingJob } from "../src/worker/queues";
+import { maintenanceTasks } from "../src/worker/index";
+import type { ExtractionJob } from "../src/worker/queues";
 import { testAuth } from "./helpers/auth";
 import { apiTestDb, hasTestDb, seedSkills } from "./helpers/db";
 import { minimalPdf } from "./helpers/pdf";
@@ -351,18 +351,15 @@ describe.skipIf(!hasTestDb)("resumes API", () => {
       [stuck],
     );
     const requeued: string[] = [];
-    const sweep = systemProcessor(
+    const { sweep } = maintenanceTasks(
       repo,
       async (id) => void requeued.push(id),
       pino({ level: "silent" }),
     );
-    const result = await sweep({ name: SWEEP_JOB, data: {} } as unknown as Job<PingJob>);
-    expect(result).toEqual({ requeued: 1 });
+    expect(await sweep()).toEqual({ requeued: 1, upgrades: 0 });
     expect(requeued).toEqual([stuck]);
     expect(requeued).not.toContain(fresh);
-    expect(await sweep({ name: SWEEP_JOB, data: {} } as unknown as Job<PingJob>)).toEqual({
-      requeued: 0,
-    });
+    expect(await sweep()).toEqual({ requeued: 0, upgrades: 0 });
   });
 
   it("finds upgrades that are long overdue, for the sweep to retry", async () => {

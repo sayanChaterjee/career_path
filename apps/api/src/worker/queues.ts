@@ -1,9 +1,11 @@
 import type { JobsOptions } from "bullmq";
 
 export const QUEUES = {
-  system: "system",
   extraction: "extraction",
 } as const;
+
+export const LEGACY_SYSTEM_QUEUE = "system";
+export const PING_JOB = "ping";
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -46,6 +48,8 @@ export const EXTRACTION_JOB_OPTIONS: JobsOptions = {
 
 export const CLEANUP_JOB = "cleanup-expired-resumes";
 export const SWEEP_JOB = "requeue-stuck-resumes";
+export const CLEANUP_EVERY_MS = 3600_000;
+export const SWEEP_EVERY_MS = 10 * 60_000;
 export const STUCK_AFTER_MS = 15 * 60_000;
 
 export const MAX_UPGRADES = 3;

@@ -1,18 +1,18 @@
 import { Queue, QueueEvents } from "bullmq";
 import { loadEnv } from "../config/env";
 import { createQueueRedis } from "../lib/redis";
-import { QUEUES, type PingJob, type PingResult } from "../worker/queues";
+import { PING_JOB, QUEUES, type PingJob, type PingResult } from "../worker/queues";
 
 const env = loadEnv();
 const connection = createQueueRedis(env.REDIS_QUEUE_URL);
-const queue = new Queue<PingJob, PingResult>(QUEUES.system, { connection });
+const queue = new Queue<PingJob, PingResult>(QUEUES.extraction, { connection });
 const eventsConnection = createQueueRedis(env.REDIS_QUEUE_URL);
-const events = new QueueEvents(QUEUES.system, { connection: eventsConnection });
+const events = new QueueEvents(QUEUES.extraction, { connection: eventsConnection });
 
 try {
   await events.waitUntilReady();
   const job = await queue.add(
-    "ping",
+    PING_JOB,
     { sentAt: new Date().toISOString() },
     { removeOnComplete: 100 },
   );

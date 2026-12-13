@@ -1,4 +1,5 @@
 import { SiteFooter, SiteNav } from "@/components/landing/site-chrome";
+import { SlowServerNotice } from "@/components/layout/slow-server";
 
 function Backdrop() {
   return (
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </div>
       <SiteFooter />
+      <SlowServerNotice />
     </>
   );
 }

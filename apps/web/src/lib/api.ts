@@ -1,5 +1,6 @@
 import { ApiError } from "@careerpath/contracts";
 import type { z } from "zod";
+import { tracked } from "./slow";
 
 export class ApiRequestError extends Error {
   constructor(
@@ -38,11 +39,9 @@ export async function apiGet<T extends z.ZodType>(
   schema: T,
   { okStatuses = [] as number[], signal }: { okStatuses?: number[]; signal?: AbortSignal } = {},
 ): Promise<z.infer<T>> {
-  const res = await fetch(`/api${path}`, {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-    signal,
-  });
+  const res = await tracked(
+    fetch(`/api${path}`, { headers: { accept: "application/json" }, cache: "no-store", signal }),
+  );
   return parse(res, schema, okStatuses);
 }
 
@@ -58,7 +57,7 @@ export async function apiSend<T extends z.ZodType>(
     init.body = JSON.stringify(body);
     init.headers = { ...init.headers, "content-type": "application/json" };
   }
-  const res = await fetch(`/api${path}`, init);
+  const res = await tracked(fetch(`/api${path}`, init));
   return parse(res, schema, []);
 }
 
