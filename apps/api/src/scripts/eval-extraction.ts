@@ -7,6 +7,7 @@ import { loadEnv } from "../config/env";
 import { configurePrices } from "../modules/llm/cost";
 import { loadDictionary } from "../modules/resumes/extraction/keyword";
 import { evalModels } from "./eval-models";
+import { bootstrap, pctInterval, pointsInterval } from "./stats";
 import { createMatcher } from "../modules/resumes/extraction/matcher";
 import {
   prepareText,
@@ -151,6 +152,35 @@ function quantile(values: number[], q: number): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
+}
+
+function f1Of(results: CaseResult[]): number {
+  const tp = results.reduce((n, r) => n + r.tp, 0);
+  const fp = results.reduce((n, r) => n + r.fp, 0);
+  const fn = results.reduce((n, r) => n + r.fn, 0);
+  const precision = tp + fp === 0 ? 0 : tp / (tp + fp);
+  const recall = tp + fn === 0 ? 0 : tp / (tp + fn);
+  return precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
+}
+
+function f1Interval(results: CaseResult[]) {
+  const ok = results.filter((r) => !r.error);
+  return bootstrap(ok.length, (ix) => f1Of(ix.map((i) => ok[i]!)));
+}
+
+function f1Difference(a: CaseResult[], b: CaseResult[]) {
+  const pairs = a
+    .filter((r) => !r.error)
+    .map((r) => [r, b.find((x) => x.id === r.id && !x.error)] as const)
+    .filter((p): p is readonly [CaseResult, CaseResult] => !!p[1]);
+  return {
+    n: pairs.length,
+    point: f1Of(pairs.map((p) => p[0])) - f1Of(pairs.map((p) => p[1])),
+    interval: bootstrap(
+      pairs.length,
+      (ix) => f1Of(ix.map((i) => pairs[i]![0])) - f1Of(ix.map((i) => pairs[i]![1])),
+    ),
+  };
 }
 
 function summarize(results: CaseResult[]) {
@@ -304,12 +334,27 @@ async function main() {
       "",
       "Precision and recall count only gold skills the taxonomy contains. Coverage is the share of gold skills the taxonomy contains; end-to-end recall counts all gold skills.",
       "",
-      "| Mode | Precision | Recall | F1 | Coverage | End-to-end recall | Unsupported quotes | p50 | p95 | Tokens/resume | Cost per 1,000 resumes | Errors | Degraded |",
-      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+      "| Mode | Precision | Recall | F1 | F1 95% interval | Coverage | End-to-end recall | Unsupported quotes | p50 | p95 | Tokens/resume | Cost per 1,000 resumes | Errors | Degraded |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
       ...report.map(
-        ({ mode, summary: s }) =>
-          `| ${mode} | ${pct(s.precision)} | ${pct(s.recall)} | ${pct(s.f1)} | ${pct(s.coverage)} | ${pct(s.endToEndRecall)} | ${s.unsupportedQuotes === null ? "n/a" : pct(s.unsupportedQuotes)} | ${s.p50} ms | ${s.p95} ms | ${s.tokens} | $${(s.cost * 1000).toFixed(2)} | ${s.errors} | ${s.degraded} |`,
+        ({ mode, summary: s, results }) =>
+          `| ${mode} | ${pct(s.precision)} | ${pct(s.recall)} | ${pct(s.f1)} | ${pctInterval(f1Interval(results))} | ${pct(s.coverage)} | ${pct(s.endToEndRecall)} | ${s.unsupportedQuotes === null ? "n/a" : pct(s.unsupportedQuotes)} | ${s.p50} ms | ${s.p95} ms | ${s.tokens} | $${(s.cost * 1000).toFixed(2)} | ${s.errors} | ${s.degraded} |`,
       ),
+      "",
+      "## How sure",
+      "",
+      "Intervals are 95% percentile bootstraps over resumes (4,000 resamples, fixed seed). Differences are paired: both modes are scored on the same resampled resumes. An interval that spans zero means this sample cannot tell the two modes apart.",
+      "",
+      ...report
+        .filter(({ mode }) => mode !== "keyword")
+        .flatMap(({ mode, results }) => {
+          const keyword = report.find((r) => r.mode === "keyword");
+          if (!keyword) return [];
+          const d = f1Difference(results, keyword.results);
+          return [
+            `- ${mode} − keyword F1 on ${d.n} resumes: ${(d.point * 100 >= 0 ? "+" : "−") + Math.abs(d.point * 100).toFixed(1)} points (95% interval ${pointsInterval(d.interval)}).`,
+          ];
+        }),
       "",
       ...report.flatMap(({ mode, results }) => [
         `## ${mode}: errors per public case`,

@@ -12,6 +12,27 @@ Precision and recall count only gold skills the taxonomy contains. Coverage is t
 | llm     | 96.6%     | 81.3%  | 88.3% | 92.7%    | 75.3%             | 0.0%               | 1284 ms | 2103 ms | 1404          | 0      | 0        |
 | hybrid  | 89.7%     | 94.2%  | 91.9% | 92.7%    | 87.3%             | 0.0%               | 1113 ms | 2563 ms | 1429          | 0      | 0        |
 
+## How sure (added 2026-12-13)
+
+95% percentile bootstrap over the 8 resumes (4,000 resamples, fixed seed), computed from the
+per-case counts below. Differences are paired: both modes are scored on the same resampled resumes.
+
+| Mode    | F1    | F1 95% interval |
+| ------- | ----- | --------------- |
+| keyword | 89.8% | 86–93%          |
+| llm     | 88.3% | 83–93%          |
+| hybrid  | 91.9% | 88–95%          |
+
+- hybrid − keyword: +2.1 points (95% interval −0.6 to +4.9 points).
+- llm − keyword: −1.5 points (95% interval −6.8 to +2.9 points).
+
+Both intervals span zero: on 8 resumes the modes cannot be told apart on F1. What the sample does
+show is the trade-off inside each mode: the LLM alone is the most precise and misses the most,
+keyword matching finds more and is noisier. Matching thresholds (trigram 0.6, vector 0.82) were set
+during development on these same resumes; there is no separate tuning set, so these figures are
+optimistic. Deciding between modes needs 30 or more resumes, with the thresholds tuned on a
+different set. The next `--write` run prints these intervals in the main table.
+
 ## keyword: errors per public case
 
 - **android-dev**: 17 found, 2 wrong, 0 missed

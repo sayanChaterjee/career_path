@@ -14,6 +14,7 @@ import { runPlanner, type PlanOutcome } from "../modules/plans/runner";
 import { noopTracer } from "../modules/plans/tracer";
 import type { LlmCandidate } from "../modules/resumes/extraction/llm";
 import { evalModels } from "./eval-models";
+import { bootstrap, pctInterval, pointsInterval, wilson } from "./stats";
 
 const START: Record<string, string> = {
   "android-dev": "mobile-developer",
@@ -259,6 +260,7 @@ async function main() {
     "- One-shot has no repair round: a draft in the wrong JSON shape, with skills short of hours or with essentials left out is final, so it is a floor for the model, not the production path.",
     "- Draft gets the same data as one-shot, fetched in code, then up to two repair rounds with the validator's issues, and the same auto-defer as the agent: the fair comparison for the agent's tool loop.",
     ...agentNotes(rows),
+    ...uncertainty(rows, modes),
     "",
     ...kept,
     "## Cases",
@@ -301,6 +303,43 @@ function keptSections(report: string): string[] {
   }
   while (out.length && out[out.length - 1] === "") out.pop();
   return out.length ? [...out, ""] : [];
+}
+
+function scheduledShare(list: Row[]): number {
+  const required = list.reduce((n, r) => n + r.required, 0);
+  return required === 0 ? 0 : list.reduce((n, r) => n + r.scheduled, 0) / required;
+}
+
+function uncertainty(rows: Row[], modes: PlanMode[]): string[] {
+  const lines = [
+    "- How sure: valid-plan intervals are 95% Wilson; essentials-scheduled intervals and differences are 95% bootstrap over cases, paired on the same cases.",
+  ];
+  for (const mode of modes) {
+    const list = rows.filter((r) => r.mode === mode);
+    if (!list.length) continue;
+    const valid = list.filter((r) => !r.outcome.degraded).length;
+    lines.push(
+      `  - ${mode}: valid ${valid}/${list.length} (${pctInterval(wilson(valid, list.length))}); essentials scheduled ${(scheduledShare(list) * 100).toFixed(1)}% (${pctInterval(bootstrap(list.length, (ix) => scheduledShare(ix.map((i) => list[i]!))))}).`,
+    );
+  }
+  for (const [a, b] of [
+    ["agent", "draft"],
+    ["agent", "baseline"],
+    ["draft", "baseline"],
+  ] as const) {
+    const pairs = rows
+      .filter((r) => r.mode === a)
+      .map((r) => [r, rows.find((x) => x.mode === b && x.caseId === r.caseId)] as const)
+      .filter((p): p is readonly [Row, Row] => !!p[1]);
+    if (!pairs.length) continue;
+    const diff = (ix: number[]) =>
+      scheduledShare(ix.map((i) => pairs[i]![0])) - scheduledShare(ix.map((i) => pairs[i]![1]));
+    const point = diff(pairs.map((_, i) => i));
+    lines.push(
+      `  - ${a} − ${b}, essentials scheduled: ${point >= 0 ? "+" : "−"}${Math.abs(point * 100).toFixed(1)} points (${pointsInterval(bootstrap(pairs.length, diff))}).`,
+    );
+  }
+  return lines;
 }
 
 function agentNotes(rows: Row[]): string[] {

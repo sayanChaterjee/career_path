@@ -18,6 +18,7 @@ import {
 import { jaccard, rankNextRoles, rankPaths, type RawPath } from "../modules/career/graph";
 import { createMatcher } from "../modules/resumes/extraction/matcher";
 import { dataRawDir } from "../modules/resumes/extraction/runtime";
+import { bootstrap, pctInterval, pointsInterval, wilson } from "./stats";
 
 const History = z.object({
   id: z.string(),
@@ -62,6 +63,27 @@ function score(moves: Move[], rank: Ranker) {
   }
   const n = moves.length || 1;
   return { n: moves.length, hit1: hit1 / n, hit3: hit3 / n, mrr: rr / n };
+}
+
+function pairedHit3(moves: Move[], a: Ranker, b: Ranker) {
+  const hits = (rank: Ranker) =>
+    moves.map((m) => {
+      const pos = rank(m).indexOf(m.to);
+      return pos >= 0 && pos < 3 ? 1 : 0;
+    });
+  const ha = hits(a);
+  const hb = hits(b);
+  const diff = (ix: number[]) =>
+    ix.length === 0 ? 0 : ix.reduce((n, i) => n + ha[i]! - hb[i]!, 0) / ix.length;
+  return {
+    n: moves.length,
+    point: diff(moves.map((_, i) => i)),
+    interval: bootstrap(moves.length, diff),
+  };
+}
+
+function withCi(rate: number, n: number): string {
+  return `${pct(rate)} (${pctInterval(wilson(Math.round(rate * n), n))})`;
 }
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -443,6 +465,8 @@ async function main() {
     `Graph coverage: ${inGraph}/${allMoves.length} observed moves are a direct transition in the graph.`,
     `Skills: ${matchedCount}/${mentions.length} distinct skill mentions matched to the taxonomy; a person's skills at a move are everything mentioned up to and including their current role.`,
     "",
+    "Test figures carry a 95% Wilson interval. It treats each move or role as independent, but several come from the same person, so the true uncertainty is somewhat wider. Every threshold and weight was chosen on the tuning split; the test split was only scored.",
+    "",
     "## Current role from a job title and skills",
     "",
     `Each labelled role in the histories (${sightings.test.length} test, ${sightings.tune.length} tuning) is a job title plus the skills mentioned so far; the task is to name the role. Titles are matched against ${"`role_titles`"} (seed titles and ESCO occupation titles) by embedding similarity; titles with senior words never map to a role titled junior, and titles with junior words never to architect or manager levels.`,
@@ -451,7 +475,7 @@ async function main() {
     "| --- | --- | --- | --- | --- |",
     ...inferenceRows.map(
       (r) =>
-        `| ${r.name} | ${pct(r.test.top1)} | ${pct(r.test.top3)} | ${pct(r.tune.top1)} | ${pct(r.tune.top3)} |`,
+        `| ${r.name} | ${withCi(r.test.top1, r.test.n)} | ${withCi(r.test.top3, r.test.n)} | ${pct(r.tune.top1)} | ${pct(r.tune.top3)} |`,
     ),
     "",
     `Fit score = earned importance / (total essential importance + prior): the prior keeps roles with few requirements from winning on little evidence. Prior and title weight chosen by MRR on the tuning split.`,
@@ -475,8 +499,13 @@ async function main() {
     "| --- | --- | --- | --- | --- | --- |",
     ...nextResults.map(
       (r) =>
-        `| ${r.name} | ${pct(r.test.hit1)} | ${pct(r.test.hit3)} | ${r.test.mrr.toFixed(3)} | ${pct(r.tune.hit3)} | ${r.tune.mrr.toFixed(3)} |`,
+        `| ${r.name} | ${withCi(r.test.hit1, r.test.n)} | ${withCi(r.test.hit3, r.test.n)} | ${r.test.mrr.toFixed(3)} | ${pct(r.tune.hit3)} | ${r.tune.mrr.toFixed(3)} |`,
     ),
+    "",
+    (() => {
+      const d = pairedHit3(moves.test, methods[2]![1], methods[0]![1]);
+      return `Paired on the same ${d.n} test moves, graph − Jaccard hit@3: ${d.point >= 0 ? "+" : "−"}${Math.abs(d.point * 100).toFixed(1)} points (95% bootstrap interval ${pointsInterval(d.interval)}).`;
+    })(),
     "",
     `Score = reach × (1 + beta × readiness), where reach is the transition strength (product over two moves for roles two moves away) and readiness the skill coverage of the candidate role; roles out of reach are ordered by readiness. Tuned on the tuning split only: beta ${best.beta}, transferable credit ${best.transferCredit}.`,
     "",
@@ -486,7 +515,7 @@ async function main() {
     "| --- | --- | --- | --- | --- | --- |",
     ...pathRows.map(
       (r) =>
-        `| ${r.name} | ${pct(r.test.reachable)} | ${pct(r.test.hit1)} | ${pct(r.test.hit3)} | ${pct(r.test.firstStep)} | ${pct(r.tune.hit3)} |`,
+        `| ${r.name} | ${pct(r.test.reachable)} | ${withCi(r.test.hit1, r.test.eligible)} | ${withCi(r.test.hit3, r.test.eligible)} | ${pct(r.test.firstStep)} | ${pct(r.tune.hit3)} |`,
     ),
     "",
     `Path hit counts only journeys of at most 4 moves (${pathRows[0]!.test.eligible} test, ${pathRows[0]!.tune.eligible} tuning). Lambda weighs the skill gap of intermediate roles against transition strength; tuned on the tuning split.`,
