@@ -97,7 +97,12 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
       result =
         mode === "agent"
           ? await runAgent(ctx, scope, candidate, trace, { timeoutMs, onStep, usage: spent })
-          : await runOneShot(ctx, scope, candidate, trace, { timeoutMs });
+          : await runOneShot(ctx, scope, candidate, trace, {
+              timeoutMs,
+              onStep,
+              usage: spent,
+              maxRepairs: mode === "draft" ? 2 : 0,
+            });
     } catch (err) {
       await pool?.failed(candidate, err, spent.inputTokens + spent.outputTokens);
       usage = add(usage, priced(candidate.model, spent));
@@ -120,7 +125,9 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
       };
     }
     const salvaged =
-      mode === "agent" && result.draft ? autoDefer(result.draft, result.issues, ctx, scope) : null;
+      mode !== "oneshot" && result.draft
+        ? autoDefer(result.draft, result.issues, ctx, scope)
+        : null;
     if (salvaged) {
       const v = validatePlan(salvaged.draft, ctx, scope);
       usage = { ...usage, autoDeferred: usage.autoDeferred + salvaged.deferred };

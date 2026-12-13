@@ -1,0 +1,1 @@
+ALTER TYPE "public"."plan_mode" ADD VALUE 'draft';

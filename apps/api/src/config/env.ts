@@ -80,7 +80,7 @@ const EnvSchema = z
     UPLOADS_PER_DAY: z.coerce.number().int().positive().default(20),
     PLANS_PER_HOUR: z.coerce.number().int().positive().default(6),
     PLANS_PER_DAY: z.coerce.number().int().positive().default(12),
-    PLAN_MODE: z.enum(["agent", "oneshot", "baseline"]).default("agent"),
+    PLAN_MODE: z.enum(["agent", "oneshot", "baseline", "draft"]).default("agent"),
     LANGFUSE_PUBLIC_KEY: optional(z.string()),
     LANGFUSE_SECRET_KEY: optional(z.string()),
     LANGFUSE_HOST: z.url().default("https://cloud.langfuse.com"),

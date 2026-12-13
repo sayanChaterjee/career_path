@@ -418,75 +418,119 @@ export async function runOneShot(
   scope: Scope,
   candidate: LlmCandidate,
   trace: Trace,
-  { timeoutMs = 90_000 }: { timeoutMs?: number } = {},
+  {
+    timeoutMs = 90_000,
+    maxRepairs = 0,
+    onStep,
+    usage = emptyUsage(),
+  }: {
+    timeoutMs?: number;
+    maxRepairs?: number;
+    onStep?: (s: string) => void;
+    usage?: PlanUsage;
+  } = {},
 ): Promise<PlannerResult> {
-  const usage = emptyUsage();
+  const name = maxRepairs > 0 ? "draft" : "oneshot";
+  onStep?.("reading profile");
   const gaps = await Promise.all(pathRoles(ctx).map(async (slug) => gapView(await ctx.gap(slug))));
   const data = { profile: profileView(ctx), paths: pathsView(ctx), gaps };
-  const startTime = new Date();
-  let result;
-  try {
-    result = await withRateLimitRetry(() =>
-      generateText({
-        model: candidate.languageModel,
-        system: fill(ONESHOT_SYSTEM, ctx),
-        prompt: `<data>\n${JSON.stringify(data)}\n</data>\n\nBuild a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward "${ctx.target.slug}".${revisionNote(ctx)}`,
-        output: Output.object({ schema: PlanDraftShape }),
-        temperature: 0,
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-        maxRetries: 1,
-        timeout: timeoutMs,
-        providerOptions: providerOptions(candidate),
-      }),
-    );
-  } catch (err) {
-    const schemaFailure =
-      NoObjectGeneratedError.isInstance(err) ||
-      !!providerError(err)?.responseBody?.includes("json_validate_failed");
-    if (!schemaFailure) throw err;
-    usage.llmCalls = 1;
-    const issues = [{ code: "schema", message: "The plan did not match the required JSON shape." }];
-    trace.generation({
-      name: "oneshot",
-      model: candidate.model,
-      input: data,
-      output: { error: (err as Error).message.slice(0, 300) },
-      startTime,
-      endTime: new Date(),
-      usage: { input: 0, output: 0 },
+  const messages: ModelMessage[] = [
+    {
+      role: "user",
+      content: `<data>\n${JSON.stringify(data)}\n</data>\n\nBuild a ${ctx.input.weeks}-week plan, ${ctx.input.hoursPerWeek} hours a week, toward "${ctx.target.slug}".${revisionNote(ctx)}`,
+    },
+  ];
+  const system = fill(ONESHOT_SYSTEM, ctx);
+  let firstIssues: PlanIssue[] | null = null;
+  let last: Validation & { draft: PlanDraft | null } = { issues: [], body: null, draft: null };
+
+  for (let round = 0; round <= maxRepairs; round++) {
+    onStep?.(round === 0 ? "writing the plan" : "fixing the plan");
+    const startTime = new Date();
+    let output: unknown;
+    try {
+      const result = await withRateLimitRetry(() =>
+        generateText({
+          model: candidate.languageModel,
+          system,
+          messages,
+          output: Output.object({ schema: PlanDraftShape }),
+          temperature: 0,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          maxRetries: 1,
+          timeout: timeoutMs,
+          providerOptions: providerOptions(candidate),
+        }),
+      );
+      usage.llmCalls++;
+      usage.inputTokens += result.usage.inputTokens ?? 0;
+      usage.outputTokens += result.usage.outputTokens ?? 0;
+      output = result.output;
+      trace.generation({
+        name: round === 0 ? name : `${name} repair ${round}`,
+        model: candidate.model,
+        input: round === 0 ? data : messages.at(-1),
+        output,
+        startTime,
+        endTime: new Date(),
+        usage: { input: result.usage.inputTokens ?? 0, output: result.usage.outputTokens ?? 0 },
+      });
+    } catch (err) {
+      const schemaFailure =
+        NoObjectGeneratedError.isInstance(err) ||
+        !!providerError(err)?.responseBody?.includes("json_validate_failed");
+      if (!schemaFailure) throw err;
+      usage.llmCalls++;
+      trace.generation({
+        name: round === 0 ? name : `${name} repair ${round}`,
+        model: candidate.model,
+        input: round === 0 ? data : messages.at(-1),
+        output: { error: (err as Error).message.slice(0, 300) },
+        startTime,
+        endTime: new Date(),
+        usage: { input: 0, output: 0 },
+      });
+      output = null;
+    }
+
+    onStep?.("validating the plan");
+    const parsed =
+      output === null
+        ? {
+            draft: null,
+            issues: [
+              { code: "schema", message: "The plan did not match the required JSON shape." },
+            ],
+          }
+        : parseDraft(output);
+    const v = parsed.draft
+      ? validatePlan(parsed.draft, ctx, scope)
+      : { issues: parsed.issues, body: null };
+    if (parsed.draft || !last.draft) last = { ...v, draft: parsed.draft };
+    if (firstIssues === null) firstIssues = v.issues;
+    if (v.issues.length === 0) {
+      return {
+        ...v,
+        draft: parsed.draft,
+        usage,
+        model: candidate.model,
+        firstTryValid: round === 0,
+        firstIssues,
+      };
+    }
+    if (round === maxRepairs) break;
+    usage.repairs++;
+    if (output !== null) messages.push({ role: "assistant", content: JSON.stringify(output) });
+    messages.push({
+      role: "user",
+      content: `The plan was rejected. Fix every issue and return the full corrected plan:\n${v.issues.map((i) => `- ${i.message}`).join("\n")}`,
     });
-    return {
-      issues,
-      body: null,
-      draft: null,
-      usage,
-      model: candidate.model,
-      firstTryValid: false,
-      firstIssues: issues,
-    };
   }
-  usage.llmCalls = 1;
-  usage.inputTokens = result.usage.inputTokens ?? 0;
-  usage.outputTokens = result.usage.outputTokens ?? 0;
-  trace.generation({
-    name: "oneshot",
-    model: candidate.model,
-    input: data,
-    output: result.output,
-    startTime,
-    endTime: new Date(),
-    usage: { input: usage.inputTokens, output: usage.outputTokens },
-  });
-  const parsed = parseDraft(result.output);
-  const v = parsed.draft
-    ? validatePlan(parsed.draft, ctx, scope)
-    : { issues: parsed.issues, body: null };
   return {
-    ...v,
-    draft: parsed.draft,
+    ...last,
     usage,
     model: candidate.model,
-    firstTryValid: v.issues.length === 0,
-    firstIssues: v.issues,
+    firstTryValid: false,
+    firstIssues: firstIssues ?? [],
   };
 }

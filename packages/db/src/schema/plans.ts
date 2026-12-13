@@ -16,7 +16,7 @@ import { resumes } from "./resumes";
 
 export const planStatus = pgEnum("plan_status", ["queued", "running", "succeeded", "failed"]);
 
-export const planMode = pgEnum("plan_mode", ["agent", "oneshot", "baseline"]);
+export const planMode = pgEnum("plan_mode", ["agent", "oneshot", "baseline", "draft"]);
 
 export const plans = pgTable(
   "plans",

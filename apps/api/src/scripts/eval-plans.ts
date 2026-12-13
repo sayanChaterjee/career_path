@@ -77,7 +77,7 @@ type Row = {
 async function main() {
   const args = process.argv.slice(2);
   const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
-  const modes = (flag("modes") ?? "baseline,oneshot,agent").split(",") as PlanMode[];
+  const modes = (flag("modes") ?? "baseline,oneshot,draft,agent").split(",") as PlanMode[];
   const caseFilter = flag("cases")?.split(",");
   const weeks = Number(flag("weeks") ?? 8);
   const hoursPerWeek = Number(flag("hours") ?? 8);
@@ -257,6 +257,7 @@ async function main() {
     "- A degraded row shows the baseline plan that was served in its place.",
     "- Each skill needs at least 6 hours (3 if transferable), with a week's hours split evenly among its skills; essentials that do not fit are deferred, never squeezed in.",
     "- One-shot has no repair round: a draft in the wrong JSON shape, with skills short of hours or with essentials left out is final, so it is a floor for the model, not the production path.",
+    "- Draft gets the same data as one-shot, fetched in code, then up to two repair rounds with the validator's issues, and the same auto-defer as the agent: the fair comparison for the agent's tool loop.",
     ...agentNotes(rows),
     "",
     ...kept,
@@ -303,14 +304,24 @@ function keptSections(report: string): string[] {
 }
 
 function agentNotes(rows: Row[]): string[] {
-  const agent = rows.filter((r) => r.mode === "agent");
-  if (!agent.length) return [];
-  const valid = agent.filter((r) => !r.outcome.degraded).length;
-  const firstTry = agent.filter((r) => r.outcome.firstTryValid).length;
-  const autoDeferred = agent.reduce((n, r) => n + r.outcome.usage.autoDeferred, 0);
+  const notes: string[] = [];
+  for (const [mode, label] of [
+    ["draft", "Draft + repair"],
+    ["agent", "The agent"],
+  ] as const) {
+    const list = rows.filter((r) => r.mode === mode);
+    if (!list.length) continue;
+    const valid = list.filter((r) => !r.outcome.degraded).length;
+    const firstTry = list.filter((r) => r.outcome.firstTryValid).length;
+    const autoDeferred = list.reduce((n, r) => n + r.outcome.usage.autoDeferred, 0);
+    notes.push(
+      `- ${label} served a valid plan in ${valid} of ${list.length} cases, ${firstTry} on the first draft; validator feedback fixed the rest${autoDeferred ? `, with auto-defer needed for ${autoDeferred} skill${autoDeferred === 1 ? "" : "s"}` : ""}.`,
+    );
+  }
+  if (!notes.length) return [];
   const grounding = rows.reduce((n, r) => n + r.grounding, 0);
   return [
-    `- The agent served a valid plan in ${valid} of ${agent.length} cases, ${firstTry} on the first draft; validator feedback fixed the rest${autoDeferred ? `, with auto-defer needed for ${autoDeferred} skill${autoDeferred === 1 ? "" : "s"}` : ""}.`,
+    ...notes,
     grounding
       ? `- ${grounding} first-draft skill${grounding === 1 ? " was" : "s were"} outside the gap data or already held; the validator rejects them.`
       : "- No first draft in any mode used a skill outside the gap data or one the person already has.",

@@ -6,7 +6,7 @@ const Slug = z.string().regex(/^[a-z0-9-]{1,80}$/);
 export const PlanStatus = z.enum(["queued", "running", "succeeded", "failed"]);
 export type PlanStatus = z.infer<typeof PlanStatus>;
 
-export const PlanMode = z.enum(["agent", "oneshot", "baseline"]);
+export const PlanMode = z.enum(["agent", "oneshot", "baseline", "draft"]);
 export type PlanMode = z.infer<typeof PlanMode>;
 
 export const PlanRequest = z.object({

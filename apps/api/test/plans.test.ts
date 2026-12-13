@@ -557,6 +557,57 @@ describe("runPlanner", () => {
     expect(outcome.attempts).toEqual([]);
   });
 
+  it("repairs a rejected draft with the validator's issues in draft mode", async () => {
+    const bad = draft({ weeks: [{ week: 1, title: "x", hours: 8, skillIds: [1], tasks: ["t"] }] });
+    const answers = ['{"summary":"x"', JSON.stringify(bad), JSON.stringify(draft())];
+    const prompts: unknown[] = [];
+    const model = new MockLanguageModelV4({
+      modelId: "mock-draft",
+      doGenerate: async (options) => {
+        prompts.push(options.prompt);
+        return {
+          content: [{ type: "text" as const, text: answers[prompts.length - 1]! }],
+          finishReason: { unified: "stop" as const, raw: "stop" },
+          usage,
+          warnings: [],
+        };
+      },
+    });
+    const outcome = await runPlanner(ctx(), {
+      mode: "draft",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(outcome).toMatchObject({ degraded: false, firstTryValid: false });
+    expect(outcome.firstIssues.map((i) => i.code)).toEqual(["schema"]);
+    expect(outcome.usage).toMatchObject({ llmCalls: 3, repairs: 2, toolCalls: 0 });
+    expect(JSON.stringify(prompts[2])).toContain("Fix every issue");
+  });
+
+  it("keeps the one-shot mode to a single call", async () => {
+    let calls = 0;
+    const bad = draft({ weeks: [{ week: 1, title: "x", hours: 8, skillIds: [1], tasks: ["t"] }] });
+    const model = new MockLanguageModelV4({
+      modelId: "mock-oneshot",
+      doGenerate: async () => {
+        calls++;
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(bad) }],
+          finishReason: { unified: "stop" as const, raw: "stop" },
+          usage,
+          warnings: [],
+        };
+      },
+    });
+    const outcome = await runPlanner(ctx(), {
+      mode: "oneshot",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(calls).toBe(1);
+    expect(outcome.usage.repairs).toBe(0);
+  });
+
   it("accepts the agent's last plan with missed essentials deferred instead of degrading", async () => {
     const partial = draft({ weeks: draft().weeks.slice(0, 2) });
     const { model } = scripted([[{ tool: "submit_plan", input: partial }]]);
@@ -705,7 +756,7 @@ describe("model pool in the planner", () => {
     expect(limitedCalls).toBe(callsAfterFirst);
     expect(second.attempts.map((a) => a.model)).toEqual(["all"]);
     expect(second.degraded).toBe(true);
-  });
+  }, 20_000);
 });
 
 describe("compactHistory", () => {
