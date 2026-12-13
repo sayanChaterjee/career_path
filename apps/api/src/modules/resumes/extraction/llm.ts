@@ -69,7 +69,7 @@ export function normalizeSection(value: string): (typeof SECTIONS)[number] {
 }
 
 export function buildPrompt(text: string): string {
-  return `<resume>\n${text}\n</resume>`;
+  return `<resume>\n${text.replace(/<\s*\/?\s*resume\s*>/gi, "")}\n</resume>`;
 }
 
 export type ProviderName = "gemini" | "groq" | "ollama";

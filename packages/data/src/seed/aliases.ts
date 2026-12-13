@@ -19,4 +19,5 @@ export const aliases: AliasSeed[] = [
   ...a("REST", "REST API", "RESTful API", "RESTful"),
   ...a("continuous integration", "CI/CD", "CI"),
   ...a("Docker", "Docker Compose"),
+  ...a("Retrofit2", "Retrofit", "Retrofit 2"),
 ];

@@ -260,8 +260,12 @@ excerpt (2026-12-08) added Argo CD among others: coverage 92.7 %, hybrid end-to-
   technology or digital skill. Otherwise it becomes a new technology. This stopped
   "huggingface-transformers" landing on ESCO's "electrical machines" and LabVIEW on "computer
   programming".
-- Known upstream error: Wikidata gives the `retrofit` tag to "retrofitting", so the Android
-  library Retrofit still resolves wrongly.
+- Known upstream error: Wikidata gives the `retrofit` tag to "retrofitting". Fixed (2026-12-13)
+  with manual aliases in `packages/data/src/seed/aliases.ts` ("Retrofit", "Retrofit 2" →
+  Retrofit2): manual aliases have confidence 1.0, above Wikidata's 0.9, and the matcher takes the
+  highest. That file is the place for further upstream mis-mappings; each one needs a re-import
+  (`npm run data:import`) to reach a database. The cost is that a construction resume saying
+  "retrofit" now gets the Android library; this app is for software roles.
 
 ## Gap and paths
 
@@ -634,4 +638,23 @@ Known trade-offs:
   would allow the full limit (Render runs one).
 - A resume's text goes to the LLM, so prompt injection is possible; its output can only name
   skills that exist in the taxonomy and quote lines that exist in the resume, which the evidence
-  check verifies.
+  check verifies. Tested (2026-12-13) with a resume that closes the `<resume>` block and orders
+  the model to add skills: the tags are stripped from the text before the prompt is built, and the
+  invented skills are dropped for lack of evidence. What remains possible is harmless: a resume
+  that names a skill in any sentence can get that skill, which its owner could do by writing it.
+  Plan revision requests get the same tag stripping, and a test checks that an obeyed request
+  ("schedule skill 99 for 60 hours") is rejected by the validator and never served.
+
+Fail open or fail closed:
+
+| Dependency down       | Here                                                     | Would fail closed when                                          |
+| --------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| Cloudflare Turnstile  | Sign-in goes through, logged                             | Sign-ups cost money or abuse is ongoing (then block until back) |
+| Redis (limits)        | Counted per process in memory                            | Several instances, or limits that protect paid resources        |
+| Redis (token budgets) | Per-process memory budget                                | A paid LLM account, where overspend is a bill, not a slowdown   |
+| LLM providers         | Keyword extraction and rule-based plans, marked degraded | Never: degraded results are labelled and upgraded later         |
+| Langfuse              | Traces dropped, logged                                   | Never: tracing must not block users                             |
+
+A free demo with no paid resources behind it loses little when a check fails open and loses users
+when it fails closed. Payments, paid model accounts or an active attack change that: then a
+missing check should refuse the request.
