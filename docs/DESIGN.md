@@ -288,8 +288,8 @@ The career eval names the right role from skills alone for 9.1 % of held-out tit
   (7th) and DevOps (8th) resumes lose to neighbouring or more senior roles in the same way.
 
 Next steps, not done: a hand-checked list of concrete tools per role (the `extraSkills` field in
-`seed/roles.ts` already allows it), and career histories from real resumes rather than short stories, so skills-only
-matching can be measured fairly. The app is not affected as much as the eval suggests, because it
+`seed/roles.ts` already allows it), and career histories from real resumes rather than short
+stories, so skills-only matching can be measured fairly. The app is not affected as much as the eval suggests, because it
 uses the title when there is one and asks when it is unsure.
 
 ## Gap and paths
