@@ -593,7 +593,9 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
   save it, the same model gets one draft-and-repair attempt (the gap data fetched in code, one
   plan, up to two validator-guided repairs) before the rule-based plan is served. In the
   2026-12-13 eval the agent and draft failed on different cases, so the two together cover more
-  than either. The plan records `rescuedBy: "draft"` in the eval and the trace.
+  than either. The draft is also tried when the agent errors out (for example by calling a tool
+  by a wrong name three times), but not after a quota or outage error, which would hit the same
+  model again. The plan records `rescuedBy: "draft"` in the eval and the trace.
 - Recover later: a resume or plan that degraded because no model was available gets an
   `upgrade_at` time (when the first model leaves the bench, at least 2 minutes later each round, at
   most 3 rounds). An upgrade job reruns it and replaces the keyword result or rule-based plan if a

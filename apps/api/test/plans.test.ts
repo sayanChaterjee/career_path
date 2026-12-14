@@ -578,6 +578,65 @@ describe("runPlanner", () => {
     expect(outcome.body.weeks.flatMap((w) => w.skills.map((s) => s.skillId))).not.toContain(99);
   });
 
+  it("tries the draft when the agent keeps calling a tool that does not exist", async () => {
+    let draftCalls = 0;
+    const model = new MockLanguageModelV4({
+      modelId: "mock-misnamed",
+      doGenerate: async (options) => {
+        if (options.tools?.length)
+          throw new APICallError({
+            message: "tool call validation failed: attempted to call tool 'submit Plan'",
+            url: "http://mock",
+            requestBodyValues: {},
+            statusCode: 400,
+            responseBody: '{"error":{"code":"tool_use_failed"}}',
+            isRetryable: false,
+          });
+        draftCalls++;
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(draft()) }],
+          finishReason: { unified: "stop" as const, raw: "stop" },
+          usage,
+          warnings: [],
+        };
+      },
+    });
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(draftCalls).toBe(1);
+    expect(outcome).toMatchObject({ degraded: false, rescuedBy: "draft", firstTryValid: false });
+    expect(outcome.firstIssues.map((i) => i.code)).toEqual(["agent_failed"]);
+    expect(outcome.attempts.map((a) => a.model)).toEqual(["mock-misnamed"]);
+  });
+
+  it("does not retry a model that is out of quota with the draft", async () => {
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      modelId: "mock-quota",
+      doGenerate: async () => {
+        calls++;
+        throw new APICallError({
+          message: "Rate limit reached on tokens per day. Please try again in 30m.",
+          url: "http://mock",
+          requestBodyValues: {},
+          statusCode: 429,
+          isRetryable: false,
+        });
+      },
+    });
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(outcome.degraded).toBe(true);
+    expect(outcome.rescuedBy).toBeUndefined();
+    expect(calls).toBe(1);
+  });
+
   it("records a one-shot answer in the wrong shape as a schema issue, then falls back", async () => {
     const model = new MockLanguageModelV4({
       modelId: "mock-oneshot",

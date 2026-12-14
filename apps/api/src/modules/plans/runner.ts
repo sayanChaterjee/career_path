@@ -1,6 +1,6 @@
 import type { PlanBody, PlanIssue, PlanMode, PlanUsage } from "@careerpath/contracts";
 import { costUsd } from "../llm/cost";
-import type { ModelPool } from "../llm/pool";
+import { cooldownFor, type ModelPool } from "../llm/pool";
 import type { LlmCandidate } from "../resumes/extraction/llm";
 import { baselinePlan } from "./baseline";
 import { buildScope, type PlanContext } from "./context";
@@ -131,6 +131,33 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
     };
   };
 
+  const tryDraft = async (
+    candidate: LlmCandidate,
+    first: Pick<PlanOutcome, "firstTryValid" | "firstIssues">,
+  ): Promise<PlanOutcome | null> => {
+    onStep?.("trying a simpler plan");
+    const spentDraft = emptyUsage();
+    try {
+      const draft = await runOneShot(ctx, scope, candidate, trace, {
+        timeoutMs,
+        onStep,
+        usage: spentDraft,
+        maxRepairs: 2,
+      });
+      await pool?.succeeded(candidate, draft.usage.inputTokens + draft.usage.outputTokens);
+      usage = add(usage, priced(candidate.model, draft.usage));
+      return await accept(draft, first, "draft");
+    } catch (err) {
+      await pool?.failed(candidate, err, spentDraft.inputTokens + spentDraft.outputTokens);
+      usage = add(usage, priced(candidate.model, spentDraft));
+      attempts.push({
+        model: candidate.model,
+        error: `draft: ${(err as Error).message}`.slice(0, 300),
+      });
+      return null;
+    }
+  };
+
   if (mode === "baseline") return baseline(false);
   if (models.length === 0 && options.models.length > 0)
     attempts.push({ model: "all", error: "Every AI model is out of quota for now" });
@@ -152,6 +179,11 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
       await pool?.failed(candidate, err, spent.inputTokens + spent.outputTokens);
       usage = add(usage, priced(candidate.model, spent));
       attempts.push({ model: candidate.model, error: (err as Error).message.slice(0, 300) });
+      if (mode === "agent" && cooldownFor(err) === 0) {
+        const issue = { code: "agent_failed", message: (err as Error).message.slice(0, 300) };
+        const rescued = await tryDraft(candidate, { firstTryValid: false, firstIssues: [issue] });
+        if (rescued) return rescued;
+      }
       continue;
     }
     await pool?.succeeded(candidate, result.usage.inputTokens + result.usage.outputTokens);
@@ -161,27 +193,8 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
     if (done) return done;
 
     if (mode === "agent") {
-      onStep?.("trying a simpler plan");
-      const spentDraft = emptyUsage();
-      try {
-        const draft = await runOneShot(ctx, scope, candidate, trace, {
-          timeoutMs,
-          onStep,
-          usage: spentDraft,
-          maxRepairs: 2,
-        });
-        await pool?.succeeded(candidate, draft.usage.inputTokens + draft.usage.outputTokens);
-        usage = add(usage, priced(candidate.model, draft.usage));
-        const rescued = await accept(draft, first, "draft");
-        if (rescued) return rescued;
-      } catch (err) {
-        await pool?.failed(candidate, err, spentDraft.inputTokens + spentDraft.outputTokens);
-        usage = add(usage, priced(candidate.model, spentDraft));
-        attempts.push({
-          model: candidate.model,
-          error: `draft: ${(err as Error).message}`.slice(0, 300),
-        });
-      }
+      const rescued = await tryDraft(candidate, first);
+      if (rescued) return rescued;
     }
     llmIssues = result.issues;
     firstIssues = result.firstIssues;
