@@ -537,6 +537,47 @@ describe("runPlanner", () => {
     expect(outcome.usage.repairs).toBe(3);
   });
 
+  it("gives the same model one draft-and-repair attempt when the agent's plan fails", async () => {
+    const bad = draft({ weeks: [{ week: 1, title: "x", hours: 8, skillIds: [99], tasks: ["t"] }] });
+    let draftCalls = 0;
+    const model = new MockLanguageModelV4({
+      modelId: "mock-chain",
+      doGenerate: async (options) => {
+        if (options.tools?.length) {
+          return {
+            content: [
+              {
+                type: "tool-call" as const,
+                toolCallId: `c${Math.random()}`,
+                toolName: "submit_plan",
+                input: JSON.stringify(bad),
+              },
+            ],
+            finishReason: { unified: "tool-calls" as const, raw: "tool_calls" },
+            usage,
+            warnings: [],
+          };
+        }
+        draftCalls++;
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(draft()) }],
+          finishReason: { unified: "stop" as const, raw: "stop" },
+          usage,
+          warnings: [],
+        };
+      },
+    });
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [candidate(model)],
+      tracer: noopTracer,
+    });
+    expect(draftCalls).toBe(1);
+    expect(outcome).toMatchObject({ degraded: false, rescuedBy: "draft", firstTryValid: false });
+    expect(outcome.firstIssues.map((i) => i.code)).toContain("unknown_skill");
+    expect(outcome.body.weeks.flatMap((w) => w.skills.map((s) => s.skillId))).not.toContain(99);
+  });
+
   it("records a one-shot answer in the wrong shape as a schema issue, then falls back", async () => {
     const model = new MockLanguageModelV4({
       modelId: "mock-oneshot",

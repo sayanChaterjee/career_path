@@ -97,6 +97,7 @@ export async function verify(
           ["github actions", "GitHub Actions", "technology"],
           ["jmeter", "Apache JMeter", "technology"],
           ["redux", "Redux", "technology"],
+          ["retrofit", "Retrofit2", "technology"],
         ] as [string, string, string][])
       : []),
   ];

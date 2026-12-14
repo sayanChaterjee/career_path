@@ -17,6 +17,7 @@ export type PlanOutcome = {
   firstTryValid: boolean;
   firstIssues: PlanIssue[];
   attempts: { model: string; error: string }[];
+  rescuedBy?: "draft";
 };
 
 export type RunOptions = {
@@ -86,6 +87,50 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
     return outcome;
   };
 
+  const accept = async (
+    result: PlannerResult,
+    first: Pick<PlanOutcome, "firstTryValid" | "firstIssues">,
+    rescuedBy?: "draft",
+  ): Promise<PlanOutcome | null> => {
+    const extra = rescuedBy ? { rescuedBy } : {};
+    if (result.body) {
+      await trace.end({ accepted: true, repairs: result.usage.repairs, ...extra });
+      return {
+        mode,
+        degraded: false,
+        body: result.body,
+        issues: [],
+        usage,
+        ...first,
+        attempts,
+        ...extra,
+      };
+    }
+    const salvaged =
+      mode !== "oneshot" && result.draft
+        ? autoDefer(result.draft, result.issues, ctx, scope)
+        : null;
+    if (!salvaged) return null;
+    const v = validatePlan(salvaged.draft, ctx, scope);
+    usage = { ...usage, autoDeferred: usage.autoDeferred + salvaged.deferred };
+    await trace.end({
+      accepted: true,
+      autoDeferred: salvaged.deferred,
+      issues: result.issues,
+      ...extra,
+    });
+    return {
+      mode,
+      degraded: false,
+      body: v.body!,
+      issues: result.issues,
+      usage,
+      ...first,
+      attempts,
+      ...extra,
+    };
+  };
+
   if (mode === "baseline") return baseline(false);
   if (models.length === 0 && options.models.length > 0)
     attempts.push({ model: "all", error: "Every AI model is out of quota for now" });
@@ -111,37 +156,32 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
     }
     await pool?.succeeded(candidate, result.usage.inputTokens + result.usage.outputTokens);
     usage = add(usage, priced(candidate.model, result.usage));
-    if (result.body) {
-      await trace.end({ accepted: true, repairs: result.usage.repairs });
-      return {
-        mode,
-        degraded: false,
-        body: result.body,
-        issues: [],
-        usage,
-        firstTryValid: result.firstTryValid,
-        firstIssues: result.firstIssues,
-        attempts,
-      };
-    }
-    const salvaged =
-      mode !== "oneshot" && result.draft
-        ? autoDefer(result.draft, result.issues, ctx, scope)
-        : null;
-    if (salvaged) {
-      const v = validatePlan(salvaged.draft, ctx, scope);
-      usage = { ...usage, autoDeferred: usage.autoDeferred + salvaged.deferred };
-      await trace.end({ accepted: true, autoDeferred: salvaged.deferred, issues: result.issues });
-      return {
-        mode,
-        degraded: false,
-        body: v.body!,
-        issues: result.issues,
-        usage,
-        firstTryValid: result.firstTryValid,
-        firstIssues: result.firstIssues,
-        attempts,
-      };
+    const first = { firstTryValid: result.firstTryValid, firstIssues: result.firstIssues };
+    const done = await accept(result, first);
+    if (done) return done;
+
+    if (mode === "agent") {
+      onStep?.("trying a simpler plan");
+      const spentDraft = emptyUsage();
+      try {
+        const draft = await runOneShot(ctx, scope, candidate, trace, {
+          timeoutMs,
+          onStep,
+          usage: spentDraft,
+          maxRepairs: 2,
+        });
+        await pool?.succeeded(candidate, draft.usage.inputTokens + draft.usage.outputTokens);
+        usage = add(usage, priced(candidate.model, draft.usage));
+        const rescued = await accept(draft, first, "draft");
+        if (rescued) return rescued;
+      } catch (err) {
+        await pool?.failed(candidate, err, spentDraft.inputTokens + spentDraft.outputTokens);
+        usage = add(usage, priced(candidate.model, spentDraft));
+        attempts.push({
+          model: candidate.model,
+          error: `draft: ${(err as Error).message}`.slice(0, 300),
+        });
+      }
     }
     llmIssues = result.issues;
     firstIssues = result.firstIssues;

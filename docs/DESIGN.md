@@ -589,6 +589,11 @@ to keyword extraction and rule-based plans for the rest of the window. The fixes
 - Smaller requests: the agent drops its oldest tool results and earlier drafts once its
   conversation passes about 5,000 tokens, keeping the latest of each, and lists at most 8 options per
   requirement. Re-uploading the same file reuses the stored result and costs no tokens.
+- Rescue with a simpler planner: when the agent's last plan fails validation and auto-defer cannot
+  save it, the same model gets one draft-and-repair attempt (the gap data fetched in code, one
+  plan, up to two validator-guided repairs) before the rule-based plan is served. In the
+  2026-12-13 eval the agent and draft failed on different cases, so the two together cover more
+  than either. The plan records `rescuedBy: "draft"` in the eval and the trace.
 - Recover later: a resume or plan that degraded because no model was available gets an
   `upgrade_at` time (when the first model leaves the bench, at least 2 minutes later each round, at
   most 3 rounds). An upgrade job reruns it and replaces the keyword result or rule-based plan if a

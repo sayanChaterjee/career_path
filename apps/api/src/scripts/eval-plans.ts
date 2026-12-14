@@ -206,7 +206,7 @@ async function main() {
         perSkill: weekOf.size ? hours / weekOf.size : null,
       });
       console.log(
-        `${caseId.padEnd(15)} ${mode.padEnd(9)} ${outcome.degraded ? "DEGRADED " : "ok       "} first-try ${outcome.firstTryValid ? "valid  " : "invalid"} required ${scope.required.length} scheduled ${scheduled} deferred ${deferred} grounding-errors ${grounding} calls ${outcome.usage.llmCalls} tokens ${outcome.usage.inputTokens + outcome.usage.outputTokens} ${(ms / 1000).toFixed(1)}s${outcome.firstIssues.length ? ` first issues: ${[...new Set(outcome.firstIssues.map((i) => i.code))].join(",")}` : ""}${outcome.attempts.length ? ` errors: ${outcome.attempts.map((a) => a.error.slice(0, 80)).join(" | ")}` : ""}`,
+        `${caseId.padEnd(15)} ${mode.padEnd(9)} ${outcome.degraded ? "DEGRADED " : "ok       "} first-try ${outcome.firstTryValid ? "valid  " : "invalid"} required ${scope.required.length} scheduled ${scheduled} deferred ${deferred} grounding-errors ${grounding} calls ${outcome.usage.llmCalls} tokens ${outcome.usage.inputTokens + outcome.usage.outputTokens} ${(ms / 1000).toFixed(1)}s${outcome.rescuedBy ? ` rescued-by ${outcome.rescuedBy}` : ""}${outcome.firstIssues.length ? ` first issues: ${[...new Set(outcome.firstIssues.map((i) => i.code))].join(",")}` : ""}${outcome.attempts.length ? ` errors: ${outcome.attempts.map((a) => a.error.slice(0, 80)).join(" | ")}` : ""}`,
       );
     }
   }
@@ -353,8 +353,9 @@ function agentNotes(rows: Row[]): string[] {
     const valid = list.filter((r) => !r.outcome.degraded).length;
     const firstTry = list.filter((r) => r.outcome.firstTryValid).length;
     const autoDeferred = list.reduce((n, r) => n + r.outcome.usage.autoDeferred, 0);
+    const rescued = list.filter((r) => r.outcome.rescuedBy === "draft").length;
     notes.push(
-      `- ${label} served a valid plan in ${valid} of ${list.length} cases, ${firstTry} on the first draft; validator feedback fixed the rest${autoDeferred ? `, with auto-defer needed for ${autoDeferred} skill${autoDeferred === 1 ? "" : "s"}` : ""}.`,
+      `- ${label} served a valid plan in ${valid} of ${list.length} cases, ${firstTry} on the first draft; validator feedback fixed the rest${autoDeferred ? `, with auto-defer needed for ${autoDeferred} skill${autoDeferred === 1 ? "" : "s"}` : ""}${rescued ? `; a draft-and-repair fallback rescued ${rescued}` : ""}.`,
     );
   }
   if (!notes.length) return [];
