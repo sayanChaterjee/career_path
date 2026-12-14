@@ -47,6 +47,23 @@ scheduled, paired on the same cases for differences.
   pacing in it.
 - Cost shows $0.00 because the eval model has no entry in the price table.
 
+## Agent with the draft fallback, unpaced (2026-12-14)
+
+`npm run eval:plans -- --modes=agent --tpm=200000` on `qwen/qwen3.8-27b`, with the eval's own
+pacing lifted. 6 of 8 valid, 80.9 % of essentials scheduled, 7,083 tokens. Both failures were the
+model calling the plan tool by a wrong name ("submit Plan", "submit.backend") three times, which
+ends the agent with an error rather than a bad plan; the draft fallback did not cover that path
+yet. It now does (tested with a mocked provider error). Rerun on those two cases with the fix,
+both were valid, but the agent succeeded on its own that time, so the live run does not show a
+rescue.
+
+Two lessons. Run to run, the same model on the same cases moved from 93.6 % to 80.9 % of
+essentials scheduled, so a single 8-case run is noisy; compare modes within one run, as the table
+above does. Lifting the eval's pacing did not make plans fast: calls still took about 30 to 60 s
+each, which points at the spare model's own rate limit on this account rather than model speed.
+Production latency on gpt-oss-20b, whose account limit is 250K tokens a minute, is still not
+measured.
+
 ## Limit-free tool schema (2026-12-11)
 
 The table above is the first run after every provider got the limit-free `submit_plan` schema that
