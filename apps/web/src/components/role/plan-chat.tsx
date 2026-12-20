@@ -1,17 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Bot, CalendarRange, Clock, Plus, Sparkles, Wand2 } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Plan, PlanBody, PlanList } from "@careerpath/contracts";
-
-type PlanSummary = PlanList["items"][number];
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Notice, Skeleton, Spinner } from "@/components/ui/feedback";
-import { Select } from "@/components/ui/select";
+import { ScanBar, step } from "@/components/ui/mark";
+import { INPUT, Select } from "@/components/ui/select";
 import { errorMessage } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { seniorityText } from "@/lib/format";
@@ -20,10 +15,11 @@ import { useRevisePlan, useStartPlan } from "@/lib/mutations";
 import { queries } from "@/lib/queries";
 import { retryWhen } from "@/lib/upgrade";
 
+type PlanSummary = PlanList["items"][number];
+
 const WEEKS = [4, 6, 8, 12, 16, 26];
 const HOURS = [3, 5, 8, 10, 15, 20];
 const finished = (p: Plan) => p.status === "succeeded" || p.status === "failed";
-const EASE = [0.16, 1, 0.3, 1] as const;
 
 function stepText(step: string | null, status: Plan["status"]) {
   if (status === "queued") return "Waiting for the planner";
@@ -33,43 +29,23 @@ function stepText(step: string | null, status: Plan["status"]) {
 
 function Weeks({ body }: { body: PlanBody }) {
   return (
-    <ol className="relative mt-5 space-y-3 before:absolute before:top-3 before:bottom-3 before:left-[13px] before:w-px before:bg-linear-to-b before:from-brand/60 before:via-line-strong before:to-transparent">
+    <ol className="mt-4 border-b border-line">
       {body.weeks.map((w, i) => (
-        <m.li
-          key={w.week}
-          initial={{ opacity: 0, x: -6 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: i * 0.06, duration: 0.45, ease: EASE }}
-          className="relative flex gap-3"
-        >
-          <span className="relative z-10 mt-2 flex size-[27px] shrink-0 items-center justify-center rounded-full border border-line-strong bg-ink text-[11px] font-semibold text-muted tabular-nums">
-            {w.week}
-          </span>
-          <div className="min-w-0 flex-1 rounded-xl border border-line bg-wash p-3.5 transition-colors hover:border-line-strong">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm font-medium">{w.title}</p>
-              <span className="flex items-center gap-1 text-xs text-subtle tabular-nums">
-                <Clock className="size-3" />
-                {w.hours} h
-              </span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {w.skills.map((s) => (
-                <Badge key={s.skillId} tone="accent">
-                  {s.label}
-                </Badge>
-              ))}
-            </div>
-            <ul className="mt-2.5 space-y-1 text-sm leading-relaxed text-muted">
-              {w.tasks.map((t, j) => (
-                <li key={j} className="flex gap-2">
-                  <span className="mt-2 size-1 shrink-0 rounded-full bg-subtle" />
-                  {t}
-                </li>
-              ))}
-            </ul>
+        <li key={w.week} className="now-rise border-t border-line py-3.5" style={step(i)}>
+          <div className="flex justify-between gap-3 text-[15px] text-subtle tabular-nums">
+            <span>Week {w.week}</span>
+            <span>{w.hours} h</span>
           </div>
-        </m.li>
+          <p className="mt-0.5 font-medium">{w.title}</p>
+          {w.skills.some((s) => s.label !== w.title) && (
+            <p className="text-[15px] text-subtle">{w.skills.map((s) => s.label).join(", ")}</p>
+          )}
+          <ul className="mt-1.5 space-y-1 text-[15px] leading-relaxed text-muted">
+            {w.tasks.map((t, j) => (
+              <li key={j}>{t}</li>
+            ))}
+          </ul>
+        </li>
       ))}
     </ol>
   );
@@ -77,22 +53,11 @@ function Weeks({ body }: { body: PlanBody }) {
 
 function Thinking({ text }: { text: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-line bg-wash px-4 py-3.5">
-      <span className="relative flex size-7 items-center justify-center rounded-full bg-brand/15 text-brand">
-        <Bot className="size-4" />
-        <span className="absolute inset-0 animate-pulse-ring rounded-full" />
-      </span>
-      <AnimatePresence mode="wait">
-        <m.span
-          key={text}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          className="text-shimmer text-sm font-medium"
-        >
-          {text}…
-        </m.span>
-      </AnimatePresence>
+    <div role="status" className="py-2">
+      <p key={text} className="now-rise font-medium">
+        {text}
+      </p>
+      <ScanBar className="mt-2 w-40" />
     </div>
   );
 }
@@ -113,41 +78,25 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
   const body = data.plan!;
   const seniority = seniorityText(data.seniority);
   return (
-    <m.div
-      initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
-      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      transition={{ duration: 0.5, ease: EASE }}
-      className="rounded-2xl border border-line bg-wash p-4"
-    >
-      <div className="flex flex-wrap gap-1.5">
-        <Badge>
-          <CalendarRange /> {data.weeks} weeks · {data.hoursPerWeek} h a week
-        </Badge>
-        {seniority && <Badge>{seniority}</Badge>}
-        {data.degraded ? (
-          <Badge tone="warn">{data.upgradeAt ? "rule-based · upgrading" : "rule-based plan"}</Badge>
-        ) : (
-          <Badge tone="accent">
-            <Sparkles /> AI planner
-          </Badge>
-        )}
-        {(data.usage?.autoDeferred ?? 0) > 0 && (
-          <Badge tone="warn">{data.usage!.autoDeferred} set aside by the checker</Badge>
-        )}
-      </div>
-      <p className="mt-3 text-sm leading-relaxed text-fg">{body.summary}</p>
+    <div className="now-rise">
+      <p className="text-[15px] text-subtle">
+        {data.weeks} weeks, {data.hoursPerWeek} hours a week
+        {seniority && `. ${seniority}`}
+        {data.degraded && ". Built by rules"}
+      </p>
+      <p className="mt-2 leading-relaxed">{body.summary}</p>
       {body.path.length > 1 && (
-        <p className="mt-2 text-xs text-subtle">
+        <p className="mt-2 text-[15px] text-subtle">
           Route: {body.path.map((r) => r.title).join(" → ")}
         </p>
       )}
       {data.degraded && (
-        <p className="mt-2 text-xs leading-relaxed text-subtle">
+        <Notice tone="warn" className="mt-3">
           The AI planner was unavailable or its plan failed the checks, so this plan was built by
           rules: the most important missing skills first.
           {data.upgradeAt &&
             ` The AI planner will try again automatically ${retryWhen(data.upgradeAt)} and replace this plan if it succeeds.`}
-        </p>
+        </Notice>
       )}
       {data.outdated && (
         <Notice tone="warn" className="mt-3">
@@ -157,28 +106,31 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
       )}
       <Weeks body={body} />
       {body.deferred.length > 0 && (
-        <details className="mt-4 text-sm">
-          <summary className="cursor-pointer text-subtle transition-colors hover:text-fg">
-            {body.deferred.length} skills left for later
+        <details className="mt-2">
+          <summary className="min-h-11 cursor-pointer py-2.5 text-[15px] text-muted transition-colors hover:text-fg">
+            {body.deferred.length} {body.deferred.length === 1 ? "skill" : "skills"} left for later
           </summary>
-          <ul className="mt-2 space-y-1">
+          <ul className="space-y-1.5 text-[15px]">
             {body.deferred.map((d) => (
               <li key={d.skillId}>
                 <span className="font-medium">{d.label}</span>
-                <span className="text-subtle"> · {d.reason}</span>
+                <span className="text-subtle">: {d.reason}</span>
               </li>
             ))}
           </ul>
         </details>
       )}
       {data.usage && data.usage.llmCalls > 0 && (
-        <p className="mt-4 border-t border-line pt-3 text-[11px] text-subtle">
-          {data.usage.llmCalls} model calls · {data.usage.toolCalls} tool calls ·{" "}
-          {data.usage.repairs} {data.usage.repairs === 1 ? "repair" : "repairs"} · every skill
-          checked against your gap
+        <p className="mt-3 text-sm text-subtle">
+          Every skill was checked against your gap. {data.usage.llmCalls} model calls,{" "}
+          {data.usage.toolCalls} tool calls, {data.usage.repairs}{" "}
+          {data.usage.repairs === 1 ? "repair" : "repairs"}
+          {(data.usage.autoDeferred ?? 0) > 0 &&
+            `, ${data.usage.autoDeferred} set aside by the checker`}
+          .
         </p>
       )}
-    </m.div>
+    </div>
   );
 }
 
@@ -197,11 +149,11 @@ function BudgetForm({
         e.preventDefault();
         onSubmit(weeks, hours);
       }}
-      className="space-y-3"
+      className="space-y-5"
     >
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm">
-          <span className="mb-1.5 block text-xs text-subtle">Weeks</span>
+        <label className="text-[15px]">
+          <span className="mb-1.5 block text-muted">Weeks</span>
           <Select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
             {WEEKS.map((w) => (
               <option key={w} value={w}>
@@ -210,8 +162,8 @@ function BudgetForm({
             ))}
           </Select>
         </label>
-        <label className="text-sm">
-          <span className="mb-1.5 block text-xs text-subtle">Time a week</span>
+        <label className="text-[15px]">
+          <span className="mb-1.5 block text-muted">Time a week</span>
           <Select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
             {HOURS.map((h) => (
               <option key={h} value={h}>
@@ -221,8 +173,8 @@ function BudgetForm({
           </Select>
         </label>
       </div>
-      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={busy}>
-        {busy ? <Spinner /> : <Wand2 />}
+      <Button type="submit" className="w-full" disabled={busy}>
+        {busy && <Spinner />}
         Build my plan
       </Button>
     </form>
@@ -276,7 +228,10 @@ export function PlanChat({
 
   useEffect(() => {
     const el = scroller.current;
-    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    const newest = el?.querySelector("[data-turn]:last-child");
+    if (!el || !newest) return;
+    const offset = newest.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    el.scrollTo({ top: el.scrollTop + offset - 20, behavior: "smooth" });
   }, [thread.length, latest?.status]);
 
   const firstSkill = latest?.plan?.weeks[0]?.skills[0]?.label;
@@ -288,40 +243,36 @@ export function PlanChat({
   ].filter((s): s is string => s !== null);
 
   const showForm = list.data && (thread.length === 0 || fresh);
+  const started = thread.length > 0 && !fresh;
 
   return (
-    <Card className="flex max-h-[min(85dvh,52rem)] flex-col lg:max-h-[calc(100dvh-7.5rem)]">
-      <CardTitle
-        icon={<Sparkles />}
-        aside={
-          thread.length > 0 && !fresh ? (
-            <Button variant="ghost" size="sm" onClick={() => setFresh(true)}>
-              <Plus /> New plan
-            </Button>
-          ) : null
-        }
-      >
-        Learning plan
-      </CardTitle>
+    <section className="flex max-h-[min(85dvh,52rem)] flex-col overflow-hidden rounded-xl border border-line bg-raised lg:max-h-[calc(100dvh-7.5rem)]">
+      <div className="flex min-h-19 shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <h2 className="text-xl">Your plan</h2>
+        {started && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => setFresh(true)}>
+            New plan
+          </Button>
+        )}
+      </div>
 
       <div
         ref={scroller}
-        className="-mx-2 -my-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3 [mask-image:linear-gradient(to_bottom,transparent,#000_0.75rem,#000_calc(100%-0.75rem),transparent)] [scrollbar-gutter:stable]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
       >
         {list.isPending && (
-          <div className="space-y-3">
-            <Skeleton className="h-16 w-full rounded-2xl" />
-            <Skeleton className="h-10 w-full" />
+          <div role="status" aria-label="Loading" className="space-y-4">
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-3/5" />
           </div>
         )}
 
         {showForm && (
-          <div className="space-y-5">
-            <p className="text-sm leading-relaxed text-muted">
-              An AI planner reads your gap and the routes to{" "}
-              <span className="text-fg">{targetTitle}</span>, then writes a week-by-week plan. A
-              checker rejects any skill that is not in your gap or that you already have, and makes
-              sure each skill gets enough hours.
+          <div className="now-rise space-y-6">
+            <p className="text-muted">
+              A planner reads your gap and the routes to {targetTitle}, then writes a week-by-week
+              plan. A checker rejects any skill that is not in your gap or that you already have,
+              and makes sure each skill gets enough hours.
             </p>
             <BudgetForm
               busy={start.isPending}
@@ -333,37 +284,33 @@ export function PlanChat({
               }
             />
             {fresh && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full"
                 onClick={() => setFresh(false)}
-                className="w-full text-center text-xs text-subtle hover:text-fg"
               >
                 Back to the current plan
-              </button>
+              </Button>
             )}
           </div>
         )}
 
-        {thread.length > 0 && !fresh && (
-          <div className="space-y-4">
+        {started && (
+          <div className="space-y-5">
             {earlier > 0 && (
-              <p className="text-xs text-subtle">
-                Showing your latest plan and its changes; {earlier} earlier{" "}
+              <p className="text-[15px] text-subtle">
+                Showing your latest plan and its changes. {earlier} earlier{" "}
                 {earlier === 1 ? "plan is" : "plans are"} kept.
               </p>
             )}
             {thread.map((p) => (
-              <div key={p.id} className="space-y-3">
+              <div key={p.id} data-turn className="space-y-5">
                 {p.message && (
-                  <m.div
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex justify-end"
-                  >
-                    <p className="max-w-[85%] rounded-2xl rounded-br-md bg-inverse px-4 py-2.5 text-sm text-inverse-fg">
-                      {p.message}
-                    </p>
-                  </m.div>
+                  <div className="now-rise flex justify-end">
+                    <p className="max-w-[85%] rounded-lg bg-elevated px-3.5 py-2.5">{p.message}</p>
+                  </div>
                 )}
                 <PlanMessage resumeId={resumeId} planId={p.id} />
               </div>
@@ -372,70 +319,50 @@ export function PlanChat({
         )}
       </div>
 
-      {thread.length > 0 && !fresh && (
-        <div className="shrink-0 space-y-3 border-t border-line pt-4 mt-4">
-          <AnimatePresence>
-            {canRevise && (
-              <m.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="flex flex-wrap gap-1.5"
-              >
-                {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => send(undefined, s)}
-                    className="rounded-full border border-line-strong bg-wash px-3 py-1 text-xs text-muted transition-colors hover:border-brand/50 hover:bg-brand/10 hover:text-fg disabled:opacity-40"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </m.div>
-            )}
-          </AnimatePresence>
-
-          <form
-            onSubmit={send}
-            className={cx(
-              "flex items-center gap-2 rounded-2xl border bg-wash p-1.5 pl-4 transition-[border,box-shadow] focus-within:border-brand/60 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_15%,transparent)]",
-              canRevise ? "border-line-strong" : "border-line opacity-60",
-            )}
-          >
-            <input
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              maxLength={500}
-              disabled={!canRevise || busy}
-              aria-label="Ask for a change"
-              placeholder={
-                canRevise
-                  ? "Ask for a change, e.g. “more time on AWS”"
-                  : "Wait for the plan to finish…"
-              }
-              className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-subtle"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              aria-label="Send"
-              className="size-9 rounded-xl px-0"
-              disabled={!canRevise || busy || !message.trim()}
-            >
-              {revise.isPending ? <Spinner /> : <ArrowUp />}
-            </Button>
+      {started && (
+        <div className="shrink-0 border-t border-line px-5 pt-3 pb-5 sm:px-6">
+          {canRevise && (
+            <div className="-mx-2 mb-2 flex flex-wrap">
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => send(undefined, s)}
+                  className="min-h-9 rounded-md px-2 text-left text-[15px] text-muted transition-colors hover:bg-elevated hover:text-fg disabled:opacity-50"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          <form onSubmit={send}>
+            <label htmlFor="plan-change" className="text-[15px] text-muted">
+              {canRevise ? "Ask for a change" : "You can ask for changes when the plan is ready"}
+            </label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="plan-change"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                maxLength={500}
+                disabled={!canRevise || busy}
+                placeholder="More time on the first skill"
+                className={cx(INPUT, "h-11 min-w-0 flex-1 px-3.5 disabled:opacity-50")}
+              />
+              <Button type="submit" size="sm" disabled={!canRevise || busy || !message.trim()}>
+                {revise.isPending && <Spinner />} Send
+              </Button>
+            </div>
           </form>
         </div>
       )}
 
-      {error && (
-        <Notice tone="bad" className="mt-3">
-          {errorMessage(error)}
+      {(error ?? list.error) && (
+        <Notice tone="bad" className="mx-5 mb-5 sm:mx-6">
+          {errorMessage(error ?? list.error)}
         </Notice>
       )}
-      {list.error && <Notice tone="bad">{errorMessage(list.error)}</Notice>}
-    </Card>
+    </section>
   );
 }

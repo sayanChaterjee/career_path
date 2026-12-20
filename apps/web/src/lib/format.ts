@@ -13,7 +13,7 @@ export function strength(skill: Pick<ResumeSkill, "confidence">): Strength {
 export function seniorityText(s: Seniority | null | undefined): string | null {
   if (!s?.level) return null;
   const level = s.level[0]!.toUpperCase() + s.level.slice(1);
-  return s.years !== null ? `${level} · ${s.years} years` : level;
+  return s.years !== null ? `${level}, ${s.years} ${s.years === 1 ? "year" : "years"}` : level;
 }
 
 export const FAMILY: Record<string, string> = {
@@ -34,4 +34,20 @@ export function relativeTime(iso: string): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   return new Date(iso).toLocaleDateString();
+}
+
+export function monthText(date: string | null): string | null {
+  if (!date) return null;
+  const [year, month] = date.split("-");
+  if (!month) return year!;
+  return new Date(Number(year), Number(month) - 1).toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function importanceText(n: number): string {
+  if (n >= 0.75) return "Very important";
+  if (n >= 0.45) return "Important";
+  return "Useful";
 }

@@ -2,23 +2,21 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cx } from "@/lib/cx";
 
-type Variant = "primary" | "contrast" | "brand" | "secondary" | "ghost" | "danger";
-type Size = "sm" | "md" | "lg";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "destructive" | "field";
+type Size = "sm" | "md";
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3.5 text-xs gap-1.5",
-  md: "h-10 px-5 text-sm gap-2",
-  lg: "h-12 px-6 text-[15px] gap-2.5",
+  sm: "min-h-11 px-4 text-[15px]",
+  md: "min-h-12 px-5 text-base",
 };
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-inverse text-inverse-fg hover:opacity-85",
-  contrast: "bg-inverse-fg text-inverse hover:opacity-90",
-  brand:
-    "bg-brand-solid text-white hover:opacity-90 shadow-[0_8px_24px_-12px_var(--color-brand-solid)]",
-  secondary: "border border-line-strong bg-raised text-fg hover:bg-wash-strong",
-  ghost: "text-muted hover:text-fg hover:bg-wash-strong",
+  primary: "bg-inverse text-inverse-fg hover:bg-fg/85",
+  secondary: "border border-line-strong text-fg hover:bg-elevated",
+  ghost: "text-muted hover:bg-elevated hover:text-fg",
   danger: "text-bad hover:bg-bad/10",
+  destructive: "bg-bad text-ink hover:bg-bad/85",
+  field: "bg-field text-on-field hover:bg-field/85",
 };
 
 export function buttonStyles({
@@ -31,7 +29,7 @@ export function buttonStyles({
   className?: string;
 } = {}) {
   return cx(
-    "relative inline-flex shrink-0 items-center justify-center rounded-full font-medium whitespace-nowrap transition-[background,color,border,opacity,transform] duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 [&>svg]:size-4",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-[background-color,color,opacity,transform] duration-150 ease-out-expo active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-[18px]",
     SIZES[size],
     VARIANTS[variant],
     className,
@@ -39,8 +37,8 @@ export function buttonStyles({
 }
 
 export function Button({
-  variant = "primary",
-  size = "md",
+  variant,
+  size,
   className,
   ...props
 }: ComponentProps<"button"> & { variant?: Variant; size?: Size }) {
@@ -48,8 +46,8 @@ export function Button({
 }
 
 export function ButtonLink({
-  variant = "primary",
-  size = "md",
+  variant,
+  size,
   className,
   ...props
 }: ComponentProps<typeof Link> & { variant?: Variant; size?: Size }) {

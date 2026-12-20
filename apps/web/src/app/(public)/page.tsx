@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { isSignedIn } from "@/components/layout/shell";
-import { Demos } from "@/components/landing/demos";
+import { Aliases } from "@/components/landing/aliases";
 import { Features } from "@/components/landing/features";
 import { Hero } from "@/components/landing/hero";
-import { SkillMarquee } from "@/components/landing/marquee";
+import { How } from "@/components/landing/how";
+import { Results } from "@/components/landing/results";
 import { ClosingCta } from "@/components/landing/site-chrome";
-import { Stats } from "@/components/landing/stats";
 import { WarmUp } from "@/components/landing/warm-up";
 
 export const metadata: Metadata = {
@@ -18,9 +18,9 @@ export default async function Landing() {
     <main className="flex-1">
       <WarmUp />
       <Hero start={start} />
-      <SkillMarquee />
-      <Demos />
-      <Stats />
+      <Aliases />
+      <How />
+      <Results />
       <Features />
       <ClosingCta start={start} />
     </main>

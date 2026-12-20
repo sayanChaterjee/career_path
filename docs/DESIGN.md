@@ -447,8 +447,8 @@ a skill, which was not a realistic plan.
 
 - Pages: a public landing page, sign-in, dashboard (upload by file or paste, recent resumes),
   profile (`/resumes/:id`: current role,
-  skills with evidence, next moves, best-fit roles) and role (`/resumes/:id/roles/:slug`: path
-  graph, gap, plan chat). Every page renders per request (the root layout awaits `connection()`),
+  skills marked on their resume lines, next moves, best-fit roles) and role
+  (`/resumes/:id/roles/:slug`: routes, gap, plan chat). Every page renders per request (the root layout awaits `connection()`),
   because the CSP carries a fresh script nonce; the views are client components under `Suspense`.
 - Data layer: TanStack Query. `lib/queries.ts` holds one key factory and one `queryOptions` per
   endpoint, so a component, a prefetch and an invalidation all name the same key. Every key under
@@ -469,41 +469,32 @@ a skill, which was not a realistic plan.
   prefetches the resume, so most navigations render from cache.
 - Landing page: `/` is the public landing page for everyone; the signed-in home (upload and
   recent resumes) is `/dashboard`, and the landing page's buttons lead there when a session
-  cookie is present. Every private path still redirects signed-out visitors to sign-in. The page explains the product
-  with working demos rather than screenshots: a resume line that types itself and turns into
-  skill chips, then moves to the next example on its own (paused while hovered or focused; arrow
-  keys and progress dots switch examples), and a scrolling strip of example skills, floating example cards around
-  the hero, a tilted wall of miniature app panels drifting in columns behind the hero and the closing
-  card (rendered components rather than screenshots, so they follow the theme, cost no image bytes
-  and pause off screen; inside the inverted closing card a `scheme-flip` scope re-resolves the
-  `light-dark()` tokens for the opposite scheme), and three app-window mock-ups (extract, compare,
-  plan) driven by one `requestAnimationFrame` timeline that starts when the window scrolls into
-  view, shows the elapsed time and has a Replay button. Resume lines in the demos are fictional
-  and the figures quoted come from the eval reports. Routes are split into an `(app)` group with
-  the signed-in header and a `(public)` group with the marketing nav. Every page, public or signed in, uses the same nav and footer: logo, the three
-  section links, theme toggle, then "Get started" or "Dashboard" with the account menu. It turns into
-  a floating pill once the page scrolls, slides a highlight between its links on hover and marks the
-  section in view (an `IntersectionObserver`). On phones, where the links do not fit, a Menu button
-  opens a card of numbered links with the theme toggle (Escape or a click outside closes it, and
-  focus returns to the button). The public pages scroll
-  with Lenis (off when the user prefers reduced motion), and the nav's section links scroll through
-  it instead of jumping, so the sections' entrance animations play on the way.
+  cookie is present. Every private path still redirects signed-out visitors to sign-in. The page explains the
+  product with rendered examples rather than screenshots: three resumes whose lines get highlighted
+  next to the skills they prove (switched by buttons, or on their own until hovered, focused or
+  clicked), a gap, and an eight-week plan. The example resumes are fictional and the figures quoted
+  come from the eval reports. Routes are split into an `(app)` group and a `(public)` group with the
+  same nav and footer. On phones, where the links do not fit, a menu button opens the site menu
+  (Escape closes it and focus returns to the button). The public pages scroll with Lenis (off when
+  the user prefers reduced motion).
 - Design system: light and dark themes from one set of CSS variables, each written once with
   `light-dark()`, exposed to Tailwind v4 through `@theme inline` (surfaces, lines, text, wash,
   inverse, status colours). The choice (light, dark or system) is a `cp_theme` cookie that the
   root layout reads on the server and turns into a class on `<html>`; with no cookie the browser's
   `prefers-color-scheme` decides. Because the server renders the right class there is no flash of
-  the wrong theme and no inline script, which the CSP would block. The look is deliberately
-  calm: off-white or black canvas, hairline borders, a light paper grain from an SVG data URI,
-  pill buttons in the inverse colour, the Play typeface, dot and line grids with soft colour glows
-  to give each landing section its own texture. Primitives live in
-  `components/ui` (card, button, badge, meter, ring, segmented control, skeletons) and
-  `components/fx` (word-by-word reveal, fade-in on scroll).
-- Motion: `motion` through `LazyMotion` with `m` components, and the animation features load as a
-  separate chunk after first paint. `MotionConfig reducedMotion="user"` and a CSS
-  `prefers-reduced-motion` rule turn animation off for users who ask. Counters use a small
-  `requestAnimationFrame` tween rather than the motion engine. Client JS for all routes is 300 KB
-  gzipped, up from 228 KB before the redesign; the extra is TanStack Query, motion and icons.
+  the wrong theme and no inline script, which the CSP would block. The look is a resume
+  marked up by a careful reader, and the marks carry meaning: a full yellow mark is a proven skill, a
+  half mark is a close one that counts for half, a dashed underline is still to learn. Everything
+  else is neutral grey with hairline rules. Figtree sets the interface and Source Serif 4 sets resume
+  text. Primitives live in `components/ui` (mark, sheet, button, meter, select, notices and
+  loading states).
+- Proof view: `lib/proof.ts` groups skills by resume section, merges skills that share a line, and
+  orders the lines as they appear in the resume. `lib/marks.ts` finds each mention as a whole word
+  without overlaps; a skill whose mention is not in its line is listed under it instead.
+- Motion: CSS keyframes, started by `InView`, which sets `data-seen` from an `IntersectionObserver`:
+  marks sweep across words, meters and route lines grow, list rows rise in order. `motion` (through
+  `LazyMotion`, loaded after first paint) handles only menus and confirmations that leave the page.
+  Reduced motion turns all of it off and shows the finished state. All client JS is 308 KB gzipped.
 - CSP: the proxy sets a new nonce on every page request and the policy is `script-src 'self'
 'nonce-…' 'strict-dynamic'`, so no inline or injected script runs unless Next.js rendered it.
   Static shells and Partial Prerendering were given up for this: Next.js cannot put a nonce into
@@ -517,13 +508,14 @@ a skill, which was not a realistic plan.
 - Plan chat: a thread of the latest plan and its parents for the target. Budget presets start a
   plan; a message or a suggestion chip sends a revision. Rule-based plans and auto-deferred skills
   are labelled.
-- Without JavaScript: reveal effects render with `opacity: 0` on the server, so a `<noscript>`
-  style shows every `[data-reveal]` element; the sign-in page is fully readable with scripts off.
-- Contrast: the faintest text colour is `#8a8a93`, at least 5.1:1 on every surface (it was
-  `#71717a`, 3.6-4.4:1, below WCAG AA for small text).
+- Without JavaScript: nothing is hidden on the server. `InView` hides an element only once it runs in
+  the browser, so every public page is readable with scripts off.
+- Contrast: the faintest text colour is at least 4.6:1 on every surface in both themes, above WCAG AA
+  for small text.
 - Browser tests (`apps/web/e2e`, Playwright, run in CI against the production build): a signed-out
-  visit lands on sign-in with no console or CSP errors, security headers are sent, and the page
-  is readable with JavaScript disabled. The last test fails without the `<noscript>` rule.
+  visit lands on sign-in with no console or CSP errors, security headers are sent, pages are readable
+  with JavaScript disabled, the theme choice is kept, and the profile and role pages show the proof
+  and the reasons behind a route.
 
 ## Authentication
 

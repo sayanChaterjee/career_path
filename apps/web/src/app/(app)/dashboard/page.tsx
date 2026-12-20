@@ -1,33 +1,20 @@
-import { FadeIn, TextReveal } from "@/components/fx/reveal";
+import type { Metadata } from "next";
 import { ResumeList } from "@/components/home/resume-list";
 import { UploadForm } from "@/components/home/upload-form";
 import { Page } from "@/components/layout/shell";
-import { Kicker } from "@/components/ui/feedback";
+
+export const metadata: Metadata = { title: "Your resumes · CareerPath" };
 
 export default function Home() {
   return (
-    <Page width="max-w-3xl">
-      <section className="pt-4 sm:pt-8">
-        <FadeIn>
-          <Kicker>Skills, gaps, routes and a plan</Kicker>
-        </FadeIn>
-        <TextReveal
-          text="Where can your skills take you next?"
-          className="mt-5 text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-5xl"
-          delay={0.05}
-        />
-        <FadeIn delay={0.3}>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-            Upload a resume to see the skills you can prove, the gap to the role you want, the
-            routes people take to get there, and a weekly plan to close it.
-          </p>
-        </FadeIn>
-      </section>
-
-      <FadeIn delay={0.4} className="mt-10 space-y-4">
+    <Page>
+      <h1 className="now-rise max-w-[16ch] pt-4 text-[2.1rem] leading-[1.1] tracking-[-0.02em] sm:pt-10 sm:text-5xl">
+        Where can your skills take you next?
+      </h1>
+      <div className="mt-8 grid items-start gap-x-[4.5rem] gap-y-12 sm:mt-12 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <UploadForm />
         <ResumeList />
-      </FadeIn>
+      </div>
     </Page>
   );
 }

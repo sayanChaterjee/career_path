@@ -1,43 +1,91 @@
-export type Example = {
-  line: string;
-  skills: { name: string; evidence: string; kind: "tool" | "practice" | "language" }[];
-};
+export type ExampleLine = { text: string; skills: { phrase: string; name: string }[] };
 
-export const EXAMPLES: Example[] = [
+export const EXAMPLES: { name: string; title: string; place: string; lines: ExampleLine[] }[] = [
   {
-    line: "Built Spring Boot services on PostgreSQL and shipped them to AWS with Docker and GitHub Actions.",
-    skills: [
-      { name: "Spring Boot", evidence: "Spring Boot", kind: "tool" },
-      { name: "PostgreSQL", evidence: "PostgreSQL", kind: "tool" },
-      { name: "Amazon Web Services", evidence: "AWS", kind: "tool" },
-      { name: "Docker", evidence: "Docker", kind: "tool" },
-      { name: "GitHub Actions", evidence: "GitHub Actions", kind: "tool" },
+    name: "Backend",
+    title: "Senior Backend Engineer",
+    place: "Payments startup, 2021 to now",
+    lines: [
+      {
+        text: "Designed payment APIs in Go serving 4k requests a second.",
+        skills: [
+          { phrase: "payment APIs", name: "API design" },
+          { phrase: "Go", name: "Go" },
+        ],
+      },
+      {
+        text: "Cut p95 latency by 60% with Redis caching.",
+        skills: [{ phrase: "Redis caching", name: "Redis" }],
+      },
+      {
+        text: "Led the move from a monolith to services on Kubernetes.",
+        skills: [
+          { phrase: "from a monolith to services", name: "Microservices" },
+          { phrase: "Kubernetes", name: "Kubernetes" },
+        ],
+      },
+      {
+        text: "Mentored four engineers and ran design reviews.",
+        skills: [{ phrase: "Mentored four engineers", name: "Mentoring" }],
+      },
     ],
   },
   {
-    line: "Moved a React dashboard to TypeScript and cut its bundle by 40% with code splitting.",
-    skills: [
-      { name: "React", evidence: "React", kind: "tool" },
-      { name: "TypeScript", evidence: "TypeScript", kind: "language" },
-      { name: "Web performance", evidence: "cut its bundle by 40%", kind: "practice" },
+    name: "Frontend",
+    title: "Frontend Engineer",
+    place: "Online shop, 2020 to now",
+    lines: [
+      {
+        text: "Moved a React dashboard to TypeScript, with no downtime.",
+        skills: [
+          { phrase: "React", name: "React" },
+          { phrase: "TypeScript", name: "TypeScript" },
+        ],
+      },
+      {
+        text: "Cut its bundle by 40% with code splitting.",
+        skills: [{ phrase: "Cut its bundle by 40%", name: "Web performance" }],
+      },
+      {
+        text: "Wrote unit tests in Jest for the checkout flow.",
+        skills: [
+          { phrase: "unit tests", name: "Unit testing" },
+          { phrase: "Jest", name: "Jest" },
+        ],
+      },
+      {
+        text: "Fixed forms after an accessibility audit.",
+        skills: [{ phrase: "accessibility audit", name: "Accessibility" }],
+      },
     ],
   },
   {
-    line: "Ran nightly ETL in Airflow, moving 2 TB a day from Kafka into Snowflake.",
-    skills: [
-      { name: "Extract, transform, load", evidence: "ETL", kind: "practice" },
-      { name: "Apache Airflow", evidence: "Airflow", kind: "tool" },
-      { name: "Apache Kafka", evidence: "Kafka", kind: "tool" },
-      { name: "Snowflake", evidence: "Snowflake", kind: "tool" },
-    ],
-  },
-  {
-    line: "Wrote Terraform modules and Kubernetes manifests for 30 services; on call for Prometheus alerts.",
-    skills: [
-      { name: "Terraform", evidence: "Terraform", kind: "tool" },
-      { name: "Kubernetes", evidence: "Kubernetes", kind: "tool" },
-      { name: "Prometheus", evidence: "Prometheus", kind: "tool" },
-      { name: "Incident response", evidence: "on call", kind: "practice" },
+    name: "Data",
+    title: "Data Engineer",
+    place: "Logistics company, 2019 to now",
+    lines: [
+      {
+        text: "Ran nightly ETL in Airflow for nine teams.",
+        skills: [
+          { phrase: "ETL", name: "Extract, transform, load" },
+          { phrase: "Airflow", name: "Apache Airflow" },
+        ],
+      },
+      {
+        text: "Moved 2 TB a day from Kafka to Snowflake.",
+        skills: [
+          { phrase: "Kafka", name: "Apache Kafka" },
+          { phrase: "Snowflake", name: "Snowflake" },
+        ],
+      },
+      {
+        text: "Designed the data model for shipments.",
+        skills: [{ phrase: "data model", name: "Data modelling" }],
+      },
+      {
+        text: "Was on call for the pipeline.",
+        skills: [{ phrase: "on call", name: "Incident response" }],
+      },
     ],
   },
 ];

@@ -1,13 +1,14 @@
 "use client";
 
-import { FileUp, FileText, Sparkles, X } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { FileText, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { InView } from "@/components/fx/in-view";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Notice, Spinner } from "@/components/ui/feedback";
-import { Segmented } from "@/components/ui/select";
+import { step } from "@/components/ui/mark";
+import { INPUT } from "@/components/ui/select";
+import { Field } from "@/components/ui/sheet";
 import { errorMessage } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { useUploadResume } from "@/lib/mutations";
@@ -31,7 +32,10 @@ export function UploadForm() {
   const choose = (f: File | undefined) => {
     setLocalError(null);
     if (!f) return;
+    if (!/\.(pdf|docx|txt)$/i.test(f.name))
+      return setLocalError("That file type is not supported. Use a PDF, DOCX or TXT file.");
     if (f.size > MAX_BYTES) return setLocalError("That file is over 2 MB.");
+    setMode("file");
     setFile(f);
   };
 
@@ -58,132 +62,144 @@ export function UploadForm() {
 
   const error = localError ?? (upload.error ? errorMessage(upload.error) : null);
 
-  return (
-    <Card className="p-2! sm:p-2!">
-      <form onSubmit={submit} className="space-y-3 p-3 sm:p-4">
-        <Segmented<Mode>
-          label="How to add your resume"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "file", label: "Upload a file" },
-            { value: "text", label: "Paste text" },
-          ]}
-        />
+  const submitButton = (
+    <Button type="submit" disabled={!ready || busy}>
+      {busy && <Spinner />}
+      {busy ? "Uploading" : "Read my resume"}
+    </Button>
+  );
 
-        <AnimatePresence mode="wait" initial={false}>
-          {mode === "file" ? (
-            <m.div
-              key="file"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-            >
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={onDrop}
-                onClick={() => input.current?.click()}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}
-                role="button"
-                tabIndex={0}
-                aria-label="Choose a resume file"
-                className={cx(
-                  "group relative flex min-h-52 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed px-6 py-10 text-center transition-all duration-300",
-                  dragging
-                    ? "scale-[1.01] border-brand bg-brand/[0.07]"
-                    : "border-line-strong bg-wash hover:border-subtle hover:bg-wash",
-                )}
-              >
-                <input
-                  ref={input}
-                  type="file"
-                  accept={ACCEPT}
-                  className="sr-only"
-                  onChange={(e) => choose(e.target.files?.[0])}
-                />
-                {file ? (
-                  <div className="relative flex items-center gap-3 rounded-xl border border-line-strong bg-elevated px-4 py-3 text-left">
-                    <span className="flex size-10 items-center justify-center rounded-lg bg-brand/15 text-brand">
-                      <FileText className="size-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="max-w-56 truncate text-sm font-medium">{file.name}</p>
-                      <p className="text-xs text-subtle">
-                        {(file.size / 1024).toFixed(0)} KB · ready
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Remove file"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFile(null);
-                      }}
-                      className="ml-2 rounded-md p-1 text-subtle hover:bg-track hover:text-fg"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="relative">
-                    <span className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-line-strong bg-elevated transition-transform duration-500 ease-out-expo group-hover:-translate-y-1">
-                      <FileUp className="size-5 text-brand" />
-                    </span>
-                    <p className="mt-4 font-medium">Drop your resume here, or click to choose</p>
-                    <p className="mt-1 text-sm text-subtle">PDF, DOCX or TXT, up to 2 MB</p>
-                  </div>
-                )}
-              </div>
-            </m.div>
-          ) : (
-            <m.div
-              key="text"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-            >
+  return (
+    <section>
+      <Field className="px-4 pt-5 sm:px-12 sm:pt-10">
+        <form
+          onSubmit={submit}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={onDrop}
+          className={cx(
+            "sheet-shadow rounded-t-sm bg-raised px-5 pt-8 pb-10 outline-2 -outline-offset-8 transition-[outline-color] sm:px-12 sm:pt-14 sm:pb-12",
+            dragging ? "outline-fg outline-dashed" : "outline-transparent",
+          )}
+        >
+          <input
+            ref={input}
+            type="file"
+            accept={ACCEPT}
+            aria-label="Resume file"
+            tabIndex={-1}
+            className="sr-only"
+            onChange={(e) => {
+              choose(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {mode === "text" ? (
+            <div className="now-rise">
+              <label htmlFor="resume-text" className="text-2xl leading-tight font-semibold">
+                Paste your resume
+              </label>
               <textarea
+                id="resume-text"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 rows={9}
-                aria-label="Resume text"
-                placeholder="Paste the text of your resume…"
-                className="min-h-52 w-full resize-y rounded-xl border border-line-strong bg-wash p-4 text-sm leading-relaxed outline-none placeholder:text-subtle focus:border-brand/60 focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand)_15%,transparent)]"
+                className={cx(INPUT, "mt-4 min-h-52 resize-y p-4 font-doc text-lg leading-normal")}
               />
-              <div className="mt-1.5 flex items-center gap-3">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-track">
-                  <div
-                    className="h-full rounded-full bg-linear-to-r from-brand to-brand-2 transition-[width] duration-300"
-                    style={{ width: `${Math.min(100, (length / MIN_TEXT) * 100)}%` }}
-                  />
-                </div>
-                <p className="text-xs text-subtle tabular-nums">
-                  {length < MIN_TEXT ? `${length} / ${MIN_TEXT}` : `${length} characters`}
-                </p>
+              <p className="mt-2 text-[15px] text-subtle tabular-nums">
+                {length < MIN_TEXT
+                  ? `${length} of at least ${MIN_TEXT} characters`
+                  : `${length} characters`}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                {submitButton}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => setMode("file")}
+                >
+                  Use a file instead
+                </Button>
               </div>
-            </m.div>
+            </div>
+          ) : file ? (
+            <div className="now-rise" key={file.name}>
+              <h2 className="text-2xl leading-tight">Ready to read</h2>
+              <div className="mt-4 flex items-center gap-3 border-y border-line py-3">
+                <FileText
+                  className="size-[18px] shrink-0 text-subtle"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{file.name}</span>
+                  <span className="block text-[15px] text-subtle">
+                    {Math.max(1, Math.round(file.size / 1024))} KB
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  aria-label="Remove file"
+                  disabled={busy}
+                  onClick={() => setFile(null)}
+                  className="flex size-11 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-elevated hover:text-fg"
+                >
+                  <X className="size-[18px]" strokeWidth={1.75} />
+                </button>
+              </div>
+              <div className="mt-6">{submitButton}</div>
+            </div>
+          ) : (
+            <>
+              <h2 className="text-2xl leading-tight">Drop your resume here</h2>
+              <p className="mt-2 text-muted">PDF, DOCX or TXT, up to 2 MB</p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Button type="button" onClick={() => input.current?.click()}>
+                  Choose a file
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => setMode("text")}>
+                  Paste text instead
+                </Button>
+              </div>
+              <InView aria-hidden className="mt-12 grid gap-3.5">
+                {SKETCH.map(([width, mark, start], i) => (
+                  <span
+                    key={width}
+                    className="block h-2 rounded-xs bg-elevated"
+                    style={{ width: `${width}%` }}
+                  >
+                    <span
+                      className="in-grow block h-full rounded-xs bg-mark"
+                      style={{ ...step(i * 3), width: `${mark}%`, marginLeft: `${start}%` }}
+                    />
+                  </span>
+                ))}
+              </InView>
+            </>
           )}
-        </AnimatePresence>
-
-        {error && <Notice tone="bad">{error}</Notice>}
-
-        <div className="flex flex-col-reverse gap-4 pt-1 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-sm text-xs leading-relaxed text-subtle">
-            Emails, phone numbers and links are removed before anything is stored or sent to an AI
-            model. Resumes are deleted after 30 days.
-          </p>
-          <Button type="submit" variant="brand" size="lg" disabled={!ready || busy}>
-            {busy ? <Spinner /> : <Sparkles />}
-            {busy ? "Uploading" : "Analyse resume"}
-          </Button>
-        </div>
-      </form>
-    </Card>
+          {error && (
+            <Notice tone="bad" className="mt-6">
+              {error}
+            </Notice>
+          )}
+        </form>
+      </Field>
+      <p className="mt-4 text-[15px] text-subtle">
+        Emails, phone numbers and links are removed before anything is stored or sent to an AI
+        model. Resumes are deleted after 30 days.
+      </p>
+    </section>
   );
 }
+
+const SKETCH = [
+  [92, 34, 22],
+  [78, 26, 0],
+  [86, 40, 38],
+] as const;

@@ -13,8 +13,8 @@ export async function currentTheme() {
   return parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 }
 
-export function Page({ children, width = "max-w-6xl" }: { children: ReactNode; width?: string }) {
-  return (
-    <main className={`mx-auto w-full flex-1 px-5 py-10 sm:px-8 sm:py-14 ${width}`}>{children}</main>
-  );
+export const WIDTH = "mx-auto w-full max-w-[76rem] px-5 sm:px-8";
+
+export function Page({ children }: { children: ReactNode }) {
+  return <main className={`${WIDTH} flex-1 pt-6 pb-24`}>{children}</main>;
 }

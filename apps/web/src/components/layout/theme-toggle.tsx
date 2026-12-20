@@ -29,7 +29,7 @@ export function ThemeToggle({ initial, className }: { initial: Theme; className?
       role="radiogroup"
       aria-label="Theme"
       className={cx(
-        "inline-flex items-center gap-0.5 rounded-full border border-line bg-wash p-0.5",
+        "inline-flex items-center gap-0.5 rounded-lg border border-line p-0.5",
         className,
       )}
     >
@@ -46,13 +46,11 @@ export function ThemeToggle({ initial, className }: { initial: Theme; className?
             setTheme(value);
           }}
           className={cx(
-            "flex size-7 items-center justify-center rounded-full transition-colors [&>svg]:size-3.5",
-            theme === value
-              ? "bg-raised text-fg shadow-(--shadow-card) ring-1 ring-line"
-              : "text-subtle hover:text-fg",
+            "flex size-9 items-center justify-center rounded-md transition-colors [&>svg]:size-4",
+            theme === value ? "bg-elevated text-fg" : "text-subtle hover:text-fg",
           )}
         >
-          <Icon aria-hidden />
+          <Icon aria-hidden strokeWidth={1.75} />
         </button>
       ))}
     </div>

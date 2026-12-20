@@ -8,19 +8,21 @@ export function AnimatedNumber({
   value,
   suffix = "",
   className,
-  duration = 1100,
+  duration = 900,
+  digits = 0,
 }: {
   value: number;
   suffix?: string;
   className?: string;
   duration?: number;
+  digits?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const render = (v: number) => (el.textContent = `${Math.round(v)}${suffix}`);
+    const render = (v: number) => (el.textContent = `${v.toFixed(digits)}${suffix}`);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return void render(value);
     let frame = 0;
     const run = () => {
@@ -42,11 +44,11 @@ export function AnimatedNumber({
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [value, suffix, duration]);
+  }, [value, suffix, duration, digits]);
 
   return (
     <span ref={ref} className={className}>
-      {`${Math.round(value)}${suffix}`}
+      {`${value.toFixed(digits)}${suffix}`}
     </span>
   );
 }

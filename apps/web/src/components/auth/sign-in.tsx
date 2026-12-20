@@ -1,6 +1,5 @@
 "use client";
 
-import { ShieldCheck } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Me } from "@careerpath/contracts";
@@ -69,8 +68,6 @@ export function SignIn({ siteKey }: { siteKey: string | null }) {
         <span
           aria-disabled
           className={buttonStyles({
-            variant: "primary",
-            size: "lg",
             className: "w-full cursor-not-allowed opacity-50",
           })}
         >
@@ -81,7 +78,7 @@ export function SignIn({ siteKey }: { siteKey: string | null }) {
         <a
           href={`/api/auth/google?next=${encodeURIComponent(next)}${token ? `&cf=${encodeURIComponent(token)}` : ""}`}
           onClick={() => setTimeout(() => setWaking(true), 4_000)}
-          className={buttonStyles({ variant: "primary", size: "lg", className: "w-full" })}
+          className={buttonStyles({ className: "w-full" })}
         >
           <GoogleIcon />
           Continue with Google
@@ -92,14 +89,11 @@ export function SignIn({ siteKey }: { siteKey: string | null }) {
           Waking the server up. After a quiet spell the first sign-in can take up to a minute.
         </Notice>
       )}
-      <div className="flex gap-3 rounded-xl border border-line bg-wash p-3.5 text-xs leading-relaxed text-subtle">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-good" />
-        <p>
-          We use your Google account only to know who you are: your email and name. Your resumes and
-          plans are visible to you alone, and you can delete your account and everything in it at
-          any time.
-        </p>
-      </div>
+      <p className="text-[15px] leading-relaxed text-subtle">
+        We use your Google account only to know who you are: your email and name. Your resumes and
+        plans are visible to you alone, and you can delete your account and everything in it at any
+        time.
+      </p>
     </div>
   );
 }

@@ -1,11 +1,9 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-play);
-  --font-mono: var(--font-geist-mono);
-}
+  --font-sans: var(--font-figtree);
+  --font-doc: var(--font-source-serif);
 
-@theme inline {
   --color-ink: var(--ink);
   --color-raised: var(--raised);
   --color-elevated: var(--elevated);
@@ -14,22 +12,13 @@
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-subtle: var(--subtle);
-  --color-brand: var(--brand);
-  --color-brand-solid: var(--brand-solid);
-  --color-brand-2: var(--brand-2);
-  --color-brand-3: var(--brand-3);
-  --color-accent-fg: var(--accent-fg);
-  --color-wash: var(--wash);
-  --color-wash-strong: var(--wash-strong);
-  --color-inverse: var(--inverse);
-  --color-inverse-fg: var(--inverse-fg);
-  --color-good: var(--good);
-  --color-warn: var(--warn);
+  --color-inverse: var(--fg);
+  --color-inverse-fg: var(--ink);
+  --color-band: var(--band);
+  --color-field: var(--field);
+  --color-on-field: #16191a;
+  --color-mark: var(--mark);
   --color-bad: var(--bad);
-  --color-good-dot: var(--good-dot);
-  --color-warn-dot: var(--warn-dot);
-  --color-bad-dot: var(--bad-dot);
-  --color-track: var(--track);
 }
 
 @custom-variant dark {
@@ -44,84 +33,24 @@
 }
 
 @theme {
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-
-  --animate-shimmer: shimmer 2.4s linear infinite;
-  --animate-flow: flow 1.2s linear infinite;
-  --animate-pulse-ring: pulse-ring 1.8s var(--ease-out-expo) infinite;
-  --animate-fade-up: fade-up 0.7s var(--ease-out-expo) both;
-
-  @keyframes shimmer {
-    from {
-      background-position: 200% 0;
-    }
-    to {
-      background-position: -200% 0;
-    }
-  }
-  @keyframes flow {
-    to {
-      stroke-dashoffset: -24;
-    }
-  }
-  @keyframes pulse-ring {
-    0% {
-      box-shadow: 0 0 0 0 rgb(139 124 255 / 0.55);
-    }
-    100% {
-      box-shadow: 0 0 0 10px rgb(139 124 255 / 0);
-    }
-  }
-  @keyframes fade-up {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-      filter: blur(6px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-      filter: none;
-    }
-  }
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
   color-scheme: light dark;
-}
-
-:root,
-.scheme-flip {
-  --ink: light-dark(#fcfcfb, #000000);
-  --raised: light-dark(#ffffff, #0a0a0b);
-  --elevated: light-dark(#f4f4f2, #121214);
-  --line: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08));
-  --line-strong: light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.15));
-  --fg: light-dark(#1a1a1a, #fafafa);
-  --muted: light-dark(#52525b, #a1a1aa);
-  --subtle: light-dark(#6b6b73, #8a8a93);
-  --brand: light-dark(#5b4fe0, #8b7cff);
-  --brand-solid: light-dark(#4f46e5, #6355f0);
-  --brand-2: light-dark(#0b84b3, #5ad1ff);
-  --brand-3: light-dark(#c93a85, #f472b6);
-  --accent-fg: light-dark(#4338ca, #c4b5fd);
-  --wash: light-dark(rgb(0 0 0 / 0.025), rgb(255 255 255 / 0.03));
-  --wash-strong: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.07));
-  --inverse: light-dark(#1a1a1a, #fafafa);
-  --inverse-fg: light-dark(#ffffff, #000000);
-  --good: light-dark(#047857, #6ee7b7);
-  --warn: light-dark(#b45309, #fcd34d);
-  --bad: light-dark(#be123c, #fda4af);
-  --good-dot: light-dark(#10b981, #34d399);
-  --warn-dot: light-dark(#f59e0b, #fbbf24);
-  --bad-dot: light-dark(#f43f5e, #fb7185);
-  --track: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1));
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -16px rgb(0 0 0 / 0.12);
-  --grain: 0.22;
-  --grain-blend: multiply;
-  --dot: rgb(0 0 0 / 0.09);
-  --glow-1: rgb(99 85 240 / 0.16);
-  --glow-2: rgb(14 165 233 / 0.12);
+  --ink: light-dark(#f4f5f4, #121415);
+  --raised: light-dark(#ffffff, #1b1e1f);
+  --elevated: light-dark(#e9ebea, #282c2d);
+  --line: light-dark(rgb(22 25 26 / 0.13), rgb(236 238 237 / 0.13));
+  --line-strong: light-dark(rgb(22 25 26 / 0.24), rgb(236 238 237 / 0.24));
+  --fg: light-dark(#16191a, #eceeed);
+  --muted: light-dark(#485052, #b0b7b7);
+  --subtle: light-dark(#626a6c, #939b9b);
+  --band: light-dark(#16191a, #1b1e1f);
+  --field: light-dark(#ffdd3c, #e8c62c);
+  --mark: light-dark(#ffe45e, #edcb35);
+  --mark-half: light-dark(#fff1a6, rgb(237 203 53 / 0.3));
+  --bad: light-dark(#b3261e, #ffb4ab);
 }
 
 :root.light {
@@ -130,23 +59,6 @@
 
 :root.dark {
   color-scheme: dark;
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset;
-  --grain: 0.09;
-  --grain-blend: screen;
-  --dot: rgb(255 255 255 / 0.08);
-  --glow-1: rgb(139 124 255 / 0.22);
-  --glow-2: rgb(90 209 255 / 0.12);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset;
-    --grain: 0.09;
-    --grain-blend: screen;
-    --dot: rgb(255 255 255 / 0.08);
-    --glow-1: rgb(139 124 255 / 0.22);
-    --glow-2: rgb(90 209 255 / 0.12);
-  }
 }
 
 html {
@@ -158,150 +70,140 @@ body {
   color: var(--fg);
   font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
-}
-
-::-webkit-scrollbar-track {
-  background: var(--ink);
-}
-
-::-webkit-scrollbar-thumb {
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--brand), var(--brand-2));
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  border-width: 2px;
-}
-
-::-webkit-scrollbar-corner {
-  background: var(--ink);
-}
-
-@supports (-moz-appearance: none) {
-  html {
-    scrollbar-color: var(--brand) var(--ink);
-    scrollbar-width: thin;
-  }
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--brand) 25%, transparent);
-  color: var(--fg);
+  background: var(--mark);
+  color: #16191a;
 }
 
 @layer base {
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--fg);
     outline-offset: 2px;
   }
 }
 
-@utility text-shimmer {
-  background-image: linear-gradient(
-    90deg,
-    var(--color-subtle) 0%,
-    var(--color-subtle) 40%,
-    var(--color-fg) 50%,
-    var(--color-subtle) 60%,
-    var(--color-subtle) 100%
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: var(--animate-shimmer);
+@utility marked {
+  margin-inline: -0.1em;
+  padding: 0.06em 0.2em;
+  border-radius: 3px 7px 4px 6px;
+  background: linear-gradient(var(--mark), var(--mark)) 0 0 / 100% 100% no-repeat;
+  color: #16191a;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
-@utility skeleton {
-  background-image: linear-gradient(
-    90deg,
-    var(--color-wash) 0%,
-    var(--color-wash-strong) 50%,
-    var(--color-wash) 100%
-  );
-  background-size: 200% 100%;
-  animation: var(--animate-shimmer);
+@utility marked-half {
+  margin-inline: -0.1em;
+  padding-inline: 0.2em;
+  background: linear-gradient(transparent 52%, var(--mark-half) 52%) 0 0 / 100% 100% no-repeat;
 }
 
-@utility grain {
-  isolation: isolate;
-  &::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: var(--grain);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    mix-blend-mode: var(--grain-blend);
-  }
+@utility marked-none {
+  padding-bottom: 1px;
+  border-bottom: 2px dashed var(--subtle);
 }
 
-@utility bg-dots {
-  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
-  background-size: 22px 22px;
+@utility sheet-shadow {
+  box-shadow: 0 12px 32px rgb(40 32 0 / 0.16);
 }
 
-@utility bg-grid-lines {
-  background-image:
-    linear-gradient(to right, var(--dot) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--dot) 1px, transparent 1px);
-  background-size: 64px 64px;
-}
-
-@utility fade-mask {
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 75%);
-}
-
-@utility fade-mask-y {
-  mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 85%, transparent);
-}
-
-@utility marquee {
-  animation: marquee var(--marquee-duration, 40s) linear infinite;
-}
-
-@utility float {
-  animation: float 7s ease-in-out infinite;
-}
-
-@keyframes float {
-  50% {
-    transform: translateY(-10px);
-  }
-}
-
-@utility wall-col {
-  animation: wall-up var(--wall-duration, 60s) linear infinite;
-}
-
-@keyframes wall-up {
-  to {
-    transform: translateY(-50%);
-  }
-}
-
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@utility hairline-grid {
+@utility stack {
   display: grid;
-  gap: 1px;
-  background: var(--color-line);
-  border: 1px solid var(--color-line);
   & > * {
-    background: var(--color-ink);
+    grid-area: 1 / 1;
+    min-width: 0;
+    transition:
+      opacity 350ms var(--ease-out-expo),
+      visibility 350ms;
+  }
+  & > [data-on="false"] {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+@keyframes sweep {
+  from {
+    background-size: 0 100%;
+    color: inherit;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-seen="wait"] :is(.in-sweep, .in-rise, .in-grow, .in-drop) {
+    opacity: 0;
+  }
+
+  [data-seen="in"] .in-sweep,
+  [data-on="true"] .on-sweep {
+    animation: sweep 600ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 140ms + 250ms);
+  }
+
+  .now-rise,
+  [data-seen="in"] .in-rise,
+  [data-on="true"] .on-rise {
+    animation: rise 500ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+
+  [data-on="true"] .on-note {
+    animation: rise 400ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 140ms + 600ms);
+  }
+
+  .now-grow,
+  [data-seen="in"] .in-grow {
+    transform-origin: left;
+    animation: grow-x 800ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 90ms + 150ms);
+  }
+
+  [data-seen="in"] .in-drop {
+    transform-origin: top;
+    animation: grow-y 500ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 90ms + 150ms);
+  }
+
+  .scan {
+    animation: scan 1.4s ease-in-out infinite;
   }
 }
 

@@ -49,9 +49,10 @@ test("a signed-out visitor sees the landing page at / without CSP errors", async
     "href",
     "/signin",
   );
-  await page.getByRole("button", { name: "Next example" }).click();
-  await expect(page.getByRole("button", { name: "Example 2" })).toHaveAttribute(
-    "aria-current",
+  const examples = page.getByRole("group", { name: "Example resumes" });
+  await examples.getByRole("button", { name: "Frontend" }).click();
+  await expect(examples.getByRole("button", { name: "Frontend" })).toHaveAttribute(
+    "aria-pressed",
     "true",
   );
   expect(problems).toEqual([]);
@@ -75,17 +76,17 @@ test("the theme follows the system and a choice is kept across reloads", async (
   const page = await context.newPage();
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.goto("/");
-  expect(await background()).toBe("rgb(0, 0, 0)");
+  expect(await background()).toBe("rgb(18, 20, 21)");
   await page.getByRole("radio", { name: "Light theme" }).first().click();
-  expect(await background()).toBe("rgb(252, 252, 251)");
+  expect(await background()).toBe("rgb(244, 245, 244)");
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
-  expect(await background()).toBe("rgb(252, 252, 251)");
+  expect(await background()).toBe("rgb(244, 245, 244)");
   const cookie = (await context.cookies()).find((c) => c.name === "cp_theme");
   expect(cookie?.value).toBe("light");
   await page.getByRole("radio", { name: "System theme" }).first().click();
   await page.reload();
-  expect(await background()).toBe("rgb(0, 0, 0)");
+  expect(await background()).toBe("rgb(18, 20, 21)");
   await context.close();
 });
 
@@ -126,17 +127,15 @@ test.describe("without JavaScript", () => {
 
   test("the landing page is readable", async ({ page }) => {
     await page.goto("/");
-    const heading = page.locator("h1[data-reveal]");
+    const heading = page.locator("h1");
     await expect(heading).toBeVisible();
     await expect(heading).toHaveCSS("opacity", "1");
   });
 
   test("the sign-in page is readable", async ({ page }) => {
     await page.goto("/signin");
-    const heading = page.locator("h1[data-reveal]");
+    const heading = page.locator("h1");
     await expect(heading).toBeVisible();
     await expect(heading).toHaveCSS("opacity", "1");
-    for (const word of await page.locator("h1 [data-reveal]").all())
-      await expect(word).toHaveCSS("opacity", "1");
   });
 });

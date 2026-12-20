@@ -6,12 +6,8 @@ export const metadata: Metadata = { title: "Status · CareerPath" };
 
 export default function StatusPage() {
   return (
-    <Page width="max-w-3xl">
-      <h1 className="animate-fade-up text-3xl font-semibold tracking-tight">System status</h1>
-      <p className="mt-2 animate-fade-up text-sm text-muted [animation-delay:0.1s]">
-        Live health of the API and the services it depends on.
-      </p>
-      <div className="mt-8 animate-fade-up [animation-delay:0.2s]">
+    <Page>
+      <div className="max-w-3xl pt-4 sm:pt-10">
         <SystemStatus />
       </div>
     </Page>

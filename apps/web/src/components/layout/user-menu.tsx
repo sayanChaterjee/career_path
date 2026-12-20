@@ -9,19 +9,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSignOut } from "@/lib/mutations";
 import { queries } from "@/lib/queries";
 
-export function Avatar({ name, size = "size-8" }: { name: string; size?: string }) {
+export function Avatar({ name, size = "size-10" }: { name: string; size?: string }) {
   const initial = name.trim()[0]?.toUpperCase() ?? "?";
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full p-px ${size}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-elevated text-sm font-semibold ${size}`}
     >
-      <span
-        aria-hidden
-        className="absolute inset-0 rounded-full bg-linear-to-br from-brand via-brand-2 to-brand-3 opacity-80"
-      />
-      <span className="relative flex size-full items-center justify-center overflow-hidden rounded-full bg-elevated text-xs font-semibold">
-        {initial}
-      </span>
+      {initial}
     </span>
   );
 }
@@ -63,7 +57,7 @@ export function UserMenu() {
           aria-expanded={open}
           aria-label="Account menu"
           onClick={() => setOpen(!open)}
-          className="rounded-full transition-transform active:scale-95"
+          className="flex size-11 items-center justify-center rounded-full transition-transform active:scale-95"
         >
           <Avatar name={name} />
         </button>
@@ -71,19 +65,19 @@ export function UserMenu() {
           {open && (
             <m.div
               role="menu"
-              initial={{ opacity: 0, y: -6, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.97 }}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute top-11 right-0 z-50 w-64 origin-top-right overflow-hidden rounded-2xl border border-line-strong bg-raised p-1.5 shadow-[0_24px_60px_-16px_rgb(0_0_0/0.35)]"
+              className="absolute top-12 right-0 z-50 w-64 overflow-hidden rounded-xl border border-line bg-raised p-1.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
             >
               <div className="px-3 py-2.5">
-                <p className="truncate text-sm font-medium">{user.name ?? "Signed in"}</p>
-                <p className="truncate text-xs text-subtle">{user.email}</p>
+                <p className="truncate text-base font-medium">{user.name ?? "Signed in"}</p>
+                <p className="truncate text-[15px] text-subtle">{user.email}</p>
               </div>
               <div className="my-1 h-px bg-line" />
               <MenuLink href="/dashboard" icon={<LayoutDashboard />}>
-                Dashboard
+                Resumes
               </MenuLink>
               <MenuLink href="/" icon={<House />}>
                 Home page
@@ -101,7 +95,7 @@ export function UserMenu() {
                 role="menuitem"
                 disabled={signOut.isPending}
                 onClick={() => signOut.mutate()}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-wash-strong hover:text-fg [&>svg]:size-4"
+                className="flex w-full items-center min-h-11 gap-2.5 rounded-lg px-3 text-[15px] text-muted transition-colors hover:bg-elevated hover:text-fg [&>svg]:size-[18px] [&>svg]:stroke-[1.75]"
               >
                 <LogOut /> {signOut.isPending ? "Signing out…" : "Sign out"}
               </button>
@@ -126,7 +120,7 @@ function MenuLink({
     <Link
       href={href}
       role="menuitem"
-      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-wash-strong hover:text-fg [&>svg]:size-4"
+      className="flex items-center min-h-11 gap-2.5 rounded-lg px-3 text-[15px] text-muted transition-colors hover:bg-elevated hover:text-fg [&>svg]:size-[18px] [&>svg]:stroke-[1.75]"
     >
       {icon}
       {children}
