@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Plan, PlanBody, PlanList } from "@careerpath/contracts";
 import { Button } from "@/components/ui/button";
 import { Notice, Skeleton, Spinner } from "@/components/ui/feedback";
-import { ScanBar, step } from "@/components/ui/mark";
+import { step } from "@/components/ui/mark";
 import { INPUT, Select } from "@/components/ui/select";
+import { Working } from "@/components/ui/working";
 import { errorMessage } from "@/lib/api";
 import { cx } from "@/lib/cx";
 import { seniorityText } from "@/lib/format";
@@ -21,10 +22,22 @@ const WEEKS = [4, 6, 8, 12, 16, 26];
 const HOURS = [3, 5, 8, 10, 15, 20];
 const finished = (p: Plan) => p.status === "succeeded" || p.status === "failed";
 
+const STEP_TEXT: Record<string, string> = {
+  starting: "Reading your profile",
+  "reading profile": "Reading your profile",
+  "finding paths": "Looking up routes to the role",
+  "writing the plan": "Writing the weeks",
+  "fixing the plan": "Fixing what the checks found",
+  "validating the plan": "Checking every skill and hour",
+  "trying a simpler plan": "Trying a simpler plan",
+  "building the plan": "Building a plan by rules",
+};
+
 function stepText(step: string | null, status: Plan["status"]) {
   if (status === "queued") return "Waiting for the planner";
-  if (!step || step === "starting") return "Reading your profile";
-  return step[0]!.toUpperCase() + step.slice(1);
+  const key = step ?? "starting";
+  const text = STEP_TEXT[key] ?? key.replace(/-/g, " ");
+  return text[0]!.toUpperCase() + text.slice(1);
 }
 
 function Weeks({ body }: { body: PlanBody }) {
@@ -51,17 +64,6 @@ function Weeks({ body }: { body: PlanBody }) {
   );
 }
 
-function Thinking({ text }: { text: string }) {
-  return (
-    <div role="status" className="py-2">
-      <p key={text} className="now-rise font-medium">
-        {text}
-      </p>
-      <ScanBar className="mt-2 w-40" />
-    </div>
-  );
-}
-
 function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string }) {
   const { data, error } = useLiveQuery({
     ...queries.plan(resumeId, planId),
@@ -70,8 +72,22 @@ function PlanMessage({ resumeId, planId }: { resumeId: string; planId: string })
   });
 
   if (error && !data) return <Notice tone="bad">{errorMessage(error)}</Notice>;
-  if (!data || !finished(data))
-    return <Thinking text={stepText(data?.step ?? null, data?.status ?? "queued")} />;
+  if (!data)
+    return (
+      <div role="status" aria-label="Loading" className="space-y-4">
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-4 w-3/5" />
+      </div>
+    );
+  if (!finished(data))
+    return (
+      <Working
+        title="AI is working on your plan"
+        detail="A language model plans from your gap and routes, and code checks every skill it picks."
+        current={stepText(data.step, data.status)}
+        since={data.createdAt}
+      />
+    );
   if (data.status === "failed")
     return <Notice tone="bad">The planner failed: {data.error?.message ?? "unknown error"}</Notice>;
 
@@ -270,9 +286,9 @@ export function PlanChat({
         {showForm && (
           <div className="now-rise space-y-6">
             <p className="text-muted">
-              A planner reads your gap and the routes to {targetTitle}, then writes a week-by-week
-              plan. A checker rejects any skill that is not in your gap or that you already have,
-              and makes sure each skill gets enough hours.
+              An AI planner reads your gap and the routes to {targetTitle}, then writes a
+              week-by-week plan. A checker rejects any skill that is not in your gap or that you
+              already have, and makes sure each skill gets enough hours.
             </p>
             <BudgetForm
               busy={start.isPending}

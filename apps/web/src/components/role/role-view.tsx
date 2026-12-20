@@ -3,7 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "next/navigation";
 import { BackLink, Loading, Notice } from "@/components/ui/feedback";
+import { step } from "@/components/ui/mark";
 import { AnimatedNumber } from "@/components/ui/number";
+import { WorkingTitle } from "@/components/ui/working";
 import { errorMessage } from "@/lib/api";
 import { FAMILY } from "@/lib/format";
 import { queries } from "@/lib/queries";
@@ -16,6 +18,7 @@ export function RoleView() {
   const from = useSearchParams().get("from");
   const gap = useQuery(queries.gap(id, slug));
   const paths = useQuery(queries.paths(id, slug, from));
+  const title = useQuery(queries.roles()).data?.items.find((r) => r.slug === slug)?.title;
   const back = `/resumes/${id}${from ? `?from=${from}` : ""}`;
 
   if (gap.error)
@@ -27,7 +30,22 @@ export function RoleView() {
         </Notice>
       </>
     );
-  if (!gap.data) return <Loading className="mt-6" lines={6} />;
+  if (!gap.data)
+    return (
+      <>
+        <BackLink href={back}>Your profile</BackLink>
+        <div className="now-rise mt-4" style={step(5)}>
+          <p role="status" className="text-2xl font-medium">
+            <WorkingTitle>{`Comparing your skills with ${title ?? "this role"}`}</WorkingTitle>
+          </p>
+          <p className="mt-2 text-muted">
+            Looked up in the skills database, with no AI model. If the server was asleep, this can
+            take a minute.
+          </p>
+        </div>
+        <Loading className="mt-8" lines={6} />
+      </>
+    );
 
   const { role, readiness } = gap.data;
   return (

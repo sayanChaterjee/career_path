@@ -81,3 +81,53 @@ test("the role page explains the route it suggests, move by move", async ({ page
   await expect(why).toContainText("Both roles fall under the same O*NET occupation.");
   await expect(why).toContainText("ESCO files one occupation under the other.");
 });
+
+test("while the AI plans, the panel shows each step as it happens", async ({ page, context }) => {
+  const planId = "44444444-4444-4444-8444-444444444444";
+  const at = new Date().toISOString();
+  const summary = { id: planId, parentId: null, message: null, target: architect.slug };
+  let step = "writing the plan";
+  const plan = () => ({
+    ...summary,
+    resumeId: id,
+    status: "running",
+    step,
+    mode: "agent",
+    degraded: false,
+    upgradeAt: null,
+    from: null,
+    weeks: 8,
+    hoursPerWeek: 8,
+    seniority: null,
+    plan: null,
+    issues: [],
+    usage: null,
+    error: null,
+    createdAt: at,
+    completedAt: null,
+  });
+  await context.addCookies([{ name: "cp_session", value: "e2e", url: "http://localhost:3100" }]);
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/api/, "");
+    const body =
+      path === `/resumes/${id}/plans/${planId}`
+        ? plan()
+        : path === `/resumes/${id}/plans`
+          ? { items: [{ ...summary, status: "running", mode: "agent", createdAt: at }] }
+          : api[path];
+    return body
+      ? route.fulfill({ json: body })
+      : route.fulfill({ status: 404, json: { error: { code: "not_found", message: "x" } } });
+  });
+
+  await page.goto(`/resumes/${id}/roles/software-architect`);
+  await expect(page.getByText("AI is working on your plan", { exact: true })).toBeVisible();
+  const steps = page.locator("ol").filter({ hasText: "Writing the weeks" }).getByRole("listitem", {
+    includeHidden: true,
+  });
+  await expect(steps).toHaveText(["Writing the weeks"]);
+  step = "validating the plan";
+  await expect(steps).toHaveText(["Writing the weeks", "Checking every skill and hour"], {
+    timeout: 15_000,
+  });
+});

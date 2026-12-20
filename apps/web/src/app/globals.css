@@ -107,6 +107,14 @@ body {
   background: linear-gradient(transparent 52%, var(--mark-half) 52%) 0 0 / 100% 100% no-repeat;
 }
 
+@utility reading {
+  margin-inline: -0.2em;
+  padding-inline: 0.2em;
+  background: linear-gradient(var(--mark-half), var(--mark-half)) 0 0 / 100% 100% no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 @utility marked-none {
   padding-bottom: 1px;
   border-bottom: 2px dashed var(--subtle);
@@ -157,6 +165,26 @@ body {
   }
 }
 
+@keyframes read {
+  0% {
+    background-position: 0 0;
+    background-size: 0 100%;
+  }
+  45%,
+  55% {
+    background-position: 0 0;
+    background-size: 100% 100%;
+  }
+  56% {
+    background-position: 100% 0;
+    background-size: 100% 100%;
+  }
+  100% {
+    background-position: 100% 0;
+    background-size: 0 100%;
+  }
+}
+
 @keyframes scan {
   from {
     transform: translateX(-100%);
@@ -200,6 +228,10 @@ body {
     transform-origin: top;
     animation: grow-y 500ms var(--ease-out-expo) both;
     animation-delay: calc(var(--i, 0) * 90ms + 150ms);
+  }
+
+  .reading {
+    animation: read 2.6s ease-in-out infinite;
   }
 
   .scan {

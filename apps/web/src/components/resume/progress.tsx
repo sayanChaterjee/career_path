@@ -1,6 +1,7 @@
 import type { ResumeStatus } from "@careerpath/contracts";
 import { ScanBar } from "@/components/ui/mark";
 import { Field } from "@/components/ui/sheet";
+import { WorkingTitle } from "@/components/ui/working";
 import { cx } from "@/lib/cx";
 
 const STEPS: { status: ResumeStatus; label: string; detail: string }[] = [
@@ -12,8 +13,8 @@ const STEPS: { status: ResumeStatus; label: string; detail: string }[] = [
   { status: "parsing", label: "Reading the file", detail: "Text, sections and dates" },
   {
     status: "extracting",
-    label: "Finding skills and jobs",
-    detail: "Each skill with the line that shows it",
+    label: "AI is finding your skills and jobs",
+    detail: "A language model reads the text, and every skill must quote a line",
   },
   {
     status: "matching",
@@ -52,7 +53,13 @@ export function Progress({ status }: { status: ResumeStatus }) {
               className="flex items-center justify-between gap-6 border-t border-line py-3.5"
             >
               <span className={cx("transition-colors", i > at && "text-subtle")}>
-                <span className="block font-medium">{s.label}</span>
+                <span className="block font-medium">
+                  {i === at && s.status === "extracting" ? (
+                    <WorkingTitle>{s.label}</WorkingTitle>
+                  ) : (
+                    s.label
+                  )}
+                </span>
                 <span className="block text-[15px] text-subtle">{s.detail}</span>
               </span>
               {i < at && <span className="text-[15px] text-muted">Done</span>}

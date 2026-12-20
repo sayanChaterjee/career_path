@@ -505,6 +505,9 @@ a skill, which was not a realistic plan.
 - Confidence: skill strength is strong at 0.85 or more, medium at 0.6, otherwise weak; clicking a
   skill shows the resume line it came from. When the current role is not confident, the profile
   offers the candidates and the choice is passed as `?from=`.
+- Waiting states say what is running. Plans and the skill-finding step say a language model is at
+  work, with the planner's real steps and the time so far; opening a role says it is a database
+  lookup, because no model is called.
 - Plan chat: a thread of the latest plan and its parents for the target. Budget presets start a
   plan; a message or a suggestion chip sends a revision. Rule-based plans and auto-deferred skills
   are labelled.
