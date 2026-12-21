@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanText,
+  detectName,
   fold,
   locateEvidence,
   mentionsName,
@@ -36,6 +37,20 @@ describe("redactPii", () => {
     );
     expect(text).toBe("Jane | [email] | [phone] | [link] | [link] | [phone]");
     expect(redactions).toBe(5);
+  });
+
+  it("removes the name on the first line wherever it appears, keeping employers", () => {
+    const { text, redactions } = redactPii(
+      "Priya Raman | Backend Engineer\nBackend Engineer, Infosys\nPRIYA RAMAN led the Kafka migration\nRaman effect sensors",
+    );
+    expect(text).toBe(
+      "[name] | Backend Engineer\nBackend Engineer, Infosys\n[name] led the Kafka migration\nRaman effect sensors",
+    );
+    expect(redactions).toBe(2);
+  });
+
+  it("keeps the email that holds the name as an email, not a half-redacted one", () => {
+    expect(redactPii("Jane Doe\njane.doe@mail.com").text).toBe("[name]\n[email]");
   });
 
   it("keeps dates, year ranges and metrics that look numeric", () => {
@@ -79,5 +94,21 @@ describe("mentionsName", () => {
     expect(mentionsName("Built APIs in Go and C++", ["Go"])).toBe(true);
     expect(mentionsName("Built APIs in Go and C++", ["C++"])).toBe(true);
     expect(mentionsName("Good governance", ["Go"])).toBe(false);
+  });
+});
+
+describe("detectName", () => {
+  it("finds a name on the first line, before a separator", () => {
+    expect(detectName("\nAnanya K. Iyer - Data Analyst\nSkills")).toBe("Ananya K. Iyer");
+    expect(detectName("SAYAN DAS\nKolkata")).toBe("SAYAN DAS");
+    expect(detectName("Seán O'Brien • Dublin")).toBe("Seán O'Brien");
+  });
+
+  it("ignores headings, job titles and skill phrases on the first line", () => {
+    expect(detectName("Curriculum Vitae\nJane Doe")).toBeNull();
+    expect(detectName("Senior Software Engineer\n")).toBeNull();
+    expect(detectName("Machine Learning\n")).toBeNull();
+    expect(detectName("Resume\n")).toBeNull();
+    expect(detectName("Built APIs in Go and Python for payments\n")).toBeNull();
   });
 });

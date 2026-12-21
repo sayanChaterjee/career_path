@@ -93,11 +93,12 @@ const llmOutput = {
 };
 
 describe("runPipeline", () => {
-  it("redacts contact details before anything else sees the text", () => {
+  it("redacts the name and contact details before anything else sees the text", () => {
     const prepared = prepareText(resume);
+    expect(prepared.text).not.toContain("Priya Sharma");
     expect(prepared.text).not.toContain("priya@example.com");
     expect(prepared.text).not.toContain("98765");
-    expect(prepared.redactions).toBe(2);
+    expect(prepared.redactions).toBe(3);
   });
 
   it("rejects text too short to be a resume", () => {

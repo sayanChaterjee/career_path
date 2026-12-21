@@ -34,9 +34,47 @@ function looksLikePhone(candidate: string): boolean {
   return true;
 }
 
+const NAME_WORD = /^\p{Lu}[\p{L}'’.-]*$/u;
+const NOT_A_NAME = new Set(
+  (
+    "resume curriculum vitae cv bio biodata profile summary contact objective about experience " +
+    "education skills projects engineer engineering developer development manager analyst " +
+    "designer consultant intern scientist architect administrator admin lead senior junior " +
+    "principal staff head director officer specialist associate executive software data full " +
+    "stack frontend backend devops cloud technical professional machine learning web mobile " +
+    "network security systems product project quality assurance support it"
+  ).split(" "),
+);
+
+export function detectName(text: string): string | null {
+  const first = text.split("\n").find((l) => l.trim() !== "");
+  if (!first) return null;
+  const head = first.split(/\s[-–—|•·]\s|[|•·,:]/)[0]!.trim();
+  const words = head.split(/\s+/);
+  if (words.length < 2 || words.length > 4 || head.length > 40) return null;
+  if (!words.every((w) => NAME_WORD.test(w))) return null;
+  if (words.some((w) => NOT_A_NAME.has(w.toLowerCase().replace(/[.'’-]/g, "")))) return null;
+  return head;
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export function redactPii(text: string): { text: string; redactions: number } {
   let redactions = 0;
-  const out = text
+  const name = detectName(text);
+  const named = name
+    ? text.replace(
+        new RegExp(
+          `(?<![\\p{L}\\p{N}])${name.split(/\s+/).map(escapeRegExp).join("\\s+")}(?![\\p{L}\\p{N}])`,
+          "giu",
+        ),
+        () => {
+          redactions++;
+          return "[name]";
+        },
+      )
+    : text;
+  const out = named
     .replace(EMAIL, () => {
       redactions++;
       return "[email]";
