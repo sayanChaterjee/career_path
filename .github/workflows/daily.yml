@@ -1,0 +1,30 @@
+name: Daily check
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wake the API so start-up maintenance runs, and fail if the site stays down
+        env:
+          READY_URL: https://career-path-eight-eta.vercel.app/api/health/ready
+        run: |
+          for i in $(seq 1 40); do
+            body=$(curl -fsS --max-time 20 "$READY_URL" || true)
+            echo "attempt $i: ${body:-no answer}"
+            if [ "$body" = '{"ready":true}' ]; then
+              echo "ready; retention cleanup starts a minute after a cold start"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "the site did not become ready within about 7 minutes"
+          exit 1

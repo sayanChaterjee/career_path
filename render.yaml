@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: careerpath-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: ROLE
+        value: all
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_QUEUE_URL
+        sync: false
+      - key: REDIS_CACHE_URL
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GOOGLE_GENERATIVE_AI_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LLM_PROVIDERS
+        value: groq,gemini

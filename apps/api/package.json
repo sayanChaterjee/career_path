@@ -16,7 +16,8 @@
     "eval:career": "tsx --env-file-if-exists=../../.env src/scripts/eval-career.ts",
     "eval:plans": "tsx --env-file-if-exists=../../.env src/scripts/eval-plans.ts",
     "load:sessions": "tsx --env-file-if-exists=../../.env src/scripts/load-sessions.ts",
-    "users": "tsx --env-file-if-exists=../../.env src/scripts/users.ts"
+    "users": "tsx --env-file-if-exists=../../.env src/scripts/users.ts",
+    "latency": "tsx --env-file-if-exists=../../.env src/scripts/latency.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.132",
