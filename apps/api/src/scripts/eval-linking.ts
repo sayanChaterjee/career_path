@@ -34,8 +34,8 @@ const PUBLISHED: Record<(typeof SUBSETS)[number], [string, number, number, numbe
   ],
 };
 
-function readRows(dir: string, subset: string): Row[] {
-  const file = join(dir, `${subset}-test.csv`);
+function readRows(dir: string, subset: string, split: string): Row[] {
+  const file = join(dir, `${subset}-${split}.csv`);
   if (!existsSync(file))
     throw new Error(
       `${file} is missing. Download test.csv from https://huggingface.co/datasets/TechWolf/skill-extraction-${subset} (CC BY 4.0) and save it as ${subset}-test.csv.`,
@@ -132,7 +132,9 @@ function merge(...lists: number[][]): number[] {
 
 async function main() {
   const env = loadEnv();
+  const split = process.argv.includes("--validation") ? "validation" : "test";
   const write = process.argv.includes("--write");
+  if (write && split !== "test") throw new Error("--write reports the test split only");
   const raw = dataRawDir(env);
   const dir = join(raw, "techwolf");
   const { db, close } = createDb(env.DATABASE_URL, { max: 2 });
@@ -148,7 +150,7 @@ async function main() {
 
   const spanMethods: [string, Ranker][] = [
     [
-      "CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.6, then vector ≥ 0.82)",
+      `CareerPath matcher as deployed (one answer: alias, then trigram ≥ ${env.TRIGRAM_MATCH_MIN}, then vector ≥ ${env.VECTOR_MATCH_MIN})`,
       async (inputs) => {
         const found = await production(inputs);
         lastTiers = inputs.map((i) => found.get(i)?.tier ?? "none");
@@ -210,7 +212,7 @@ async function main() {
   let single = "";
   let lastTiers: string[] = [];
   for (const subset of SUBSETS) {
-    const rows = readRows(dir, subset);
+    const rows = readRows(dir, subset, split);
     const labels = [...new Set(rows.map((r) => r.label).filter((l) => !NO_LABEL.has(l)))];
     const ids = await goldIds(db, labels);
     const mapped = labels.filter((l) => ids.has(l)).length;
@@ -263,6 +265,13 @@ async function main() {
                 `${t} ${ok} right, ${bad} wrong (${((ok / (ok + bad)) * 100).toFixed(0)}%)`,
             )
             .join("; ");
+          const precision = right / (answered || 1);
+          const recall = right / ranked.length;
+          const f05 =
+            precision + recall > 0 ? (1.25 * precision * recall) / (0.25 * precision + recall) : 0;
+          console.log(
+            `${subset} ${split} single answer: answered ${answered}/${ranked.length}, right ${right}, precision ${(precision * 100).toFixed(1)}%, recall ${(recall * 100).toFixed(1)}%, F0.5 ${(f05 * 100).toFixed(1)}`,
+          );
           single = `The deployed matcher answers for ${answered} of ${ranked.length} spans (${((answered / ranked.length) * 100).toFixed(1)}%), and ${right} of those answers are correct (precision ${((right / (answered || 1)) * 100).toFixed(1)}%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: ${tierText}.`;
         }
       }
@@ -291,6 +300,7 @@ async function main() {
     '- Scoring is by exact taxonomy node. Some answers count as wrong although they mean the same thing, because the CareerPath taxonomy keeps one concept from two sources as two skills (for example ESCO "cyber security" and Wikidata "computer security"). Merging such duplicates is a taxonomy fix, not a matcher fix.',
     "- Span level is an easier task than sentence level, since the span is given. Compare span-level rows with each other, and the published rows with the sentence-level rows, which are closer to the published setting.",
     "- These test sets are for measurement only. Any change to thresholds or tiers must be chosen on the validation files (`*-validation.csv`), never on these.",
+    `- The trigram threshold was raised from 0.6 to 0.8 on 2026-12-21. It was chosen on the validation files by F0.5 of single answers (precision counted twice), comparing 0.6, 0.7, 0.75, 0.8, a limit of one to three words per mention, and no trigram tier; 0.8 was best, by one or two spans over 0.75 and over no trigram tier. On these test files it took the deployed matcher's precision from 51.5% to 60.7% (TECH) and from 56.5% to 65.6% (HOUSE), while recall went from 27.2% to 26.6% and from 18.8% to 16.9%. On the 8 resumes, with identical cached LLM output, hybrid precision went from 91.7% to 92.3% and recall stayed at 94.3%.`,
     "",
   );
   const text = lines.join("\n");

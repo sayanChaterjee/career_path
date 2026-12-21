@@ -1,5 +1,7 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { wrapLanguageModel, type LanguageModelMiddleware } from "ai";
 import { sql } from "drizzle-orm";
 import { createDb, type Database } from "@careerpath/db";
 import { embedTexts } from "@careerpath/data/embed";
@@ -218,6 +220,35 @@ function summarize(results: CaseResult[]) {
   };
 }
 
+function llmCache(dir: string, model: string): LanguageModelMiddleware {
+  mkdirSync(dir, { recursive: true });
+  return {
+    specificationVersion: "v4",
+    wrapGenerate: async ({ doGenerate, params }) => {
+      const key = createHash("sha256")
+        .update(
+          JSON.stringify([
+            model,
+            params.prompt,
+            params.responseFormat ?? null,
+            params.temperature ?? null,
+          ]),
+        )
+        .digest("hex");
+      const file = join(dir, `${key}.json`);
+      if (existsSync(file)) {
+        const cached = JSON.parse(readFileSync(file, "utf8"));
+        if (cached.response?.timestamp)
+          cached.response.timestamp = new Date(cached.response.timestamp);
+        return cached;
+      }
+      const result = await doGenerate();
+      writeFileSync(file, JSON.stringify(result));
+      return result;
+    },
+  };
+}
+
 async function main() {
   const env = loadEnv();
   configurePrices(env.LLM_PRICES);
@@ -234,8 +265,19 @@ async function main() {
   ];
   const gold = await resolveGold(handle.db, cases);
   const needsLlm = modeArg.split(",").some((m) => m === "llm" || m === "hybrid");
-  const llm = needsLlm ? evalModels(env, process.argv.slice(2)) : [];
   const raw = dataRawDir(env);
+  const cacheDir = args.includes("--llm-cache") ? join(raw, "llm-cache", "extraction") : null;
+  const llm = (needsLlm ? evalModels(env, process.argv.slice(2)) : []).map((m) =>
+    cacheDir
+      ? {
+          ...m,
+          languageModel: wrapLanguageModel({
+            model: m.languageModel as never,
+            middleware: llmCache(cacheDir, m.model),
+          }),
+        }
+      : m,
+  );
   const matcher = createMatcher({
     db: handle.db,
     embed: (texts) => embedTexts(raw, texts),

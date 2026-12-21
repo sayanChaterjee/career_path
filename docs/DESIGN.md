@@ -188,11 +188,11 @@ API:  GET /resumes/:id/events ◀─ QueueEvents (one per API process) + 5 s DB 
 
 ### Matching
 
-| Tier    | How                                                                            | Guard                                                           |
-| ------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| alias   | whole-name variants (`X (Y)`, `X framework`, `X APIs`) against `skill_aliases` | no splitting into words or acronyms ("Argo CD" ≠ "CD")          |
-| trigram | `pg_trgm` similarity ≥ 0.6 on aliases (GIN index)                              | not if one name contains the other ("Grafana" ≠ "Grafana Loki") |
-| vector  | MiniLM embedding, nearest skill by cosine (HNSW), ≥ 0.82                       | only for what the first two tiers missed                        |
+| Tier    | How                                                                                                              | Guard                                                           |
+| ------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| alias   | whole-name variants (`X (Y)`, `X framework`, `X APIs`) against `skill_aliases`                                   | no splitting into words or acronyms ("Argo CD" ≠ "CD")          |
+| trigram | `pg_trgm` similarity ≥ 0.8 on aliases (GIN index); was 0.6, raised after the public benchmark (see linking-eval) | not if one name contains the other ("Grafana" ≠ "Grafana Loki") |
+| vector  | MiniLM embedding, nearest skill by cosine (HNSW), ≥ 0.82                                                         | only for what the first two tiers missed                        |
 
 Results are cached in Redis per graph version (`skillmatch:v{n}:{mention}`), so a taxonomy import
 invalidates them without a flush.

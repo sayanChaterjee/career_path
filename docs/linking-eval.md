@@ -16,11 +16,11 @@ Two units are reported because the papers do not say exactly how their units wer
 
 | Method                                                                                     | MRR   | RP@5  | RP@10 | RP@10 95% interval |
 | ------------------------------------------------------------------------------------------ | ----- | ----- | ----- | ------------------ |
-| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.6, then vector ≥ 0.82) | 0.272 | 26.99 | 26.99 | 23–31%             |
+| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.8, then vector ≥ 0.82) | 0.266 | 26.45 | 26.45 | 23–30%             |
 | Vector similarity only (MiniLM, top 10)                                                    | 0.541 | 68.75 | 75.33 | 72–79%             |
-| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.541 | 69.78 | 76.60 | 73–80%             |
+| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.564 | 71.11 | 78.05 | 75–81%             |
 
-The deployed matcher answers for 291 of 552 spans (52.7%), and 150 of those answers are correct (precision 51.5%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: alias 117 right, 67 wrong (64%); trigram 23 right, 59 wrong (28%); vector 10 right, 15 wrong (40%).
+The deployed matcher answers for 242 of 552 spans (43.8%), and 147 of those answers are correct (precision 60.7%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: alias 117 right, 67 wrong (64%); vector 27 right, 19 wrong (59%); trigram 3 right, 9 wrong (25%).
 
 ### Sentence level (338 units)
 
@@ -46,11 +46,11 @@ Published results on the same test set, for reference (their unit is not stated 
 
 | Method                                                                                     | MRR   | RP@5  | RP@10 | RP@10 95% interval |
 | ------------------------------------------------------------------------------------------ | ----- | ----- | ----- | ------------------ |
-| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.6, then vector ≥ 0.82) | 0.188 | 18.53 | 18.53 | 15–22%             |
+| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.8, then vector ≥ 0.82) | 0.169 | 16.67 | 16.67 | 14–20%             |
 | Vector similarity only (MiniLM, top 10)                                                    | 0.487 | 62.76 | 71.09 | 67–75%             |
-| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.495 | 63.15 | 72.66 | 69–77%             |
+| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.496 | 63.35 | 71.49 | 68–75%             |
 
-The deployed matcher answers for 170 of 510 spans (33.3%), and 96 of those answers are correct (precision 56.5%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: alias 56 right, 26 wrong (68%); trigram 26 right, 43 wrong (38%); vector 14 right, 5 wrong (74%).
+The deployed matcher answers for 131 of 510 spans (25.7%), and 86 of those answers are correct (precision 65.6%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: alias 56 right, 26 wrong (68%); vector 23 right, 11 wrong (68%); trigram 7 right, 8 wrong (47%).
 
 ### Sentence level (262 units)
 
@@ -73,3 +73,4 @@ Published results on the same test set, for reference (their unit is not stated 
 - Scoring is by exact taxonomy node. Some answers count as wrong although they mean the same thing, because the CareerPath taxonomy keeps one concept from two sources as two skills (for example ESCO "cyber security" and Wikidata "computer security"). Merging such duplicates is a taxonomy fix, not a matcher fix.
 - Span level is an easier task than sentence level, since the span is given. Compare span-level rows with each other, and the published rows with the sentence-level rows, which are closer to the published setting.
 - These test sets are for measurement only. Any change to thresholds or tiers must be chosen on the validation files (`*-validation.csv`), never on these.
+- The trigram threshold was raised from 0.6 to 0.8 on 2026-12-21. It was chosen on the validation files by F0.5 of single answers (precision counted twice), comparing 0.6, 0.7, 0.75, 0.8, a limit of one to three words per mention, and no trigram tier; 0.8 was best, by one or two spans over 0.75 and over no trigram tier. On these test files it took the deployed matcher's precision from 51.5% to 60.7% (TECH) and from 56.5% to 65.6% (HOUSE), while recall went from 27.2% to 26.6% and from 18.8% to 16.9%. On the 8 resumes, with identical cached LLM output, hybrid precision went from 91.7% to 92.3% and recall stayed at 94.3%.
