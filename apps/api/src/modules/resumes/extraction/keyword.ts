@@ -11,10 +11,15 @@ export type DictionaryEntry = {
   surface: string;
   caseSensitive: boolean;
   proseWord: boolean;
+  plainLabel: boolean;
   confidence: number;
 };
 
-export type KeywordDictionary = { entries: Map<string, DictionaryEntry>; maxTokens: number };
+export type KeywordDictionary = {
+  entries: Map<string, DictionaryEntry>;
+  maxTokens: number;
+  everyday: ReadonlySet<string>;
+};
 
 export type KeywordHit = {
   skillId: number;
@@ -23,6 +28,7 @@ export type KeywordHit = {
   mention: string;
   evidence: string;
   start: number;
+  section: string;
   confidence: number;
 };
 
@@ -52,6 +58,7 @@ const AMBIGUOUS_ALWAYS = new Set([
   "be",
   "do",
   "go-to",
+  "ai",
 ]);
 
 export function keyOf(value: string): string {
@@ -89,9 +96,12 @@ const GENERIC = new Set([
 
 const PLAIN_WORD_MIN = 3;
 
+const EVERYDAY_IN_SOFTWARE = ["cache", "caching", "queue", "queues", "latency", "merge", "patch"];
+
 export function buildDictionary(
   rows: DictionaryRow[],
   plainWords: ReadonlySet<string> = new Set(),
+  descriptionWords: ReadonlySet<string> = plainWords,
 ): KeywordDictionary {
   const entries = new Map<string, DictionaryEntry>();
   let maxTokens = 1;
@@ -109,27 +119,34 @@ export function buildDictionary(
     const shortCaps = single && /^[\p{Lu}\p{N}]{2,5}$/u.test(surface);
     const risky = single && (key.length <= 2 || COMMON_WORDS.has(key) || plainWord || shortCaps);
     if (risky && !hasUpper) continue;
+    const shortName =
+      !single &&
+      !CURATED.has(row.source) &&
+      keyOf(row.label).endsWith(` ${key}`) &&
+      !keyOf(row.label).startsWith(key);
     const candidate: DictionaryEntry = {
       skillId: row.skillId,
       label: row.label,
       kind: row.kind,
       surface,
-      caseSensitive: risky,
+      caseSensitive: risky || shortName,
       proseWord: risky && /^\p{Lu}\p{Ll}+$/u.test(surface),
+      plainLabel: /^[\p{Ll} -]+$/u.test(row.label.trim()),
       confidence: row.confidence,
     };
     const existing = entries.get(key);
     if (!existing || candidate.confidence > existing.confidence) entries.set(key, candidate);
     maxTokens = Math.max(maxTokens, tokens.length);
   }
-  return { entries, maxTokens };
+  const everyday = new Set([...descriptionWords, ...COMMON_WORDS, ...EVERYDAY_IN_SOFTWARE]);
+  return { entries, maxTokens, everyday };
 }
 
 export async function loadDictionary(db: Database): Promise<KeywordDictionary> {
-  const words = await db.execute<{ w: string }>(sql`
-    select w from skills s, regexp_split_to_table(s.description, '[^A-Za-z]+') w
+  const words = await db.execute<{ w: string; n: number }>(sql`
+    select w, count(*)::int as n from skills s, regexp_split_to_table(s.description, '[^A-Za-z]+') w
     where s.source_key like 'esco:%' and s.retired_at is null and w ~ '^[a-z]{3,}$'
-    group by w having count(*) >= ${PLAIN_WORD_MIN}
+    group by w
   `);
   const { rows } = await db.execute<DictionaryRow>(sql`
     select s.id as "skillId", s.label, s.kind, a.alias, a.source, a.confidence
@@ -141,7 +158,11 @@ export async function loadDictionary(db: Database): Promise<KeywordDictionary> {
       and a.source <> 'esco_hidden'
       and length(a.alias) between 1 and 60
   `);
-  return buildDictionary(rows, new Set(words.rows.map((r) => r.w)));
+  return buildDictionary(
+    rows,
+    new Set(words.rows.filter((r) => r.n >= PLAIN_WORD_MIN).map((r) => r.w)),
+    new Set(words.rows.map((r) => r.w)),
+  );
 }
 
 const TOKEN = /\.?[\p{L}\p{N}](?:[\p{L}\p{N}+#.'&]*[\p{L}\p{N}+#])?/gu;
@@ -157,6 +178,49 @@ function tokenize(text: string): Token[] {
 }
 
 const BREAK = /[\n.;:!?•|]/;
+
+const SECTION_HEADING =
+  /^(summary|profile|about|skills|technical skills|core skills|technologies|experience|work experience|employment|professional experience|projects|personal projects|education|certifications?|achievements|awards|honou?rs|publications|activities|leadership|volunteering|interests)\b/i;
+
+const SKILLS_LINE =
+  /^\s*[-*•]?\s*(?:[\p{L} ]{0,20}\s)?(?:skills|tools|technologies|tech stack|stack)\s*:/iu;
+
+export function sectionAt(text: string, offset: number): string | null {
+  const before = text.slice(0, offset).split("\n").reverse();
+  if (SKILLS_LINE.test(before[0] ?? "")) return "skills";
+  for (const line of before) {
+    const m = line.trim().match(SECTION_HEADING);
+    if (m && line.trim().length < 40) {
+      const h = m[1]!.toLowerCase();
+      if (h.includes("skill") || h === "technologies") return "skills";
+      if (h.includes("experience") || h === "employment") return "experience";
+      if (h.includes("projects")) return "projects";
+      if (h === "education") return "education";
+      if (h.startsWith("certification")) return "certifications";
+      if (["summary", "profile", "about"].includes(h)) return "summary";
+      return "other";
+    }
+  }
+  return null;
+}
+
+const CAPITALISED = /^\p{Lu}/u;
+
+function insideName(text: string, tokens: Token[], i: number): boolean {
+  const near = (a: Token | undefined, b: Token | undefined) =>
+    !!a && !!b && /^ +$/.test(text.slice(a.end, b.start));
+  const prev = tokens[i - 1];
+  const next = tokens[i + 1];
+  return (
+    (near(prev, tokens[i]) && CAPITALISED.test(prev!.text)) ||
+    (near(tokens[i], next) && CAPITALISED.test(next!.text))
+  );
+}
+
+function looksLikeTitle(surface: string): boolean {
+  const words = surface.split(/\s+/);
+  return words.length > 1 && words.every((w) => /^\p{Lu}\p{Ll}/u.test(w));
+}
 
 const PLACEHOLDER = /\[(?:email|phone|link)\]/g;
 
@@ -184,8 +248,25 @@ export function scanKeywords(input: string, dictionary: KeywordDictionary): Keyw
       if (!entry) continue;
       if (entry.caseSensitive && surfaceText !== entry.surface) continue;
       if (entry.proseWord && n === 1 && startsProse(text, span[0]!, tokens[i + 1])) continue;
+      if (entry.proseWord && n === 1 && insideName(text, tokens, i)) continue;
       const start = span[0]!.start;
       const end = span[n - 1]!.end;
+      if (entry.plainLabel && sectionAt(text, start) !== "skills") {
+        if (
+          !/\p{Lu}/u.test(surfaceText) &&
+          n === 1 &&
+          entry.kind === "technology" &&
+          dictionary.everyday.has(keyOf(surfaceText))
+        )
+          continue;
+        if (
+          !/\p{Lu}/u.test(surfaceText) &&
+          /[\s-]/.test(surfaceText) &&
+          keyOf(entry.label).split(" ").length === 1
+        )
+          continue;
+        if (entry.kind !== "technology" && looksLikeTitle(surfaceText)) continue;
+      }
       if (!hits.has(entry.skillId)) {
         hits.set(entry.skillId, {
           skillId: entry.skillId,
@@ -194,6 +275,7 @@ export function scanKeywords(input: string, dictionary: KeywordDictionary): Keyw
           mention: surfaceText,
           evidence: lineAround(input, start, end),
           start,
+          section: sectionAt(text, start) ?? "other",
           confidence: entry.confidence,
         });
       }

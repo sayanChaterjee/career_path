@@ -1,5 +1,5 @@
 import type { ResumeStats } from "@careerpath/db";
-import { scanKeywords, type KeywordDictionary } from "./keyword";
+import { scanKeywords, sectionAt, type KeywordDictionary } from "./keyword";
 import type { ModelPool } from "../../llm/pool";
 import { extractWithLlm, normalizeSection, type LlmCandidate, type LlmResult } from "./llm";
 import type { Matcher, MatchTier } from "./matcher";
@@ -58,26 +58,6 @@ export type PipelineDeps = {
   allowKeywordFallback: boolean;
   onStage?: (stage: "extracting" | "matching") => Promise<void> | void;
 };
-
-const SECTION_HEADING =
-  /^(summary|profile|about|skills|technical skills|core skills|technologies|experience|work experience|employment|professional experience|projects|education|certifications?)\b/i;
-
-function sectionAt(text: string, offset: number): string {
-  const before = text.slice(0, offset).split("\n").reverse();
-  for (const line of before) {
-    const m = line.trim().match(SECTION_HEADING);
-    if (m && line.trim().length < 40) {
-      const h = m[1]!.toLowerCase();
-      if (h.includes("skill") || h === "technologies") return "skills";
-      if (h.includes("experience") || h === "employment") return "experience";
-      if (h === "projects") return "projects";
-      if (h === "education") return "education";
-      if (h.startsWith("certification")) return "certifications";
-      return "summary";
-    }
-  }
-  return "other";
-}
 
 function timed<T>(timings: Record<string, number>, name: string, fn: () => Promise<T>): Promise<T> {
   const start = performance.now();
@@ -158,7 +138,7 @@ export async function runPipeline(
         mention: s.name.trim(),
         evidence: located.quote,
         evidenceStart: located.start,
-        section: normalizeSection(s.section),
+        section: sectionAt(text, located.start) ?? normalizeSection(s.section),
         explicit: mentionsName(located.quote, [s.name]),
         source: "llm",
       });
@@ -212,7 +192,7 @@ export async function runPipeline(
         mention: h.mention,
         evidence: h.evidence,
         evidenceStart: h.start,
-        section: sectionAt(text, h.start),
+        section: h.section,
         explicit: true,
         source: "keyword",
         matchTier: "alias",

@@ -42,6 +42,12 @@ const api: Record<string, unknown> = {
       skill(1, "Node.js", "Node.js", 0.95),
       skill(2, "PostgreSQL", "PostgreSQL", 0.7),
       skill(3, "Software testing", "wrote tests", 0.4),
+      {
+        ...skill(4, "Docker", "Docker", 0.95),
+        evidence: "Shipped the Node.js services in Docker",
+        evidenceStart: 90,
+        section: "projects",
+      },
     ],
     unmatched: [],
     experiences: [],
@@ -75,7 +81,8 @@ test("the profile shows each skill on the line that proves it", async ({ page, c
 
   await page.goto(`/resumes/${id}`);
   await expect(page.getByRole("heading", { level: 1, name: "Backend developer" })).toBeVisible();
-  await expect(page.locator("[data-proves]")).toHaveCount(1);
+  await expect(page.locator("[data-proves]")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Node.js: proves Node.js" })).toHaveCount(2);
 
   const mark = page.getByRole("button", { name: "PostgreSQL: proves PostgreSQL" });
   await mark.click();

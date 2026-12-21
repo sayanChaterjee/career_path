@@ -110,4 +110,54 @@ describe("plain English words", () => {
     expect(found("Skills: React, Kafka\nReact Native apps")).toEqual(["Apache Kafka", "React"]);
     expect(found("Built dashboards in React and a Monitor plugin")).toEqual(["Monitor", "React"]);
   });
+
+  it("skips a common word that is part of a name or title", () => {
+    const names = buildDictionary(
+      [
+        row(30, "Atom", "Editor", "wikidata", 0.9),
+        row(31, "Relay", "Relay"),
+        row(32, "Adobe Illustrator", "AI", "wikidata", 0.9),
+        row(33, "React", "React"),
+      ],
+      new Set(["editor", "relay"]),
+    );
+    const hits = (text: string) =>
+      scanKeywords(text, names)
+        .map((h) => h.label)
+        .sort();
+    expect(hits("Browser Editor | Next.js\nCode Relay 3.0 winner\nAI Career Engine")).toEqual([]);
+    expect(hits("Built a Relay client and the React app")).toEqual(["React", "Relay"]);
+  });
+});
+
+describe("plain words and concepts", () => {
+  const plain = buildDictionary([
+    row(40, "cache", "cache"),
+    row(41, "patch", "bug-fix", "wikidata", 0.9),
+    { ...row(42, "business analytics", "business analytics"), kind: "knowledge" },
+    row(43, "Amazon API Gateway", "API Gateway", "stackoverflow", 0.85),
+  ]);
+  const hits = (text: string) =>
+    scanKeywords(text, plain)
+      .map((h) => `${h.label}@${h.section}`)
+      .sort();
+
+  it("counts everyday words only in a skills list", () => {
+    expect(hits("Projects\nAdded a session cache and a bug-fix")).toEqual([]);
+    expect(hits("Technical Skills\nRedis, cache design")).toEqual(["cache@skills"]);
+  });
+
+  it("does not read a title-case name as a concept", () => {
+    expect(hits("Achievements\nPaper at Communications and Business Analytics")).toEqual([]);
+    expect(hits("Experience\nBuilt business analytics dashboards")).toEqual([
+      "business analytics@experience",
+    ]);
+  });
+
+  it("needs the exact spelling for a product's short name", () => {
+    expect(hits("Projects\nWrote an API gateway in Go")).toEqual([]);
+    expect(hits("Projects\nRouted calls through API Gateway")).toEqual([
+      "Amazon API Gateway@projects",
+    ]);
+  });
 });

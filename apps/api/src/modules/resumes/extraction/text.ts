@@ -22,7 +22,7 @@ export function cleanText(raw: string): { text: string; truncated: boolean } {
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 const URL_LIKE =
-  /\b(?:https?:\/\/|www\.)\S+|\b(?:linkedin\.com|github\.com|gitlab\.com|twitter\.com|x\.com|medium\.com)\/\S*/gi;
+  /\b(?:https?:\/\/|www\.)\S+|\b(?:[a-z0-9-]+\.)*[a-z0-9-]+\.(?:com|in|io|dev|me|org|net|co|app|tech|xyz|site|ai|page|so)\/\S*|\b(?:[a-z0-9-]+\.)+(?:github\.io|vercel\.app|netlify\.app|pages\.dev)\b\S*/gi;
 const PHONE_CANDIDATE = /(?<![\p{L}\p{N}])\+?\(?\d[\d\s().-]{7,18}\d(?![\p{L}\p{N}])/gu;
 const YEAR_RANGE = /^(?:19|20)\d{2}\s*[-–.]\s*(?:19|20)\d{2}$/;
 

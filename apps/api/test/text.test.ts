@@ -23,6 +23,13 @@ describe("cleanText", () => {
 });
 
 describe("redactPii", () => {
+  it("removes profile links written without a scheme", () => {
+    const { text } = redactPii(
+      "leetcode.com/u/someone | me.github.io/site | codeforces.com/profile/x | Next.js/React | Socket.io",
+    );
+    expect(text).toBe("[link] | [link] | [link] | Next.js/React | Socket.io");
+  });
+
   it("removes emails, links and phone numbers", () => {
     const { text, redactions } = redactPii(
       "Jane | jane.doe@mail.com | +91 98765 43210 | linkedin.com/in/jane | https://jane.dev | (555) 123-4567",

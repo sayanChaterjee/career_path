@@ -134,7 +134,9 @@ function Line({
   open: string | null;
   onOpen: (key: string | null) => void;
 }) {
-  const chosen = line.skills.find((s) => skillKey(s) === open);
+  const chosen = [...line.skills, ...line.parts.flatMap((p) => (p.mark ? [p.mark] : []))].find(
+    (s) => skillKey(s) === open,
+  );
   const unplaced = line.skills.filter((s) => !line.parts.some((p) => p.mark === s));
   const toggle = (s: ResumeSkill) => onOpen(open === skillKey(s) ? null : skillKey(s));
   return (

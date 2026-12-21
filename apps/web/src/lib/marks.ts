@@ -1,12 +1,19 @@
 export type Segment<T> = { text: string; mark: T | null };
 
-export function segments<T>(text: string, marks: { phrase: string; mark: T }[]): Segment<T>[] {
+export function segments<T>(
+  text: string,
+  marks: { phrase: string; mark: T; exact?: boolean }[],
+): Segment<T>[] {
   const lower = text.toLowerCase();
   const ranges: { start: number; end: number; mark: T }[] = [];
-  for (const { phrase, mark } of [...marks].sort((a, b) => b.phrase.length - a.phrase.length)) {
-    const needle = phrase.trim().toLowerCase();
+  const sorted = [...marks].sort(
+    (a, b) => Number(!!a.exact) - Number(!!b.exact) || b.phrase.length - a.phrase.length,
+  );
+  for (const { phrase, mark, exact } of sorted) {
+    const haystack = exact ? text : lower;
+    const needle = exact ? phrase.trim() : phrase.trim().toLowerCase();
     if (!needle) continue;
-    for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + 1)) {
+    for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) {
       const start = at;
       const end = at + needle.length;
       if (cutsWord(lower, start, end) || ranges.some((r) => start < r.end && end > r.start))

@@ -234,6 +234,17 @@ is skipped while list items ("React, Kafka") still count. The list comes from th
 not from the evaluation set; it lifted keyword precision from 85.9 % to 91.0 % and hybrid from
 84.8 % to 89.5 % with no loss of recall.
 
+A real resume (2026-12-21) showed more keyword mistakes the samples did not: "Browser Editor" read as
+the Atom editor, "In Progress" as a programming language, "Open Source" as a game engine, "AI" as
+Adobe Illustrator, and "latency", "cache", "queue" and "bug-fix" as skills. The matcher now skips a
+capitalised plain word next to another capitalised word (part of a name), counts everyday words and
+title-case concepts ("Business Analytics" in a conference name) only in a skills list, and needs
+the exact case for a product's short name ("API Gateway"). A "Skills:" or "Tools:" line counts as a
+skills list wherever it is. On the 8 samples, same database, keyword precision went from 91.2 % to
+93.2 % with recall unchanged at 88.6 %. Sections now come from the resume's own headings, so
+"Technical Skills" and "Achievements" are no longer filed under "other". The profile marks a skill
+on every shown line that names it exactly, not only on its proof line.
+
 `gpt-oss-20b` at its default reasoning effort returned empty or off-schema JSON (Groq 400
 `json_validate_failed`) on every resume; `GROQ_REASONING_EFFORT=low` fixed it. Groq's validation
 still fails now and then, so a schema failure is retried once on the same provider and counts as
