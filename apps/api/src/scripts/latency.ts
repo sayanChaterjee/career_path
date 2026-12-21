@@ -35,6 +35,7 @@ function row(name: string, values: number[]): string {
 function reason(error: string): string {
   const e = error.toLowerCase();
   if (e.includes("out of quota")) return "every model out of quota";
+  if (e.startsWith("skipped:")) return "skipped: cooling down or over budget";
   if (/\b429\b|rate limit|quota|tokens per (day|minute)|tpd|tpm/.test(e))
     return "rate limit or quota";
   if (/timeout|timed out|abort/.test(e)) return "timed out";

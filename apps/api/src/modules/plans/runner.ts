@@ -161,6 +161,12 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
   if (mode === "baseline") return baseline(false);
   if (models.length === 0 && options.models.length > 0)
     attempts.push({ model: "all", error: "Every AI model is out of quota for now" });
+  else
+    for (const skipped of options.models.filter((m) => !models.includes(m)))
+      attempts.push({
+        model: skipped.model,
+        error: "skipped: cooling down or out of daily budget",
+      });
 
   for (const candidate of models) {
     let result: PlannerResult;

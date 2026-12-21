@@ -889,6 +889,32 @@ describe("model pool in the planner", () => {
     expect(second.attempts.map((a) => a.model)).toEqual(["all"]);
     expect(second.degraded).toBe(true);
   }, 20_000);
+
+  it("records a benched model as skipped when another model is still tried", async () => {
+    const pool = createModelPool({ store: memoryStore() });
+    const limited = candidate(failingModel(503, "benched"));
+    await pool.failed(
+      limited,
+      new APICallError({
+        message: "Rate limit reached on tokens per day. Please try again in 30m.",
+        url: "http://mock",
+        requestBodyValues: {},
+        statusCode: 429,
+        isRetryable: true,
+      }),
+    );
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [limited, candidate(failingModel(503, "tried"))],
+      pool,
+      tracer: noopTracer,
+    });
+    expect(outcome.attempts[0]).toEqual({
+      model: "benched",
+      error: "skipped: cooling down or out of daily budget",
+    });
+    expect(outcome.attempts.map((a) => a.model)).toContain("tried");
+  }, 20_000);
 });
 
 describe("compactHistory", () => {
