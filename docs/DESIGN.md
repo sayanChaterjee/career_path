@@ -516,6 +516,11 @@ a skill, which was not a realistic plan.
 - Confidence: skill strength is strong at 0.85 or more, medium at 0.6, otherwise weak; clicking a
   skill shows the resume line it came from. When the current role is not confident, the profile
   offers the candidates and the choice is passed as `?from=`.
+- Navigation: pages render on Vercel in Singapore (`apps/web/vercel.json`), next to the API,
+  database and Redis; the default was Washington, which added about 0.45 s to every click from
+  India. Every signed-in route has a `loading.tsx`, so a click shows the new page's outline at once,
+  and a thin bar at the top starts on any internal link or in-code navigation and finishes when the
+  URL changes.
 - Waiting states say what is running. Plans and the skill-finding step say a language model is at
   work, with the planner's real steps and the time so far; opening a role says it is a database
   lookup, because no model is called.

@@ -1,5 +1,6 @@
 "use client";
 
+import { startNavigation } from "@/components/fx/nav-progress";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -211,9 +212,10 @@ export function Destinations({ resumeId, from }: { resumeId: string; from: strin
         <RoleSelect
           className="mt-3"
           label="Choose a target role"
-          onChange={(slug) =>
-            router.push(`/resumes/${resumeId}/roles/${slug}${from ? `?from=${from}` : ""}`)
-          }
+          onChange={(slug) => {
+            startNavigation();
+            void router.push(`/resumes/${resumeId}/roles/${slug}${from ? `?from=${from}` : ""}`);
+          }}
         />
       </section>
     </aside>

@@ -1,5 +1,6 @@
 "use client";
 
+import { startNavigation } from "@/components/fx/nav-progress";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m } from "motion/react";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -41,8 +42,10 @@ export function ResumeView() {
     wasDegraded.current = degraded;
   }, [client, degraded, id]);
 
-  const choose = (slug: string | null) =>
+  const choose = (slug: string | null) => {
+    startNavigation();
     router.replace(slug ? `${pathname}?from=${slug}` : pathname, { scroll: false });
+  };
 
   if (resume.error && !resume.data)
     return (
@@ -77,7 +80,12 @@ export function ResumeView() {
                   variant="destructive"
                   disabled={remove.isPending}
                   onClick={() =>
-                    remove.mutate(undefined, { onSuccess: () => router.push("/dashboard") })
+                    remove.mutate(undefined, {
+                      onSuccess: () => {
+                        startNavigation();
+                        router.push("/dashboard");
+                      },
+                    })
                   }
                 >
                   {remove.isPending && <Spinner />} Delete

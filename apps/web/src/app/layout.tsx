@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Figtree, Source_Serif_4 } from "next/font/google";
 import { connection } from "next/server";
 import { currentTheme } from "@/components/layout/shell";
+import { Suspense } from "react";
+import { NavProgress } from "@/components/fx/nav-progress";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -30,6 +32,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${figtree.variable} ${sourceSerif.variable} h-full antialiased ${theme === "system" ? "" : theme}`}
     >
       <body className="flex min-h-full flex-col bg-ink text-fg">
+        <Suspense>
+          <NavProgress />
+        </Suspense>
         <Providers>{children}</Providers>
       </body>
     </html>

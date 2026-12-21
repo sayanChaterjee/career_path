@@ -1,5 +1,6 @@
 "use client";
 
+import { startNavigation } from "@/components/fx/nav-progress";
 import { FileText, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
@@ -57,7 +58,12 @@ export function UploadForm() {
       body = new FormData();
       body.append("file", file!);
     } else body = { text: text.trim() };
-    upload.mutate(body, { onSuccess: (created) => router.push(`/resumes/${created.id}`) });
+    upload.mutate(body, {
+      onSuccess: (created) => {
+        startNavigation();
+        router.push(`/resumes/${created.id}`);
+      },
+    });
   };
 
   const error = localError ?? (upload.error ? errorMessage(upload.error) : null);

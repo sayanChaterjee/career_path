@@ -95,3 +95,30 @@ test("the profile shows each skill on the line that proves it", async ({ page, c
   await expect(page.getByText("Weak proof")).toBeVisible();
   await expect(page.getByText(/Written as “wrote tests”/)).toBeVisible();
 });
+
+test("a slow navigation shows progress at once and clears it on arrival", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([{ name: "cp_session", value: "e2e", url: "http://localhost:3100" }]);
+  await page.route("**/api/**", (route) => {
+    const body = api[new URL(route.request().url()).pathname.replace(/^\/api/, "")];
+    return body ? route.fulfill({ json: body }) : route.fulfill({ json: { items: [] } });
+  });
+  await page.goto(`/resumes/${id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Backend developer" })).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/dashboard**", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.getByRole("link", { name: "Resumes", exact: true }).first().click();
+  await expect(page.locator(".nav-progress")).toBeVisible();
+  release();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: "Your resumes" })).toBeVisible();
+  await expect(page.locator(".nav-progress")).toHaveCount(0);
+});
