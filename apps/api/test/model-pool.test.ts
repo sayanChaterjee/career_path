@@ -221,3 +221,11 @@ describe("monitoring", () => {
     expect(owners).toEqual(["alice"]);
   });
 });
+
+describe("available models while the clock moves", () => {
+  it("does not bench a healthy model because a millisecond passed during the lookup", async () => {
+    let t = Date.UTC(2026, 11, 10, 12);
+    const pool = createModelPool({ store: memoryStore(() => t), now: () => t++ });
+    expect(await pool.available([groq20, groq120, gemini])).toEqual([groq20, groq120, gemini]);
+  });
+});

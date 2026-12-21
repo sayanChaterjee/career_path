@@ -170,8 +170,8 @@ export function createModelPool({
 
   return {
     async available(models) {
-      const t = now();
       const ready = await readyAt(models);
+      const t = now();
       return models.filter((_, i) => ready[i]! <= t);
     },
 
