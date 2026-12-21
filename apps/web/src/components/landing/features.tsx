@@ -30,8 +30,8 @@ export function Features() {
             Your contact details never reach a model
           </h2>
           <p className="mt-4 text-muted">
-            Emails, phone numbers and links are removed before any model reads your resume. Only you
-            can see your resumes and plans, and deleting your account deletes them.
+            Your name, emails, phone numbers and links are removed before any model reads your
+            resume. Only you can see your resumes and plans, and deleting your account deletes them.
           </p>
         </div>
       </InView>

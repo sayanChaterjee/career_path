@@ -197,8 +197,8 @@ export function UploadForm() {
         </form>
       </Field>
       <p className="mt-4 text-[15px] text-subtle">
-        Emails, phone numbers and links are removed before anything is stored or sent to an AI
-        model. Resumes are deleted after 30 days.
+        Your name, emails, phone numbers and links are removed before anything is stored or sent to
+        an AI model. Resumes are deleted after 30 days.
       </p>
     </section>
   );

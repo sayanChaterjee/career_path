@@ -123,3 +123,38 @@ test("a slow navigation shows progress at once and clears it on arrival", async 
   await expect(page.getByRole("heading", { name: "Your resumes" })).toBeVisible();
   await expect(page.locator(".nav-progress")).toHaveCount(0);
 });
+
+for (const { awake, notice } of [
+  { awake: true, notice: "Still working on it. This is taking longer than usual." },
+  {
+    awake: false,
+    notice: "Waking the server up. After a quiet spell this can take up to a minute.",
+  },
+]) {
+  test(`a slow request says ${awake ? "it is slow, not asleep" : "the server is waking"} when the server is ${awake ? "awake" : "not answering"}`, async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([{ name: "cp_session", value: "e2e", url: "http://localhost:3100" }]);
+    let readyChecks = 0;
+    await page.route("**/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname.replace(/^\/api/, "");
+      if (path === "/health/ready") {
+        readyChecks++;
+        return awake || readyChecks === 1
+          ? route.fulfill({ json: { ready: true } })
+          : route.fulfill({ status: 503, json: { ready: false } });
+      }
+      if (path === `/resumes/${id}`) await new Promise((resolve) => setTimeout(resolve, 6_000));
+      const body = api[path];
+      return body ? route.fulfill({ json: body }) : route.fulfill({ json: { items: [] } });
+    });
+
+    await page.goto(`/resumes/${id}`);
+    await expect(page.getByRole("status").filter({ hasText: notice })).toBeVisible({
+      timeout: 6_000,
+    });
+    await expect(page.getByRole("heading", { level: 1, name: "Backend developer" })).toBeVisible();
+    await expect(page.getByText(notice)).toHaveCount(0);
+  });
+}
