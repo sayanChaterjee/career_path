@@ -63,7 +63,6 @@ function units(rows: Row[], level: "span" | "sentence"): Unit[] {
   const by = new Map<string, Set<string>>();
   for (const r of rows) {
     if (NO_LABEL.has(r.label)) continue;
-    const input = level === "span" ? r.span : r.sentence;
     const key = level === "span" ? `${r.sentence}\u0000${r.span}` : r.sentence;
     by.set(key, (by.get(key) ?? new Set()).add(r.label));
   }
