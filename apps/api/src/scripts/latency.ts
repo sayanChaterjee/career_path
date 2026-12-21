@@ -32,6 +32,27 @@ function row(name: string, values: number[]): string {
   return `| ${name} | ${sorted.length} | ${seconds(quantile(sorted, 0.5))} | ${seconds(quantile(sorted, 0.95))} | ${seconds(sorted.at(-1) ?? NaN)} |`;
 }
 
+function reason(error: string): string {
+  const e = error.toLowerCase();
+  if (e.includes("out of quota")) return "every model out of quota";
+  if (/\b429\b|rate limit|quota|tokens per (day|minute)|tpd|tpm/.test(e))
+    return "rate limit or quota";
+  if (/timeout|timed out|abort/.test(e)) return "timed out";
+  if (/tool_use_failed|json_validate_failed|tool call|unavailable tool|no such tool/.test(e))
+    return "bad tool call or JSON";
+  if (e.startsWith("draft:")) return `draft fallback failed: ${reason(error.slice(6))}`;
+  if (/\b5\d\d\b|overloaded|unavailable|econnreset|fetch failed/.test(e)) return "provider error";
+  if (/step|max(imum)? steps|repairs/.test(e)) return "ran out of steps or repairs";
+  return "other";
+}
+
+function tally(keys: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const k of keys) counts.set(k, (counts.get(k) ?? 0) + 1);
+  if (counts.size === 0) return ["| – | no recorded attempts | 0 |"];
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => `| ${k} | ${n} |`);
+}
+
 const HEADER = ["| What | n | p50 | p95 | max |", "| --- | --- | --- | --- | --- |"];
 
 async function main() {
@@ -65,6 +86,14 @@ async function main() {
              extract(epoch from completed_at - created_at) * 1000 as "wallMs"
       from plans
       where status = 'succeeded' and completed_at is not null
+        and created_at > now() - make_interval(days => ${days})
+    `);
+    const fallbacks = await db.execute<{
+      attempts: { model: string; error: string }[] | null;
+      issues: { code: string }[];
+    }>(sql`
+      select trace->'attempts' as attempts, issues from plans
+      where status = 'succeeded' and degraded
         and created_at > now() - make_interval(days => ${days})
     `);
     const planOutcomes = await db.execute<{ status: string; n: number }>(sql`
@@ -127,6 +156,29 @@ async function main() {
         ),
       "",
       `Outcomes: ${planOutcomes.rows.map((o) => `${o.status} ${o.n}`).join(", ") || "none"}.`,
+      "",
+      "## Why plans fell back to the rule-based planner",
+      "",
+      "| Model | Reason | Times |",
+      "| --- | --- | --- |",
+      ...tally(
+        fallbacks.rows.flatMap((f) =>
+          (f.attempts ?? []).map((a) => `${a.model} | ${reason(a.error)}`),
+        ),
+      ),
+      "",
+      `Validator issues left on those plans: ${
+        Object.entries(
+          fallbacks.rows
+            .flatMap((f) => f.issues ?? [])
+            .reduce<Record<string, number>>(
+              (n, i) => ({ ...n, [i.code]: (n[i.code] ?? 0) + 1 }),
+              {},
+            ),
+        )
+          .map(([code, n]) => `${code} ${n}`)
+          .join(", ") || "none"
+      }.`,
     ];
     console.log(lines.join("\n"));
   } finally {
