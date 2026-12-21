@@ -4,8 +4,8 @@ Turns a resume into a list of **evidenced** skills, compares it with a target ro
 shortest realistic route there: a small, open, measured version of what skills-intelligence
 platforms sell to IT services firms.
 
-Live at <https://career-path-eight-eta.vercel.app> (Google sign-in; access is by invitation while
-the Google app is in testing). Design and phase plan: [docs/DESIGN.md](docs/DESIGN.md).
+Live at <https://career-path-eight-eta.vercel.app> (open to any Google account, with daily caps on uploads, plans and
+AI tokens per person). Design and phase plan: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Results
 
@@ -13,31 +13,32 @@ Every number comes from a script in this repo; the reports it writes are linked.
 (8 fictional resumes, 40 anonymised career histories), so read them as evidence for the design
 choices, not as benchmarks: one resume moves a plan or extraction figure by 12.5 points, and one
 held-out title moves a current-role figure by about 1 point. The reports give 95 % intervals, and
-most differences between methods are inside them. The test sets were written by the
-same process that built the system, and one reviewer has rated four plans (all "good").
+most differences between methods are inside them. The gold labels were written by the project
+author, the extraction thresholds were tuned on the same 8 resumes, and one reviewer (the author)
+has rated four plans (all "good").
 
-| Area               | Result                                                                                                                                                                         | Compared with                                                                                                                                                             | Report                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Skill extraction   | Hybrid (LLM + keyword) F1 **91.9 %** (95 % interval 88–95 %; precision 89.7 %, recall 94.2 %), 0 % unsupported evidence quotes                                                 | Keyword only 89.8 %, LLM only 88.3 %; hybrid − keyword +2.1 points (interval −0.6 to +4.9): not separable on 8 resumes                                                    | [extraction-eval](docs/extraction-eval.md) |
-| Taxonomy           | 19,335 skills, 113,417 aliases from ESCO, O\*NET, Wikidata and Stack Overflow; covers 92.7 % of gold skills                                                                    | ESCO alone misses common tools (measured in DESIGN)                                                                                                                       | [taxonomy-review](docs/taxonomy-review.md) |
-| Current role       | Right role first for **65.9 %** of held-out titles (top 3: 78.4 %); asks the user when unsure                                                                                  | Title only 63.6 % (top 3: 76.1 %), skills only 9.1 %                                                                                                                      | [career-eval](docs/career-eval.md)         |
-| Next role          | Actual next move in the top 3 for **36.4 %** of 33 held-out moves (95 % interval 22–53 %; transition strength, as the app ranks)                                               | Jaccard skill similarity 21.2 %, paired difference +15.2 points (interval −6.1 to +33.3); readiness alone 9.1 %                                                           | [career-eval](docs/career-eval.md)         |
-| Career paths       | Real journey in the top 3 paths for 62.5 %; path query p95 **6.3 ms** (recursive CTE, 2,070 role pairs)                                                                        | Personalising by skill gap: first step right 62.5 % vs 56.3 %                                                                                                             | [career-eval](docs/career-eval.md)         |
-| Learning plans     | Tool-calling agent with a validator: **8/8** valid plans (5 on the first draft), 94 % of open essentials scheduled, 0 grounding errors; fallbacks gpt-oss-120b 8/8, Gemini 7/7 | One-shot prompt 0/8 valid; rule-based baseline schedules 60 %; a draft-and-repair planner given the same data schedules 23 points fewer (interval +2 to +39, spare model) | [plan-eval](docs/plan-eval.md)             |
-| API under load     | **400 reads/s at 25 ms p95**, up to ~666/s, 0 failed requests; mixed load with uploads and plans, 0 failures                                                                   | 789 ms p95 at 400/s before the profiled fix (+70 % capacity)                                                                                                              | [load-test](docs/load-test.md)             |
-| Tests and security | 287 tests (206 API, 65 data pipeline, 16 browser; integration tests on a real Postgres); every route checked for 401 and 404; no secrets in history                            | 2 access-control and resource gaps found and fixed                                                                                                                        | [DESIGN](docs/DESIGN.md#hardening-phase-6) |
+| Area               | Result                                                                                                                                                                                                        | Compared with                                                                                                                                                                                                              | Report                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Skill extraction   | Hybrid (LLM + keyword) F1 **93.3 %** on 8 author-labelled resumes (95 % interval 89–97 %; precision 92.3 %, recall 94.3 %), 0 % unsupported evidence quotes; optimistic, thresholds tuned on the same resumes | Keyword only 90.8 %, LLM only 88.3 %; hybrid − keyword +2.4 points (interval +0.2 to +4.9)                                                                                                                                 | [extraction-eval](docs/extraction-eval.md) |
+| Taxonomy           | 19,335 skills, 113,419 aliases from ESCO, O\*NET, Wikidata and Stack Overflow; covers 93.3 % of gold skills                                                                                                   | ESCO alone misses common tools (measured in DESIGN)                                                                                                                                                                        | [taxonomy-review](docs/taxonomy-review.md) |
+| Current role       | Right role first for **65.9 %** of held-out titles (top 3: 78.4 %); asks the user when unsure                                                                                                                 | Title only 63.6 % (top 3: 76.1 %), skills only 9.1 %                                                                                                                                                                       | [career-eval](docs/career-eval.md)         |
+| Next role          | Actual next move in the top 3 for **36.4 %** of 33 held-out moves (95 % interval 22–53 %), ranked by transition strength alone: skill readiness does not change the order (tuned weight 0)                    | Jaccard skill similarity 21.2 %, paired difference +15.2 points (interval −6.1 to +33.3): not significant; readiness alone 9.1 %. Of 180 edges that come only from O\*NET, 10 appear in the histories                      | [career-eval](docs/career-eval.md)         |
+| Career paths       | Real journey in the top 3 paths for 62.5 % of 16; path query p95 **5.2 ms** (recursive CTE, 2,070 role pairs)                                                                                                 | Re-ranking by the skill gap of intermediate roles: first step right 62.5 % vs 56.3 % (one journey; within noise)                                                                                                           | [career-eval](docs/career-eval.md)         |
+| Learning plans     | Tool-calling agent with a validator and repair loop: **8/8** valid plans on gpt-oss-20b (best run, 5 on the first draft) vs 0/8 for a one-shot prompt; 6/8 on an unpaced re-run (spare model qwen3.8-27b)     | Rule-based baseline schedules 60 % of open essentials. The agent's +23-point lead over draft-and-repair (interval +2 to +39) was measured on the spare model only, and the same model moved from 94 % to 81 % between runs | [plan-eval](docs/plan-eval.md)             |
+| API under load     | **400 reads/s at 25 ms p95**, up to ~666/s, 0 failed requests; mixed load with uploads and plans, 0 failures                                                                                                  | 789 ms p95 at 400/s before the profiled fix (+70 % capacity)                                                                                                                                                               | [load-test](docs/load-test.md)             |
+| Tests and security | 303 tests (215 API, 65 data pipeline, 7 contracts, 16 browser; integration tests on a real Postgres); every route checked for 401 and 404; no secrets in history (gitleaks in CI)                             | 2 access-control and resource gaps found and fixed                                                                                                                                                                         | [DESIGN](docs/DESIGN.md#hardening-phase-6) |
 
 ## Stack
 
-| Layer          | Choice                                                                    |
-| -------------- | ------------------------------------------------------------------------- |
-| Monorepo       | npm workspaces + Turborepo                                                |
-| Web            | Next.js 16 (App Router, `src/`), Tailwind v4, TanStack Query, Motion      |
-| API and worker | Node 22+, Express 5, BullMQ (`ROLE=api\|worker\|all`)                     |
-| Contracts      | Zod schemas in `@careerpath/contracts`, shared by web and api             |
-| Database       | PostgreSQL 17 + pgvector + pg_trgm, Drizzle ORM                           |
-| Redis          | Two instances: queue (persistent, `noeviction`) and cache (`allkeys-lru`) |
-| Tests          | Vitest + Supertest                                                        |
+| Layer          | Choice                                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Monorepo       | npm workspaces + Turborepo                                                                                        |
+| Web            | Next.js 16 (App Router, `src/`), Tailwind v4, TanStack Query, Motion                                              |
+| API and worker | Node 22+, Express 5, BullMQ (`ROLE=api\|worker\|all`)                                                             |
+| Contracts      | Zod schemas in `@careerpath/contracts`, shared by web and api                                                     |
+| Database       | PostgreSQL 17 + pgvector + pg_trgm, Drizzle ORM                                                                   |
+| Redis          | Two instances locally (queue `noeviction`, cache `allkeys-lru`); one Upstash database in production, eviction off |
+| Tests          | Vitest + Supertest                                                                                                |
 
 ## Layout
 
@@ -79,16 +80,16 @@ npm run data:verify         # data-quality checks; exits non-zero on failure
 npm run data:report         # regenerates docs/taxonomy-review.md
 ```
 
-| Result                                               | Count                     |
-| ---------------------------------------------------- | ------------------------- |
-| Skills (ESCO + Wikidata + SO tags + O\*NET + survey) | 18,784                    |
-| Aliases used for matching                            | 112,779                   |
-| Roles                                                | 46                        |
-| Role-skill links                                     | ~7,800 (~1,550 essential) |
-| Career moves                                         | ~300                      |
-| Job titles for roles (seed + ESCO)                   | 462                       |
-| Substitution groups / skills in them                 | 22 / 114                  |
-| Skill hierarchy links (ESCO + implied)               | ~6,550                    |
+| Result                                               | Count                   |
+| ---------------------------------------------------- | ----------------------- |
+| Skills (ESCO + Wikidata + SO tags + O\*NET + survey) | 19,335                  |
+| Aliases used for matching                            | 113,419                 |
+| Roles                                                | 46                      |
+| Role-skill links                                     | 7,552 (1,533 essential) |
+| Career moves                                         | 315                     |
+| Job titles for roles (seed + ESCO)                   | 462                     |
+| Substitution groups / skills in them                 | 22 / 114                |
+| Skill hierarchy links (ESCO + implied)               | ~6,550                  |
 
 How a role's skills are scored, and why, is in [docs/DESIGN.md](docs/DESIGN.md#taxonomy).
 
@@ -320,7 +321,16 @@ The Render free tier sleeps after 15 idle minutes, so the first request after th
 the embedding model downloads again after each restart. The landing and sign-in pages wake the API
 in the background, and signed-in pages show a "waking the server up" notice when a request takes
 more than 4 seconds. Idle Redis traffic is kept low by the BullMQ defaults (`BULLMQ_DRAIN_DELAY_SECONDS`
-30, `BULLMQ_STALLED_INTERVAL_MS` 300000) and by running maintenance on in-process timers.
+30, `BULLMQ_STALLED_INTERVAL_MS` 300000) and by running maintenance on in-process timers. Those
+timers also run a minute after every start, and the `Daily check` workflow
+(`.github/workflows/daily.yml`) wakes the API once a day through the public readiness check, so
+expired resumes are deleted even when nobody visits; the workflow fails, and GitHub emails the
+owner, if the site does not come up.
+
+`render.yaml` describes the Render service (secrets are entered in the dashboard, never in the
+file). To measure real latency, run `npm run -w apps/api latency` with `DATABASE_URL` set to the
+production database: it prints p50 and p95 for uploads and plans from the stored timestamps,
+without any resume content.
 
 ## Data attribution
 

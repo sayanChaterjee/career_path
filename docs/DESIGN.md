@@ -25,7 +25,7 @@ scanned PDFs, payments.
 | Graph storage       | Recursive CTE in Postgres, not Neo4j                           | ~50 roles; one fewer system; benchmark vs precomputed all-pairs paths                          |
 | Taxonomy matching   | exact alias → `pg_trgm` → pgvector → kept as unmatched         | Measurable tiers; unmatched mentions show what the taxonomy lacks                              |
 | Embeddings          | Local `all-MiniLM-L6-v2` via transformers.js (384 dims)        | Free, deterministic, no data leaves the machine                                                |
-| Uploaded files      | Bytes in Postgres only until parsed; then only redacted text   | No object storage needed (free tier); no contact details at rest                               |
+| Uploaded files      | Bytes in Postgres only until parsed; then only redacted text   | No object storage needed (free tier); no name or contact details at rest                       |
 | Agent               | Hand-written tool loop, AI SDK only as provider layer          | Every line explainable; LangGraph in v2 for approvals                                          |
 | Tests               | Vitest + Supertest                                             | Native ESM + TypeScript; Jest-compatible API                                                   |
 | TypeScript          | 6.0.x                                                          | typescript-eslint and ts-jest do not support TS 7 yet                                          |
@@ -170,7 +170,7 @@ Each link stores its per-source evidence, so the UI can explain why a skill matt
 
 ```
 POST /resumes ─▶ resumes row (bytes, status=queued) ─▶ BullMQ "extraction" (jobId = resume id)
-worker: parse (unpdf / mammoth / UTF-8) ─▶ clean ─▶ redact email, phone, links ─▶ store text, drop bytes
+worker: parse (unpdf / mammoth / UTF-8) ─▶ clean ─▶ redact name, email, phone, links ─▶ store text, drop bytes
       ─▶ LLM (structured output, providers in order) ─▶ evidence check ─▶ match ─▶ one transaction
 API:  GET /resumes/:id/events ◀─ QueueEvents (one per API process) + 5 s DB poll as a safety net
 ```
@@ -218,9 +218,12 @@ labels pinned to exact taxonomy labels (an `A|B` entry accepts duplicates such a
 
 | Mode    | Precision | Recall | F1     | p50   |
 | ------- | --------- | ------ | ------ | ----- |
-| keyword | 91.1 %    | 88.5 % | 89.8 % | 1 ms  |
-| llm     | 96.6 %    | 81.3 % | 88.3 % | 1.0 s |
-| hybrid  | 89.7 %    | 94.2 % | 91.9 % | 1.2 s |
+| keyword | 93.2 %    | 88.6 % | 90.8 % | 2 ms  |
+| llm     | 97.4 %    | 80.7 % | 88.3 % | 1.2 s |
+| hybrid  | 92.3 %    | 94.3 % | 93.3 % | 1.6 s |
+
+Run on 2026-12-21, after the keyword rules for names, titles and plain words. These resumes are
+also where the thresholds and rules were tuned, so the figures are optimistic.
 
 LLM: Groq `openai/gpt-oss-20b`, about 1,300 tokens a resume. The LLM alone is the most precise but
 skips skills it judges minor; keywords catch those, so hybrid (the default) has the best recall and
@@ -366,8 +369,8 @@ weight was chosen on the tuning split.
   of 0), so next roles are ranked by the graph and readiness is shown beside each.
 - Paths: 94.4 % of journeys reachable within 4 moves (88.9 % before the O\*NET filter and the
   Backend moves to ML engineer, engineering manager, product manager and solutions engineer;
-  next-role accuracy was unchanged); personalised ranking gets the first step right 62.5 % of
-  the time against 56.3 % for the graph alone (one journey of 16, so a small gain at best).
+  next-role accuracy was unchanged); re-ranking by the skill gap of intermediate roles gets the first step right 62.5 %
+  of the time against 56.3 % for the graph alone (one journey of 16, so within noise).
 - Weak points: histories mention 2-5 skills per role, so skill signals are thin; 25 of 63
   observed moves are not a direct transition in the graph (curated moves come from general knowledge, never from these
   histories, so the test stays fair); numbers move by a case or two between runs of the tuning.

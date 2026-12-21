@@ -233,7 +233,8 @@ async function main() {
     ...loadCases(join(repoRoot, "data/private/extraction-eval"), true),
   ];
   const gold = await resolveGold(handle.db, cases);
-  const llm = evalModels(env, process.argv.slice(2));
+  const needsLlm = modeArg.split(",").some((m) => m === "llm" || m === "hybrid");
+  const llm = needsLlm ? evalModels(env, process.argv.slice(2)) : [];
   const raw = dataRawDir(env);
   const matcher = createMatcher({
     db: handle.db,
@@ -344,6 +345,8 @@ async function main() {
       "## How sure",
       "",
       "Intervals are 95% percentile bootstraps over resumes (4,000 resamples, fixed seed). Differences are paired: both modes are scored on the same resampled resumes. An interval that spans zero means this sample cannot tell the two modes apart.",
+      "",
+      "These figures are optimistic. The gold labels were written by the project author, and the matching thresholds and keyword rules were tuned on these same resumes: there is no separate tuning set. A fair comparison needs 30 or more resumes labelled by someone else, scored with the thresholds frozen beforehand.",
       "",
       ...report
         .filter(({ mode }) => mode !== "keyword")
