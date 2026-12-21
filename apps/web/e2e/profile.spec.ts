@@ -25,6 +25,7 @@ const skill = (skillId: number, label: string, mention: string, confidence: numb
 });
 
 const api: Record<string, unknown> = {
+  "/health/ready": { ready: true },
   "/auth/me": { user: { id, email: "someone@example.com", name: "Someone", picture: null } },
   "/roles": { items: [backend] },
   [`/resumes/${id}`]: {

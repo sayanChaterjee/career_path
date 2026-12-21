@@ -97,3 +97,27 @@ describe("errors", () => {
     expect(res.body.error.code).toBe("invalid_json");
   });
 });
+
+describe("GET /health/ready", () => {
+  it("answers without a session with a yes or no and nothing else", async () => {
+    const up = await request(appWith()).get("/health/ready");
+    expect(up.status).toBe(200);
+    expect(up.body).toEqual({ ready: true });
+    const down = await request(appWith({ redisQueue: fail })).get("/health/ready");
+    expect(down.status).toBe(200);
+    expect(down.body).toEqual({ ready: false });
+  });
+
+  it("shares one check between requests for a few seconds", async () => {
+    let probes = 0;
+    const app = appWith({
+      postgres: () => {
+        probes++;
+        return ok();
+      },
+    });
+    await Promise.all([1, 2, 3, 4, 5].map(() => request(app).get("/health/ready")));
+    await request(app).get("/health/ready");
+    expect(probes).toBe(1);
+  });
+});

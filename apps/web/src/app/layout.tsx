@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { currentTheme } from "@/components/layout/shell";
 import { Suspense } from "react";
 import { NavProgress } from "@/components/fx/nav-progress";
+import { ServerGate } from "@/components/layout/server-gate";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <NavProgress />
         </Suspense>
         <Providers>{children}</Providers>
+        <ServerGate />
       </body>
     </html>
   );

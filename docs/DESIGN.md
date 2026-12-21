@@ -521,6 +521,14 @@ a skill, which was not a realistic plan.
   India. Every signed-in route has a `loading.tsx`, so a click shows the new page's outline at once,
   and a thin bar at the top starts on any internal link or in-code navigation and finishes when the
   URL changes.
+- Start-up screen: every page but the landing page asks `/api/health/ready` first. A quick answer
+  shows nothing; otherwise a full-screen "Starting the servers" screen lists the website, the
+  application server and the database, queue and cache, with the time waited, and makes the rest
+  of the page inert until all are ready, so nobody starts an upload that a sleeping server would
+  drop. A tab that saw the servers ready in the last minute does not ask again, and a tab back
+  after 10 minutes in the background asks again. When the servers come up, the page's queries
+  refetch. `/health/ready` needs no session and answers only `{ ready }`; one check is shared for
+  5 seconds, so anonymous requests cannot multiply database pings.
 - Waiting states say what is running. Plans and the skill-finding step say a language model is at
   work, with the planner's real steps and the time so far; opening a role says it is a database
   lookup, because no model is called.

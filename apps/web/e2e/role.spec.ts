@@ -13,6 +13,7 @@ const fullstack = role("fullstack-developer", "Full-stack developer", 2);
 const architect = role("software-architect", "Software architect", 3);
 
 const api: Record<string, unknown> = {
+  "/health/ready": { ready: true },
   "/auth/me": {
     user: { id, email: "someone@example.com", name: "Someone", picture: null },
   },

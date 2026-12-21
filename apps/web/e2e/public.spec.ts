@@ -139,3 +139,50 @@ test.describe("without JavaScript", () => {
     await expect(heading).toHaveCSS("opacity", "1");
   });
 });
+
+test("a sleeping server holds the page behind a start-up screen until it answers", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([{ name: "cp_session", value: "e2e", url: "http://localhost:3100" }]);
+  let awake = false;
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/health/ready")
+      return awake ? route.fulfill({ json: { ready: true } }) : route.fulfill({ status: 502 });
+    if (path === "/api/auth/me")
+      return route.fulfill({
+        json: {
+          user: {
+            id: "11111111-1111-4111-8111-111111111111",
+            email: "a@example.com",
+            name: "A",
+            picture: null,
+          },
+        },
+      });
+    return route.fulfill({ json: { items: [] } });
+  });
+
+  await page.goto("/account");
+  const gate = page.getByRole("dialog", { name: "Starting the servers" });
+  await expect(gate).toBeVisible();
+  await expect(page.locator("main")).toHaveJSProperty("inert", false);
+  expect(
+    await page.evaluate(() => [...document.body.children].some((el) => (el as HTMLElement).inert)),
+  ).toBe(true);
+
+  awake = true;
+  await expect(gate).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeEnabled();
+  expect(
+    await page.evaluate(() => [...document.body.children].some((el) => (el as HTMLElement).inert)),
+  ).toBe(false);
+});
+
+test("the landing page never waits for the servers", async ({ page }) => {
+  await page.route("**/api/**", (route) => route.fulfill({ status: 502 }));
+  await page.goto("/");
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("dialog", { name: "Starting the servers" })).toHaveCount(0);
+});
