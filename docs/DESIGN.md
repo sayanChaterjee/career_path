@@ -24,7 +24,7 @@ scanned PDFs, payments.
 | Source of truth     | Postgres `resumes.status`; Redis only delivers                 | Redis can lose ~1 s of writes; a sweeper re-queues resumes stuck for 15 min                    |
 | Graph storage       | Recursive CTE in Postgres, not Neo4j                           | ~50 roles; one fewer system; benchmark vs precomputed all-pairs paths                          |
 | Taxonomy matching   | exact alias → `pg_trgm` → pgvector → kept as unmatched         | Measurable tiers; unmatched mentions show what the taxonomy lacks                              |
-| Embeddings          | Local `all-MiniLM-L6-v2` via transformers.js (384 dims)        | Free, deterministic, no data leaves the machine                                                |
+| Embeddings          | Local `gte-small` via transformers.js (384 dims)               | Free, deterministic, no data leaves the machine                                                |
 | Uploaded files      | Bytes in Postgres only until parsed; then only redacted text   | No object storage needed (free tier); no name or contact details at rest                       |
 | Agent               | Hand-written tool loop, AI SDK only as provider layer          | Every line explainable; LangGraph in v2 for approvals                                          |
 | Tests               | Vitest + Supertest                                             | Native ESM + TypeScript; Jest-compatible API                                                   |
@@ -109,6 +109,16 @@ with personal data removed before any LLM call.
   expression" and "eventual consistency", because Wikidata types them inconsistently.
 - A Wikidata technology merges into an ESCO skill when their base labels match and the ESCO skill
   is in ESCO's digital collection (70 merges, e.g. PostgreSQL, SQL, Python).
+- Duplicates the automatic rule misses are merged from a reviewed list
+  (`packages/data/src/seed/merges.ts`, 54 pairs such as Wikidata "computer security" into ESCO
+  "cyber security", "Xcode 12" into "Xcode"). Candidates came from equal labels after spelling
+  normalisation and from embedding similarity of at least 0.85; each was checked by hand, and
+  lookalikes stay apart ("Graphite" the monitoring tool, "Flux" the React pattern, "orchestration").
+  Activities that ESCO phrases as verbs ("use object-oriented programming" against Wikidata
+  "object-oriented programming") are not merged yet. The ESCO skill keeps its id and gains the
+  duplicate's aliases and identifiers; the duplicate is retired, stored resume skills are
+  re-pointed during the import, and `data:verify` fails if a merged duplicate comes back. A merge
+  is skipped, and counted, if the duplicate's label changes upstream.
 - Alias confidence: label 1.0 and manual 1.0 > Wikidata 0.9–0.95 > ESCO alternative 0.8 > O\*NET
   or survey 0.75–0.85 > ESCO hidden 0.6. Ties break by source priority. This is what makes
   "tensorflow" resolve to the TensorFlow technology, not to "computer vision".
@@ -192,7 +202,7 @@ API:  GET /resumes/:id/events ◀─ QueueEvents (one per API process) + 5 s DB 
 | ------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | alias   | whole-name variants (`X (Y)`, `X framework`, `X APIs`) against `skill_aliases`                                   | no splitting into words or acronyms ("Argo CD" ≠ "CD")          |
 | trigram | `pg_trgm` similarity ≥ 0.8 on aliases (GIN index); was 0.6, raised after the public benchmark (see linking-eval) | not if one name contains the other ("Grafana" ≠ "Grafana Loki") |
-| vector  | MiniLM embedding, nearest skill by cosine (HNSW), ≥ 0.82                                                         | only for what the first two tiers missed                        |
+| vector  | gte-small embedding, nearest skill by cosine (HNSW), ≥ 0.92; only embeddings from the same model are searched    | only for what the first two tiers missed                        |
 
 Results are cached in Redis per graph version (`skillmatch:v{n}:{mention}`), so a taxonomy import
 invalidates them without a flush.
@@ -331,7 +341,7 @@ four languages.
   same way. They still count when guessing the current role, where they help tell roles apart
   (65.9 % top-1 with them, 55.7 % without), but a user is never told to learn them.
 - **Readiness** = earned essential importance / total essential importance.
-- **Fit across roles** = earned / (total + 4). Without the prior, roles with few requirements
+- **Fit across roles** = earned / (total + 8). Without the prior, roles with few requirements
   win on little evidence (business analyst ranked above backend developer for a Java resume).
 
 ### Current role
@@ -339,14 +349,14 @@ four languages.
 Each role has job titles: the seed's (`packages/data/src/seed/titles.ts`, written from common job
 titles, not from the evaluation data) and the titles of ESCO occupations that map to only that
 role. The latest job title on the resume is embedded and compared with them; the score is title
-similarity + 2 × fit. A senior title never maps to a role titled junior, a junior title never to
+similarity + 0.5 × fit. A senior title never maps to a role titled junior, a junior title never to
 architect or manager level. Generic titles ("Senior Software Engineer") stay ambiguous, so the
 API returns `basis` (`given`, `title` or `skills`) and `confident`, and takes `from` to override
-the guess. A guess is confident when the top role leads the runner-up by at least 0.09; the margin
-was chosen on the tuning split as the smallest giving 80% top-1 accuracy (held out: 64% of guesses
-confident, 84% of those right). A guess from skills alone is never confident. Otherwise
+the guess. A guess is confident when the top role leads the runner-up by at least 0.02; the margin
+was chosen on the tuning split as the smallest giving 80% top-1 accuracy (held out: 67% of guesses
+confident, 86% of those right). A guess from skills alone is never confident. Otherwise
 `/resumes/:id/current-role` lists the top five candidates and the agent and UI ask the user to
-pick. The right role is among them for only 66% of held-out unsure cases, so the picker must also
+pick. The right role is among them for only 72% of held-out unsure cases, so the picker must also
 offer every role.
 
 ### Paths
@@ -362,11 +372,12 @@ Redis under the graph version.
 40 anonymised career histories, split by a hash of the id into tuning and held-out test; every
 weight was chosen on the tuning split.
 
-- Current role: title + fit 65.9 % top-1, 78.4 % top-3; title only 63.6 % / 76.1 %; skills only
-  9.1 % / 21.6 %.
-- Next role: the transition graph puts the actual move in the top 3 36.4 % of the time against
-  21.2 % for skill Jaccard. Re-ranking by readiness did not help (the tuning split picks a weight
-  of 0), so next roles are ranked by the graph and readiness is shown beside each.
+- Current role: title + fit 67.0 % top-1, 79.5 % top-3; title only 68.2 % / 78.4 %; skills only
+  6.8 % / 23.9 %.
+- Next role: the transition graph puts the actual move in the top 3 39.4 % of the time against
+  18.2 % for skill Jaccard. Re-ranking by readiness barely matters: the tuning split picks a weight
+  of 0.5 by a 0.002 MRR margin, and it changes no top-1 or top-3 result, so next roles are in
+  effect ranked by the graph and readiness is shown beside each.
 - Paths: 94.4 % of journeys reachable within 4 moves (88.9 % before the O\*NET filter and the
   Backend moves to ML engineer, engineering manager, product manager and solutions engineer;
   next-role accuracy was unchanged); re-ranking by the skill gap of intermediate roles gets the first step right 62.5 %

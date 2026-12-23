@@ -40,10 +40,17 @@ export interface SubstitutionGroupSeed {
   implies?: string[];
 }
 
+export interface MergeSeed {
+  from: string;
+  label: string;
+  into: string;
+}
+
 export interface Seeds {
   roles: RoleSeed[];
   transitions: TransitionSeed[];
   aliases: AliasSeed[];
   groups?: SubstitutionGroupSeed[];
   titles?: Record<string, string[]>;
+  merges?: MergeSeed[];
 }

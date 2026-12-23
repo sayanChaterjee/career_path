@@ -4,6 +4,7 @@ import { readCsv } from "./lib/csv";
 import { exists } from "./lib/files";
 import { CROSSWALK } from "./sources/catalog";
 import { resolveSkill } from "./resolve";
+import { skillMerges } from "./seed/merges";
 
 const MIN_SCORED_ESSENTIALS = 4;
 
@@ -68,6 +69,21 @@ export async function verify(
     sql`select count(*)::int as n from role_skills rs join skills s on s.id = rs.skill_id where s.retired_at is not null`,
   );
   add("no role skill points to a retired skill", orphanRefs === 0, `${orphanRefs} references`);
+
+  const mergedKeys = sql.join(
+    skillMerges.map((m) => sql`${m.from}`),
+    sql`, `,
+  );
+  const mergedActive = await count(
+    db,
+    sql`select count(*)::int as n from skills where retired_at is null and source_key in (${mergedKeys})`,
+  );
+  add("merged duplicates stay retired", mergedActive === 0, `${mergedActive} active`);
+  const mergedRefs = await count(
+    db,
+    sql`select count(*)::int as n from resume_skills r join skills s on s.id = r.skill_id where s.source_key in (${mergedKeys})`,
+  );
+  add("no resume skill points to a merged duplicate", mergedRefs === 0, `${mergedRefs} references`);
 
   const minEssential = full ? 8 : 1;
   const weak = (

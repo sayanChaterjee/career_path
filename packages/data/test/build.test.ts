@@ -99,6 +99,46 @@ describe("buildTaxonomy: skills", () => {
   });
 });
 
+describe("buildTaxonomy: reviewed merges", () => {
+  const tf = { from: "wd:Q21447895", label: "TensorFlow", into: "computer vision" };
+  const aws = { from: "survey:amazon web services (aws)", label: "Amazon Web Services (AWS)", into: "SQL" };
+
+  it("folds a duplicate into its ESCO skill, keeping its aliases and identifiers", () => {
+    const b = build((s) => (s.merges = [tf]));
+    expect(b.skills.some((s) => s.sourceKey === tf.from)).toBe(false);
+    const cv = b.skills.find((s) => s.label === "computer vision")!;
+    expect(cv).toMatchObject({ wikidataId: "Q21447895", stackoverflowTag: "tensorflow" });
+    const best = b.aliases
+      .filter((a) => a.aliasNormalized === "tensorflow")
+      .sort((x, y) => y.confidence - x.confidence)[0];
+    expect(best?.sourceKey).toBe(cv.sourceKey);
+    expect(b.merges).toEqual([{ from: tf.from, into: cv.sourceKey }]);
+    expect(b.stats).toMatchObject({ merges_applied: 1, merges_unused: 0 });
+  });
+
+  it("moves role links of a merged skill onto the surviving skill", () => {
+    const before = skillsOf(build(), "backend-developer").find((r) => r.skillKey === aws.from);
+    expect(before).toBeDefined();
+    const b = build((s) => (s.merges = [aws]));
+    const keys = b.roleSkills.filter((r) => r.roleSlug === "backend-developer").map((r) => r.skillKey);
+    expect(keys).not.toContain(aws.from);
+    const sql = b.skills.find((s) => s.label === "SQL")!.sourceKey;
+    expect(keys.filter((k) => k === sql)).toHaveLength(1);
+  });
+
+  it("does not merge when the duplicate's label changed upstream", () => {
+    const b = build((s) => (s.merges = [{ ...tf, label: "TensorFlow 2" }]));
+    expect(b.skills.some((s) => s.sourceKey === tf.from)).toBe(true);
+    expect(b.stats).toMatchObject({ merges_applied: 0, merges_unused: 1, merges_label_changed: 1 });
+  });
+
+  it("fails when the ESCO skill to merge into does not exist", () => {
+    expect(() => build((s) => (s.merges = [{ ...tf, into: "no such skill" }]))).toThrow(
+      /matches 0/,
+    );
+  });
+});
+
 describe("buildTaxonomy: Stack Overflow tags", () => {
   const built = buildTaxonomy(fixtureSources(), fixtureSeeds(), fixtureOptions);
   const skill = (label: string) => built.skills.find((s) => s.label === label);

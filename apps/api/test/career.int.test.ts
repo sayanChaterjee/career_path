@@ -25,6 +25,7 @@ import { createResumeRepository } from "../src/modules/resumes/resumes.repositor
 import { createResumeService } from "../src/modules/resumes/resumes.service";
 import { testAuth } from "./helpers/auth";
 import { apiTestDb, hasTestDb, seedSkills } from "./helpers/db";
+import { EMBEDDING_MODEL } from "@careerpath/data/embed";
 
 const ORIGIN = "http://localhost:3100";
 const { auth, signIn } = testAuth();
@@ -152,6 +153,7 @@ describe.skipIf(!hasTestDb)("career API", () => {
     career = createCareerService({
       repo: createCareerRepository(handle.db),
       groupLabel: (s) => (s === "general_purpose_language" ? "a programming language" : s),
+      settings: { transferCredit: 0.5, fitPrior: 4, beta: 0 },
     });
     app = createApp({
       env: { ROLE: "api", WEB_ORIGIN: ORIGIN, NODE_ENV: "test" },
@@ -338,8 +340,8 @@ describe.skipIf(!hasTestDb)("career API", () => {
       ["devops-engineer", 1],
     ] as const) {
       await handle.pool.query(
-        `insert into role_titles (role_id, title, title_normalized, source, embedding) values ($1, $2, lower($2), 'seed', $3::vector)`,
-        [role.get(slug), slug, `[${vec(i).join(",")}]`],
+        `insert into role_titles (role_id, title, title_normalized, source, embedding, embedding_model) values ($1, $2, lower($2), 'seed', $3::vector, $4)`,
+        [role.get(slug), slug, `[${vec(i).join(",")}]`, EMBEDDING_MODEL],
       );
     }
     await handle.pool.query(

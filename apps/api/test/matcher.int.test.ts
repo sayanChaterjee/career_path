@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DbHandle } from "@careerpath/db";
 import { createMatcher, matchVariants } from "../src/modules/resumes/extraction/matcher";
+import { EMBEDDING_MODEL } from "@careerpath/data/embed";
 import { apiTestDb, hasTestDb, seedSkills, unitVector } from "./helpers/db";
 
 describe("matchVariants", () => {
@@ -81,6 +82,18 @@ describe.skipIf(!hasTestDb)("matcher against Postgres", () => {
     });
     expect(result.get("underwater basket weaving")).toMatchObject({ skillId: null, tier: "none" });
     expect(embedded).toEqual([["automated deployment pipelines", "underwater basket weaving"]]);
+  });
+
+  it("ignores embeddings made by a different model than the one embedding the query", async () => {
+    await handle.pool.query(`update skills set embedding_model = 'other-model' where id = $1`, [
+      ids.get("continuous delivery"),
+    ]);
+    const result = await matcher()(["automated deployment pipelines"]);
+    await handle.pool.query(`update skills set embedding_model = $2 where id = $1`, [
+      ids.get("continuous delivery"),
+      EMBEDDING_MODEL,
+    ]);
+    expect(result.get("automated deployment pipelines")).toMatchObject({ tier: "none" });
   });
 
   it("does not map a product to a different product that shares a word", async () => {

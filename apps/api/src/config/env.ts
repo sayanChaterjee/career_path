@@ -69,7 +69,7 @@ const EnvSchema = z
     OLLAMA_BASE_URL: optional(z.url()),
     OLLAMA_MODEL: z.string().default("qwen3:4b"),
     TRIGRAM_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.8),
-    VECTOR_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.82),
+    VECTOR_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.92),
 
     UPLOAD_MAX_BYTES: z.coerce
       .number()

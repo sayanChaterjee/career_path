@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { createDb, runMigrations, type DbHandle } from "@careerpath/db";
+import { EMBEDDING_MODEL } from "@careerpath/data/embed";
 
 const base = process.env.TEST_DATABASE_URL;
 
@@ -35,6 +36,7 @@ export type SeedSkill = {
   kind?: "skill" | "knowledge" | "technology";
   aliases?: [string, number][];
   embedding?: number[];
+  embeddingModel?: string;
 };
 
 export async function seedSkills(
@@ -45,8 +47,14 @@ export async function seedSkills(
   for (const [i, s] of skills.entries()) {
     const embedding = s.embedding ? `[${s.embedding.join(",")}]` : null;
     const { rows } = await handle.pool.query<{ id: number }>(
-      `insert into skills (source_key, label, kind, is_digital, embedding) values ($1, $2, $3, true, $4::vector) returning id`,
-      [`test:${i}`, s.label, s.kind ?? "technology", embedding],
+      `insert into skills (source_key, label, kind, is_digital, embedding, embedding_model) values ($1, $2, $3, true, $4::vector, $5) returning id`,
+      [
+        `test:${i}`,
+        s.label,
+        s.kind ?? "technology",
+        embedding,
+        embedding ? (s.embeddingModel ?? EMBEDDING_MODEL) : null,
+      ],
     );
     const id = rows[0]!.id;
     ids.set(s.label, id);

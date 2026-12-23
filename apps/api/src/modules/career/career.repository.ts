@@ -4,6 +4,7 @@ import type { RoleSummary } from "@careerpath/contracts";
 import type { RequirementRow } from "./gap";
 import type { Edge, RawPath } from "./graph";
 import type { Experience } from "./seniority";
+import { EMBEDDING_MODEL } from "@careerpath/data/embed";
 
 export type RoleRow = RoleSummary & { id: number; description: string };
 
@@ -98,7 +99,7 @@ export function createCareerRepository(db: Database) {
       const { rows } = await db.execute<{ roleId: number; sim: number }>(sql`
         select t.role_id as "roleId", max(1 - (t.embedding <=> ${`[${embedding.join(",")}]`}::vector))::float8 as sim
         from role_titles t join roles r on r.id = t.role_id and r.retired_at is null
-        where t.embedding is not null
+        where t.embedding is not null and t.embedding_model = ${EMBEDDING_MODEL}
         group by t.role_id
       `);
       return new Map(rows.map((r) => [r.roleId, Number(r.sim)]));

@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { sql } from "drizzle-orm";
 import { parse } from "csv-parse/sync";
 import { createDb, type Database } from "@careerpath/db";
-import { embedTexts } from "@careerpath/data/embed";
+import { embedTexts, EMBEDDING_MODEL } from "@careerpath/data/embed";
 import { normalizeAlias } from "@careerpath/data/normalize";
 import { loadEnv } from "../config/env";
 import { loadDictionary, scanKeywords } from "../modules/resumes/extraction/keyword";
@@ -90,7 +90,7 @@ function vectorRanker(db: Database, raw: string): Ranker {
     for (const v of vectors) {
       const { rows } = await db.execute<{ id: number }>(sql`
         select s.id from skills s
-        where s.retired_at is null and s.embedding is not null
+        where s.retired_at is null and s.embedding is not null and s.embedding_model = ${EMBEDDING_MODEL}
         order by s.embedding <=> ${`[${v.join(",")}]`}::vector
         limit ${K}
       `);
@@ -132,6 +132,7 @@ function merge(...lists: number[][]): number[] {
 
 async function main() {
   const env = loadEnv();
+  const modelLabel = EMBEDDING_MODEL.replace(/^Xenova\//, "");
   const split = process.argv.includes("--validation") ? "validation" : "test";
   const write = process.argv.includes("--write");
   if (write && split !== "test") throw new Error("--write reports the test split only");
@@ -160,7 +161,7 @@ async function main() {
         });
       },
     ],
-    ["Vector similarity only (MiniLM, top 10)", vector],
+    [`Vector similarity only (${modelLabel}, top 10)`, vector],
     [
       "CareerPath tiers as a ranked list (alias, trigram, then vector)",
       async (inputs) => {
@@ -179,7 +180,7 @@ async function main() {
     ],
   ];
   const sentenceMethods: [string, Ranker][] = [
-    ["Vector similarity of the whole sentence (MiniLM, top 10)", vector],
+    [`Vector similarity of the whole sentence (${modelLabel}, top 10)`, vector],
     [
       "CareerPath keyword tagger, then vector similarity to fill the list",
       async (inputs) => {
@@ -301,6 +302,8 @@ async function main() {
     "- Span level is an easier task than sentence level, since the span is given. Compare span-level rows with each other, and the published rows with the sentence-level rows, which are closer to the published setting.",
     "- These test sets are for measurement only. Any change to thresholds or tiers must be chosen on the validation files (`*-validation.csv`), never on these.",
     `- The trigram threshold was raised from 0.6 to 0.8 on 2026-12-21. It was chosen on the validation files by F0.5 of single answers (precision counted twice), comparing 0.6, 0.7, 0.75, 0.8, a limit of one to three words per mention, and no trigram tier; 0.8 was best, by one or two spans over 0.75 and over no trigram tier. On these test files it took the deployed matcher's precision from 51.5% to 60.7% (TECH) and from 56.5% to 65.6% (HOUSE), while recall went from 27.2% to 26.6% and from 18.8% to 16.9%. On the 8 resumes, with identical cached LLM output, hybrid precision went from 91.7% to 92.3% and recall stayed at 94.3%.`,
+    `- The embedding model changed from all-MiniLM-L6-v2 to gte-small on 2026-12-23, with the vector threshold moved from 0.82 to 0.92 for its score scale. bge-small-en-v1.5, e5-small-v2 and gte-small (all 384 dimensions) were compared on the validation files; gte-small had the best ranked-list and sentence-level RP@10 on both sets, and 0.92 the best F0.5 of single answers. It also held on the 8 resumes (hybrid F1 93.3% to 93.7%, identical cached LLM output) and the career evaluation. On these test files it alone took the deployed matcher from precision 60.7% and recall 26.6% to 55.4% and 33.7% (TECH), and from 65.6% and 16.9% to 58.1% and 25.3% (HOUSE): more answers, slightly less often right.`,
+    `- 54 reviewed duplicate concepts were merged into their ESCO skill on the same day (\`packages/data/src/seed/merges.ts\`; for example Wikidata "computer security" into ESCO "cyber security"), chosen from the taxonomy itself, not from these files. With gte-small, the merges took the deployed matcher to precision 59.0% and recall 36.2% (TECH) and 60.1% and 26.9% (HOUSE).`,
     "",
   );
   const text = lines.join("\n");

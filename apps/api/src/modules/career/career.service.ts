@@ -41,14 +41,14 @@ export type CareerSettings = {
 };
 
 export const DEFAULT_CAREER_SETTINGS: CareerSettings = {
-  fitPrior: 4,
-  titleFitWeight: 2,
-  beta: 0,
+  fitPrior: 8,
+  titleFitWeight: 0.5,
+  beta: 0.5,
   lambda: 0.25,
-  transferCredit: 0.5,
+  transferCredit: 0.25,
   maxHops: 4,
   candidatePaths: 12,
-  confidentMargin: 0.09,
+  confidentMargin: 0.02,
 };
 
 export type CareerServiceDeps = {

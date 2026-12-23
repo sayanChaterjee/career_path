@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import type { Database } from "@careerpath/db";
 import { normalizeAlias } from "@careerpath/data/normalize";
+import { EMBEDDING_MODEL } from "@careerpath/data/embed";
 
 export type MatchTier = "alias" | "trigram" | "vector" | "none";
 
@@ -120,7 +121,7 @@ async function vectorTier(
     const { rows } = await db.execute<Row>(sql`
       select ${key} as key, s.id, s.label, s.kind, 1 - (s.embedding <=> ${literal}::vector) as score
       from skills s
-      where s.retired_at is null and s.embedding is not null
+      where s.retired_at is null and s.embedding is not null and s.embedding_model = ${EMBEDDING_MODEL}
       order by s.embedding <=> ${literal}::vector
       limit 1
     `);

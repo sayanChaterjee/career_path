@@ -77,6 +77,7 @@ export interface BuiltTaxonomy {
   roles: RoleRecord[];
   roleSkills: RoleSkillRecord[];
   transitions: TransitionRecord[];
+  merges: { from: string; into: string }[];
   stats: Record<string, number>;
 }
 
@@ -181,12 +182,47 @@ interface Candidate {
   priority: number;
 }
 
+const MERGED_LABEL_SOURCE: Record<string, [AliasSource, number]> = {
+  wd: ["wikidata", 0.95],
+  so: ["stackoverflow", 0.9],
+  onet: ["onet", 0.85],
+  survey: ["survey", 0.85],
+};
+
 class SkillIndex {
   readonly skills = new Map<string, SkillRecord>();
   private readonly aliases = new Map<string, Map<string, AliasRecord>>();
   private readonly byAlias = new Map<string, Candidate[]>();
+  private readonly redirects = new Map<string, { into: string; label: string }>();
+  readonly merged = new Map<string, string>();
+  readonly mergeLabelChanged: string[] = [];
+
+  redirect(from: string, into: string, label: string) {
+    this.redirects.set(from, { into, label });
+  }
+
+  canonical(key: string): string {
+    return this.merged.get(key) ?? key;
+  }
 
   addSkill(record: SkillRecord) {
+    const redirect = this.redirects.get(record.sourceKey);
+    if (redirect && !this.merged.has(record.sourceKey)) {
+      if (redirect.label === record.label) this.merged.set(record.sourceKey, redirect.into);
+      else this.mergeLabelChanged.push(record.sourceKey);
+    }
+    const into = this.merged.get(record.sourceKey);
+    if (into) {
+      const target = this.skills.get(into)!;
+      target.wikidataId ??= record.wikidataId;
+      target.stackoverflowTag ??= record.stackoverflowTag;
+      const [source, confidence] = MERGED_LABEL_SOURCE[record.sourceKey.split(":")[0]!] ?? [
+        "manual",
+        0.9,
+      ];
+      this.addAlias(into, record.label, source, confidence);
+      return target;
+    }
     const existing = this.skills.get(record.sourceKey);
     if (existing) return existing;
     this.skills.set(record.sourceKey, record);
@@ -194,7 +230,8 @@ class SkillIndex {
     return record;
   }
 
-  addAlias(key: string, alias: string, source: AliasSource, confidence: number) {
+  addAlias(rawKey: string, alias: string, source: AliasSource, confidence: number) {
+    const key = this.canonical(rawKey);
     const normalized = normalizeAlias(alias);
     if (normalized.length === 0 || normalized.length > 200) return;
     const perSkill = this.aliases.get(key) ?? new Map<string, AliasRecord>();
@@ -301,6 +338,16 @@ export function buildTaxonomy(
     bump("esco_skills");
   }
 
+  const escoByLabel = new Map<string, string[]>();
+  for (const s of sources.esco.skills)
+    escoByLabel.set(s.label, [...(escoByLabel.get(s.label) ?? []), `esco:${s.uri}`]);
+  for (const merge of seeds.merges ?? []) {
+    const targets = escoByLabel.get(merge.into) ?? [];
+    if (targets.length !== 1)
+      throw new Error(`merge ${merge.from}: ESCO skill "${merge.into}" matches ${targets.length}`);
+    index.redirect(merge.from, targets[0]!, merge.label);
+  }
+
   const plain = plainWords(sources.esco.skills.map((sk) => sk.description));
   const wikidataByBase = new Map<string, string>();
   for (const item of sources.wikidata) {
@@ -392,13 +439,13 @@ export function buildTaxonomy(
     }
     const label = name.replace(/\s+software$/i, "").trim();
     const key = `${source}:${normalizeAlias(label)}`;
-    if (!index.skills.has(key)) {
-      index.addSkill(technologyFrom(key, label));
+    if (!index.skills.has(index.canonical(key))) {
+      const added = index.addSkill(technologyFrom(key, label));
       for (const variant of nameVariants(name).slice(1)) index.addAlias(key, variant, source, 0.75);
-      bump(`${source}_created`);
+      if (added.sourceKey === key) bump(`${source}_created`);
     }
     index.addAlias(key, name, source, 0.85);
-    return key;
+    return index.canonical(key);
   };
 
   const surveyRoleNames = new Set(sources.survey.roles.keys());
@@ -584,6 +631,10 @@ export function buildTaxonomy(
   stats.transitions = transitions.length;
   const aliases = index.allAliases();
   stats.aliases = aliases.length;
+  const merges = [...index.merged].map(([from, into]) => ({ from, into }));
+  stats.merges_applied = merges.length;
+  stats.merges_unused = (seeds.merges?.length ?? 0) - merges.length;
+  stats.merges_label_changed = index.mergeLabelChanged.length;
 
   return {
     skills: [...index.skills.values()],
@@ -592,6 +643,7 @@ export function buildTaxonomy(
     roles,
     roleSkills,
     transitions,
+    merges,
     stats,
   };
 }

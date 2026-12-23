@@ -4,7 +4,22 @@ import { sql } from "drizzle-orm";
 import type { Database } from "@careerpath/db";
 import { chunk } from "./lib/files";
 
-export const EMBEDDING_MODEL = "Xenova/all-MiniLM-L6-v2";
+const MODELS = {
+  "Xenova/all-MiniLM-L6-v2": { pooling: "mean", prefix: "" },
+  "Xenova/bge-small-en-v1.5": { pooling: "cls", prefix: "" },
+  "Xenova/e5-small-v2": { pooling: "mean", prefix: "query: " },
+  "Xenova/gte-small": { pooling: "mean", prefix: "" },
+} as const;
+
+type ModelName = keyof typeof MODELS;
+
+function modelName(): ModelName {
+  const name = process.env.EMBEDDING_MODEL ?? "Xenova/gte-small";
+  if (!(name in MODELS)) throw new Error(`unknown EMBEDDING_MODEL ${name}`);
+  return name as ModelName;
+}
+
+export const EMBEDDING_MODEL = modelName();
 export const EMBEDDING_DIMENSIONS = 384;
 
 let extractor: Promise<FeatureExtractionPipeline> | undefined;
@@ -15,10 +30,20 @@ export function getExtractor(raw: string): Promise<FeatureExtractionPipeline> {
   return extractor;
 }
 
+const EMBED_BATCH = 16;
+
 export async function embedTexts(raw: string, texts: string[]): Promise<number[][]> {
   const extract = await getExtractor(raw);
-  const output = await extract(texts, { pooling: "mean", normalize: true });
-  return output.tolist() as number[][];
+  const { pooling, prefix } = MODELS[EMBEDDING_MODEL];
+  const out: number[][] = [];
+  for (const batch of chunk(texts, EMBED_BATCH)) {
+    const output = await extract(
+      batch.map((t) => prefix + t),
+      { pooling, normalize: true },
+    );
+    out.push(...(output.tolist() as number[][]));
+  }
+  return out;
 }
 
 export async function embedSkills(

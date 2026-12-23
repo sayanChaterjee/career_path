@@ -89,6 +89,35 @@ async function upsertRoles(tx: Tx, built: BuiltTaxonomy): Promise<Map<string, nu
   return ids;
 }
 
+async function repointMerged(tx: Tx, merges: BuiltTaxonomy["merges"]): Promise<number> {
+  if (merges.length === 0) return 0;
+  const pairs = sql.join(
+    merges.map((m) => sql`(${m.from}::text, ${m.into}::text)`),
+    sql`, `,
+  );
+  await tx.execute(sql`
+    create temp table merge_pairs on commit drop as
+    select f.id as from_id, i.id as into_id
+    from (values ${pairs}) as m(from_key, into_key)
+    join skills f on f.source_key = m.from_key
+    join skills i on i.source_key = m.into_key
+  `);
+  await tx.execute(sql`
+    delete from resume_skills r using merge_pairs p
+    where r.skill_id = p.from_id and exists (
+      select 1 from resume_skills o
+      left join merge_pairs q on q.from_id = o.skill_id
+      where o.resume_id = r.resume_id and o.id <> r.id
+        and (o.skill_id = p.into_id or (q.into_id = p.into_id and o.id < r.id))
+    )
+  `);
+  const moved = await tx.execute(sql`
+    update resume_skills r set skill_id = p.into_id
+    from merge_pairs p where r.skill_id = p.from_id
+  `);
+  return moved.rowCount ?? 0;
+}
+
 export async function persistTaxonomy(
   db: Database,
   built: BuiltTaxonomy,
@@ -100,6 +129,7 @@ export async function persistTaxonomy(
       if (v === undefined) throw new Error(`no id for skill ${key}`);
       return v;
     };
+    built.stats.resume_skills_repointed = await repointMerged(tx, built.merges);
 
     await tx.delete(skillAliases);
     for (const batch of chunk(built.aliases, BATCH)) {
