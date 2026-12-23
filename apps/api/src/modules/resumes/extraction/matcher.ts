@@ -3,6 +3,7 @@ import type { Redis } from "ioredis";
 import type { Database } from "@careerpath/db";
 import { normalizeAlias } from "@careerpath/data/normalize";
 import { EMBEDDING_MODEL } from "@careerpath/data/embed";
+import type { Reranker } from "./rerank";
 
 export type MatchTier = "alias" | "trigram" | "vector" | "none";
 
@@ -22,6 +23,7 @@ export type MatcherDeps = {
   embed?: Embedder;
   trigramMin: number;
   vectorMin: number;
+  rerank?: RerankOptions;
   cacheTtlSeconds?: number;
 };
 
@@ -107,15 +109,19 @@ async function trigramTier(
   );
 }
 
+export type RerankOptions = { rerank: Reranker; floor: number; candidates: number };
+
 async function vectorTier(
   db: Database,
   embed: Embedder,
   keys: string[],
   min: number,
+  rerank?: RerankOptions,
 ): Promise<Map<string, SkillMatch>> {
   if (keys.length === 0) return new Map();
   const vectors = await embed(keys);
-  const out = new Map<string, SkillMatch>();
+  const limit = rerank ? rerank.candidates : 1;
+  const nearest: Row[][] = [];
   for (const [i, key] of keys.entries()) {
     const literal = `[${vectors[i]!.join(",")}]`;
     const { rows } = await db.execute<Row>(sql`
@@ -123,18 +129,46 @@ async function vectorTier(
       from skills s
       where s.retired_at is null and s.embedding is not null and s.embedding_model = ${EMBEDDING_MODEL}
       order by s.embedding <=> ${literal}::vector
-      limit 1
+      limit ${limit}
     `);
-    const row = rows[0];
-    if (row && row.score >= min) {
-      out.set(key, {
-        skillId: row.id,
-        label: row.label,
-        kind: row.kind,
-        tier: "vector",
-        score: row.score,
+    nearest.push(rows);
+  }
+
+  const out = new Map<string, SkillMatch>();
+  const take = (key: string, row: Row) =>
+    out.set(key, {
+      skillId: row.id,
+      label: row.label,
+      kind: row.kind,
+      tier: "vector",
+      score: row.score,
+    });
+
+  if (rerank) {
+    const asked = keys
+      .map((key, i) => ({ key, rows: nearest[i]!.filter((r) => r.score >= rerank.floor) }))
+      .filter((a) => a.rows.length > 0);
+    const picks =
+      asked.length > 0
+        ? await rerank.rerank(
+            asked.map((a) => ({
+              mention: a.key,
+              options: a.rows.map((r) => ({ id: r.id, label: r.label })),
+            })),
+          )
+        : [];
+    if (picks) {
+      asked.forEach((a, i) => {
+        const row = a.rows.find((r) => r.id === picks[i]);
+        if (row) take(a.key, row);
       });
+      return out;
     }
+  }
+
+  for (const [i, key] of keys.entries()) {
+    const row = nearest[i]![0];
+    if (row && row.score >= min) take(key, row);
   }
   return out;
 }
@@ -198,7 +232,7 @@ export function createMatcher(deps: MatcherDeps) {
     ];
     if (deps.embed) {
       const embed = deps.embed;
-      tiers.push((k) => vectorTier(deps.db, embed, k, deps.vectorMin));
+      tiers.push((k) => vectorTier(deps.db, embed, k, deps.vectorMin, deps.rerank));
     }
 
     for (const tier of tiers) {

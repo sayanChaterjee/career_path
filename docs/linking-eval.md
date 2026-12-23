@@ -16,18 +16,18 @@ Two units are reported because the papers do not say exactly how their units wer
 
 | Method                                                                                     | MRR   | RP@5  | RP@10 | RP@10 95% interval |
 | ------------------------------------------------------------------------------------------ | ----- | ----- | ----- | ------------------ |
-| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.8, then vector ≥ 0.92) | 0.362 | 35.84 | 35.84 | 32–40%             |
-| Vector similarity only (gte-small, top 10)                                                 | 0.553 | 69.81 | 76.99 | 73–80%             |
-| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.575 | 72.89 | 79.35 | 76–83%             |
+| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.8, then vector ≥ 0.92) | 0.371 | 36.75 | 36.75 | 33–41%             |
+| Vector similarity only (gte-small, top 10)                                                 | 0.560 | 69.99 | 76.99 | 73–80%             |
+| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.582 | 72.89 | 79.35 | 76–83%             |
 
-The deployed matcher answers for 339 of 552 spans (61.4%), and 200 of those answers are correct (precision 59.0%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: alias 128 right, 56 wrong (70%); vector 69 right, 74 wrong (48%); trigram 3 right, 9 wrong (25%).
+The deployed matcher answers for 338 of 552 spans (61.2%), and 205 of those answers are correct (precision 60.7%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: alias 131 right, 53 wrong (71%); vector 70 right, 72 wrong (49%); trigram 4 right, 8 wrong (33%).
 
 ### Sentence level (338 units)
 
 | Method                                                             | MRR   | RP@5  | RP@10 | RP@10 95% interval |
 | ------------------------------------------------------------------ | ----- | ----- | ----- | ------------------ |
-| Vector similarity of the whole sentence (gte-small, top 10)        | 0.410 | 42.50 | 50.37 | 46–55%             |
-| CareerPath keyword tagger, then vector similarity to fill the list | 0.424 | 47.82 | 55.24 | 51–60%             |
+| Vector similarity of the whole sentence (gte-small, top 10)        | 0.412 | 42.90 | 50.37 | 46–55%             |
+| CareerPath keyword tagger, then vector similarity to fill the list | 0.429 | 48.21 | 55.24 | 51–60%             |
 
 Published results on the same test set, for reference (their unit is not stated exactly; see above):
 
@@ -46,18 +46,18 @@ Published results on the same test set, for reference (their unit is not stated 
 
 | Method                                                                                     | MRR   | RP@5  | RP@10 | RP@10 95% interval |
 | ------------------------------------------------------------------------------------------ | ----- | ----- | ----- | ------------------ |
-| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.8, then vector ≥ 0.92) | 0.269 | 26.27 | 26.27 | 23–30%             |
-| Vector similarity only (gte-small, top 10)                                                 | 0.508 | 63.38 | 71.49 | 68–75%             |
-| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.512 | 63.77 | 72.27 | 68–76%             |
+| CareerPath matcher as deployed (one answer: alias, then trigram ≥ 0.8, then vector ≥ 0.92) | 0.271 | 26.47 | 26.47 | 23–30%             |
+| Vector similarity only (gte-small, top 10)                                                 | 0.510 | 63.38 | 71.49 | 68–75%             |
+| CareerPath tiers as a ranked list (alias, trigram, then vector)                            | 0.514 | 63.77 | 72.27 | 68–76%             |
 
-The deployed matcher answers for 228 of 510 spans (44.7%), and 137 of those answers are correct (precision 60.1%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: vector 72 right, 59 wrong (55%); alias 56 right, 26 wrong (68%); trigram 9 right, 6 wrong (60%).
+The deployed matcher answers for 226 of 510 spans (44.3%), and 138 of those answers are correct (precision 61.1%). It gives one answer or none by design, so RP@10 understates it; the ranked-list rows show what the same tiers find when allowed ten candidates. Answers by tier: vector 72 right, 57 wrong (56%); alias 57 right, 25 wrong (70%); trigram 9 right, 6 wrong (60%).
 
 ### Sentence level (262 units)
 
 | Method                                                             | MRR   | RP@5  | RP@10 | RP@10 95% interval |
 | ------------------------------------------------------------------ | ----- | ----- | ----- | ------------------ |
-| Vector similarity of the whole sentence (gte-small, top 10)        | 0.344 | 35.97 | 45.28 | 40–50%             |
-| CareerPath keyword tagger, then vector similarity to fill the list | 0.348 | 36.79 | 45.93 | 41–51%             |
+| Vector similarity of the whole sentence (gte-small, top 10)        | 0.348 | 36.16 | 45.33 | 40–50%             |
+| CareerPath keyword tagger, then vector similarity to fill the list | 0.351 | 36.98 | 45.93 | 41–51%             |
 
 Published results on the same test set, for reference (their unit is not stated exactly; see above):
 
@@ -76,3 +76,5 @@ Published results on the same test set, for reference (their unit is not stated 
 - The trigram threshold was raised from 0.6 to 0.8 on 2026-12-21. It was chosen on the validation files by F0.5 of single answers (precision counted twice), comparing 0.6, 0.7, 0.75, 0.8, a limit of one to three words per mention, and no trigram tier; 0.8 was best, by one or two spans over 0.75 and over no trigram tier. On these test files it took the deployed matcher's precision from 51.5% to 60.7% (TECH) and from 56.5% to 65.6% (HOUSE), while recall went from 27.2% to 26.6% and from 18.8% to 16.9%. On the 8 resumes, with identical cached LLM output, hybrid precision went from 91.7% to 92.3% and recall stayed at 94.3%.
 - The embedding model changed from all-MiniLM-L6-v2 to gte-small on 2026-12-23, with the vector threshold moved from 0.82 to 0.92 for its score scale. bge-small-en-v1.5, e5-small-v2 and gte-small (all 384 dimensions) were compared on the validation files; gte-small had the best ranked-list and sentence-level RP@10 on both sets, and 0.92 the best F0.5 of single answers. It also held on the 8 resumes (hybrid F1 93.3% to 93.7%, identical cached LLM output) and the career evaluation. On these test files it alone took the deployed matcher from precision 60.7% and recall 26.6% to 55.4% and 33.7% (TECH), and from 65.6% and 16.9% to 58.1% and 25.3% (HOUSE): more answers, slightly less often right.
 - 54 reviewed duplicate concepts were merged into their ESCO skill on the same day (`packages/data/src/seed/merges.ts`; for example Wikidata "computer security" into ESCO "cyber security"), chosen from the taxonomy itself, not from these files. With gte-small, the merges took the deployed matcher to precision 59.0% and recall 36.2% (TECH) and 60.1% and 26.9% (HOUSE).
+- 20 more merges followed on 2026-12-23 (74 in all): nouns that ESCO phrases as activities, such as "object-oriented programming" into "use object-oriented programming". With them the deployed matcher reaches precision 60.7% and recall 37.1% (TECH) and 61.1% and 27.1% (HOUSE).
+- An LLM reranker was tried on the validation files and not deployed: the model picks one of the top five vector candidates or none (`LLM_RERANK`, off). gpt-oss-20b at candidate floors 0.85, 0.88 and 0.92 and gpt-oss-120b at 0.85 gave mean single-answer F0.5 54.2, 52.8, 58.9 and 55.7, against 59.5 without it. The models rarely answer none, so recall rises and precision falls, as Clavié & Soulié found for weaker rerankers.

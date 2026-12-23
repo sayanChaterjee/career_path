@@ -110,12 +110,14 @@ with personal data removed before any LLM call.
 - A Wikidata technology merges into an ESCO skill when their base labels match and the ESCO skill
   is in ESCO's digital collection (70 merges, e.g. PostgreSQL, SQL, Python).
 - Duplicates the automatic rule misses are merged from a reviewed list
-  (`packages/data/src/seed/merges.ts`, 54 pairs such as Wikidata "computer security" into ESCO
+  (`packages/data/src/seed/merges.ts`, 74 pairs such as Wikidata "computer security" into ESCO
   "cyber security", "Xcode 12" into "Xcode"). Candidates came from equal labels after spelling
   normalisation and from embedding similarity of at least 0.85; each was checked by hand, and
   lookalikes stay apart ("Graphite" the monitoring tool, "Flux" the React pattern, "orchestration").
-  Activities that ESCO phrases as verbs ("use object-oriented programming" against Wikidata
-  "object-oriented programming") are not merged yet. The ESCO skill keeps its id and gains the
+  20 of them are nouns that ESCO phrases as activities, where knowing one means doing the other
+  ("object-oriented programming" into "use object-oriented programming", "regular expression"
+  into "utilise regular expressions"); pairs where the activity asks for more stay apart ("user
+  interface" and "design user interface", "computer network" and "design computer network"). The ESCO skill keeps its id and gains the
   duplicate's aliases and identifiers; the duplicate is retired, stored resume skills are
   re-pointed during the import, and `data:verify` fails if a merged duplicate comes back. A merge
   is skipped, and counted, if the duplicate's label changes upstream.
@@ -203,6 +205,11 @@ API:  GET /resumes/:id/events ◀─ QueueEvents (one per API process) + 5 s DB 
 | alias   | whole-name variants (`X (Y)`, `X framework`, `X APIs`) against `skill_aliases`                                   | no splitting into words or acronyms ("Argo CD" ≠ "CD")          |
 | trigram | `pg_trgm` similarity ≥ 0.8 on aliases (GIN index); was 0.6, raised after the public benchmark (see linking-eval) | not if one name contains the other ("Grafana" ≠ "Grafana Loki") |
 | vector  | gte-small embedding, nearest skill by cosine (HNSW), ≥ 0.92; only embeddings from the same model are searched    | only for what the first two tiers missed                        |
+
+An optional LLM step (`LLM_RERANK`, off) lets the model pick among the top five vector candidates
+or reject them all. It lost on the benchmark's validation files with both gpt-oss models (mean
+F0.5 at most 58.9 against 59.5 without it): the models rarely reject, so it trades precision for
+recall. It falls back to the vector threshold when every model fails or is out of budget.
 
 Results are cached in Redis per graph version (`skillmatch:v{n}:{mention}`), so a taxonomy import
 invalidates them without a flush.
@@ -356,7 +363,7 @@ the guess. A guess is confident when the top role leads the runner-up by at leas
 was chosen on the tuning split as the smallest giving 80% top-1 accuracy (held out: 67% of guesses
 confident, 86% of those right). A guess from skills alone is never confident. Otherwise
 `/resumes/:id/current-role` lists the top five candidates and the agent and UI ask the user to
-pick. The right role is among them for only 72% of held-out unsure cases, so the picker must also
+pick. The right role is among them for only 69% of held-out unsure cases, so the picker must also
 offer every role.
 
 ### Paths
@@ -372,7 +379,7 @@ Redis under the graph version.
 40 anonymised career histories, split by a hash of the id into tuning and held-out test; every
 weight was chosen on the tuning split.
 
-- Current role: title + fit 67.0 % top-1, 79.5 % top-3; title only 68.2 % / 78.4 %; skills only
+- Current role: title + fit 67.0 % top-1, 80.7 % top-3; title only 67.0 % / 78.4 %; skills only
   6.8 % / 23.9 %.
 - Next role: the transition graph puts the actual move in the top 3 39.4 % of the time against
   18.2 % for skill Jaccard. Re-ranking by readiness barely matters: the tuning split picks a weight

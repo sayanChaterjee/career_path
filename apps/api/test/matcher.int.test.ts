@@ -3,6 +3,7 @@ import type { DbHandle } from "@careerpath/db";
 import { createMatcher, matchVariants } from "../src/modules/resumes/extraction/matcher";
 import { EMBEDDING_MODEL } from "@careerpath/data/embed";
 import { apiTestDb, hasTestDb, seedSkills, unitVector } from "./helpers/db";
+import type { Reranker, RerankItem } from "../src/modules/resumes/extraction/rerank";
 
 describe("matchVariants", () => {
   it("keeps whole names and does not split out acronyms", () => {
@@ -94,6 +95,51 @@ describe.skipIf(!hasTestDb)("matcher against Postgres", () => {
       EMBEDDING_MODEL,
     ]);
     expect(result.get("automated deployment pipelines")).toMatchObject({ tier: "none" });
+  });
+
+  describe("with LLM reranking", () => {
+    const mention = "automated deployment pipelines";
+    const reranked = (rerank: Reranker, floor = 0) =>
+      createMatcher({
+        db: handle.db,
+        trigramMin: 0.6,
+        vectorMin: 0.8,
+        embed: async (texts) => texts.map(() => unitVector(0, 384, { index: 2, weight: 0.3 })),
+        rerank: { rerank, floor, candidates: 2 },
+      });
+
+    it("takes the candidate the reranker picks, even below the vector threshold", async () => {
+      const asked: RerankItem[][] = [];
+      const result = await reranked(async (items) => {
+        asked.push(items);
+        return [ids.get("Elasticsearch")!];
+      })([mention]);
+      expect(asked[0]![0]!.options.map((o) => o.label)).toEqual([
+        "continuous delivery",
+        "Elasticsearch",
+      ]);
+      expect(result.get(mention)).toMatchObject({ label: "Elasticsearch", tier: "vector" });
+    });
+
+    it("answers nothing when the reranker rejects every candidate", async () => {
+      const result = await reranked(async () => [null])([mention]);
+      expect(result.get(mention)).toMatchObject({ skillId: null, tier: "none" });
+    });
+
+    it("falls back to the vector threshold when reranking fails", async () => {
+      const result = await reranked(async () => null)([mention]);
+      expect(result.get(mention)).toMatchObject({ label: "continuous delivery", tier: "vector" });
+    });
+
+    it("does not ask about candidates below the floor", async () => {
+      let calls = 0;
+      const result = await reranked(async () => {
+        calls++;
+        return [];
+      }, 0.99)([mention]);
+      expect(calls).toBe(0);
+      expect(result.get(mention)).toMatchObject({ tier: "none" });
+    });
   });
 
   it("does not map a product to a different product that shares a word", async () => {

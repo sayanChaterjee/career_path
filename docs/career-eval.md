@@ -24,8 +24,8 @@ Each labelled role in the histories (88 test, 80 tuning) is a job title plus the
 | Method                     | Test top-1     | Test top-3     | Tuning top-1 | Tuning top-3 |
 | -------------------------- | -------------- | -------------- | ------------ | ------------ |
 | Skills only (fit, prior 8) | 6.8% (3–14%)   | 23.9% (16–34%) | 18.8%        | 33.8%        |
-| Title only                 | 68.2% (58–77%) | 78.4% (69–86%) | 67.5%        | 76.3%        |
-| Title + 0.5 × fit          | 67.0% (57–76%) | 79.5% (70–87%) | 72.5%        | 90.0%        |
+| Title only                 | 67.0% (57–76%) | 78.4% (69–86%) | 67.5%        | 77.5%        |
+| Title + 0.5 × fit          | 67.0% (57–76%) | 80.7% (71–88%) | 71.3%        | 90.0%        |
 
 Fit score = earned importance / (total essential importance + prior): the prior keeps roles with few requirements from winning on little evidence. Prior and title weight chosen by MRR on the tuning split.
 
@@ -35,8 +35,8 @@ The guess counts as confident when the top role's score leads the runner-up by a
 
 | Split  | Confident share | Top-1 when confident | Asked | Right role in the top 5 when asked |
 | ------ | --------------- | -------------------- | ----- | ---------------------------------- |
-| tuning | 68.8%           | 81.8%                | 25    | 84.0%                              |
-| test   | 67.0%           | 86.4%                | 29    | 72.4%                              |
+| tuning | 68.8%           | 80.0%                | 25    | 88.0%                              |
+| test   | 67.0%           | 86.4%                | 29    | 69.0%                              |
 
 ## Next role: top-3 prediction
 
@@ -64,7 +64,7 @@ Path hit counts only journeys of at most 4 moves (16 test, 20 tuning). Lambda we
 
 ## Path query latency
 
-Recursive CTE over 315 transitions, all 2070 ordered role pairs, up to 4 moves, 12 candidates: p50 2.9 ms, p95 5.5 ms, max 9.4 ms.
+Recursive CTE over 315 transitions, all 2070 ordered role pairs, up to 4 moves, 12 candidates: p50 2.9 ms, p95 5.8 ms, max 13.7 ms.
 
 ## Tuning grid (MRR on the tuning split)
 

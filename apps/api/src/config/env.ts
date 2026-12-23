@@ -70,6 +70,12 @@ const EnvSchema = z
     OLLAMA_MODEL: z.string().default("qwen3:4b"),
     TRIGRAM_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.8),
     VECTOR_MATCH_MIN: z.coerce.number().min(0).max(1).default(0.92),
+    LLM_RERANK: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+    RERANK_FLOOR: z.coerce.number().min(0).max(1).default(0.85),
+    RERANK_CANDIDATES: z.coerce.number().int().min(1).max(10).default(5),
 
     UPLOAD_MAX_BYTES: z.coerce
       .number()
