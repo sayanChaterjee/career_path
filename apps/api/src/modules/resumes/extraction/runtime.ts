@@ -17,8 +17,9 @@ export function dataRawDir(env: Pick<Env, "DATA_RAW_DIR">): string {
 type RerankWith = { models: LlmCandidate[]; pool: ModelPool };
 
 function rerankFor(env: Env, rerankWith?: RerankWith): RerankOptions | undefined {
-  if (!env.LLM_RERANK || !rerankWith || rerankWith.models.length === 0) return undefined;
-  const { models, pool } = rerankWith;
+  const models = rerankWith?.models.filter((m) => m.provider === env.RERANK_PROVIDER) ?? [];
+  if (!env.LLM_RERANK || !rerankWith || models.length === 0) return undefined;
+  const { pool } = rerankWith;
   return {
     rerank: createLlmReranker(() => pool.available(models), {
       onError: (m, err) => pool.failed(m, err),

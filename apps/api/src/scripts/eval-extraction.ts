@@ -10,6 +10,7 @@ import { evalModels } from "./eval-models";
 import { cached } from "./llm-cache";
 import { bootstrap, pctInterval, pointsInterval } from "./stats";
 import { createMatcher } from "../modules/resumes/extraction/matcher";
+import { createLlmReranker } from "../modules/resumes/extraction/rerank";
 import {
   prepareText,
   runPipeline,
@@ -239,11 +240,27 @@ async function main() {
   const cacheDir = args.includes("--llm-cache") ? join(raw, "llm-cache", "extraction") : null;
   const models = needsLlm ? evalModels(env, process.argv.slice(2)) : [];
   const llm = cacheDir ? cached(models, cacheDir) : models;
+  const rerankProvider = args.find((a) => a.startsWith("--rerank="))?.split("=")[1];
+  const rerankErrors: string[] = [];
+  const rerankModels = rerankProvider
+    ? cached(evalModels(env, [`--provider=${rerankProvider}`]), join(raw, "llm-cache", "rerank"))
+    : [];
   const matcher = createMatcher({
     db: handle.db,
     embed: (texts) => embedTexts(raw, texts),
     trigramMin: env.TRIGRAM_MATCH_MIN,
     vectorMin: env.VECTOR_MATCH_MIN,
+    rerank: rerankProvider
+      ? {
+          rerank: createLlmReranker(() => rerankModels, {
+            onError: (c, err) => {
+              rerankErrors.push(`${c.model}: ${err instanceof Error ? err.message : String(err)}`);
+            },
+          }),
+          floor: env.RERANK_FLOOR,
+          candidates: env.RERANK_CANDIDATES,
+        }
+      : undefined,
   });
   const dictionary = loadDictionary(handle.db);
   const pacer = tokenPacer(
@@ -312,6 +329,8 @@ async function main() {
       }
     }
     const summary = summarize(results);
+    if (rerankErrors.length > 0)
+      throw new Error(`reranking failed, so the answers fell back: ${rerankErrors[0]}`);
     report.push({ mode, summary, results });
     console.log(
       `${mode.padEnd(8)} P ${pct(summary.precision)}  R ${pct(summary.recall)}  F1 ${pct(summary.f1)}  coverage ${pct(summary.coverage)}  e2e recall ${pct(summary.endToEndRecall)}  p50 ${summary.p50} ms  errors ${summary.errors}  degraded ${summary.degraded}`,

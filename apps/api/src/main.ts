@@ -240,7 +240,7 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
   const llm = configuredModels(env);
   const extractors = extractionModels(llm, env);
   const pipeline = {
-    ...createPipelineDeps(env, database.db, cacheRedis, { models: extractors, pool }),
+    ...createPipelineDeps(env, database.db, cacheRedis, { models: llm, pool }),
     llm: extractors,
     pool,
   };

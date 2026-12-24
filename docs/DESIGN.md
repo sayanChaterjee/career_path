@@ -209,7 +209,10 @@ API:  GET /resumes/:id/events ◀─ QueueEvents (one per API process) + 5 s DB 
 An optional LLM step (`LLM_RERANK`, off) lets the model pick among the top five vector candidates
 or reject them all. It lost on the benchmark's validation files with both gpt-oss models (mean
 F0.5 at most 58.9 against 59.5 without it): the models rarely reject, so it trades precision for
-recall. It falls back to the vector threshold when every model fails or is out of budget.
+recall. gemini-3.5-flash-lite edged past (59.65 against 59.45, and resume F1 94.4 % to 95.5 %), but
+within noise and with overload errors during the run, so it stays off. `RERANK_PROVIDER` (default
+gemini) picks which configured provider reranks, separate from the extraction models. It falls back
+to the vector threshold when every model fails or is out of budget.
 
 Results are cached in Redis per graph version (`skillmatch:v{n}:{mention}`), so a taxonomy import
 invalidates them without a flush.

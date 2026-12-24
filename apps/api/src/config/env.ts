@@ -74,6 +74,7 @@ const EnvSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((v) => v === "true"),
+    RERANK_PROVIDER: z.enum(["gemini", "groq", "ollama"]).default("gemini"),
     RERANK_FLOOR: z.coerce.number().min(0).max(1).default(0.85),
     RERANK_CANDIDATES: z.coerce.number().int().min(1).max(10).default(5),
 
