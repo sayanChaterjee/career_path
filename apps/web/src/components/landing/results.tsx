@@ -5,9 +5,9 @@ import { AnimatedNumber } from "@/components/ui/number";
 import { cx } from "@/lib/cx";
 
 const RESULTS = [
-  ["8 of 8", "Test plans that passed every check, on the main planning model"],
-  ["19,335", "Skills in the merged taxonomy, with 113,417 aliases"],
-  ["6.3 ms", "To rank career routes, at the 95th percentile"],
+  ["24 of 24", "Test plans that passed every check, over three runs on the main planning model"],
+  ["19,261", "Skills in the merged taxonomy, with 113,364 aliases"],
+  ["5.2 ms", "To rank career routes, at the 95th percentile"],
 ] as const;
 
 export function Results() {
@@ -17,7 +17,7 @@ export function Results() {
         <div className="max-sm:text-center">
           <h2 className="text-[1.7rem] leading-tight">Measured on a set of test resumes</h2>
           <p className="mt-6 text-[clamp(5.2rem,11vw,9rem)] leading-[0.95] font-medium tracking-[-0.045em] tabular-nums">
-            <AnimatedNumber value={91.9} digits={1} suffix="%" />
+            <AnimatedNumber value={93.7} digits={1} suffix="%" />
           </p>
           <p className="mt-3 text-muted">Skill extraction F1 score, on 8 resumes</p>
         </div>

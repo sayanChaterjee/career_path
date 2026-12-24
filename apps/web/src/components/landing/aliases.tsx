@@ -17,7 +17,7 @@ export function Aliases() {
         )}
       >
         <p className="max-w-[27rem] text-lg leading-normal">
-          Recognises 19,335 skills, however you happened to write them
+          Recognises 19,261 skills, however you happened to write them
         </p>
         <ul className="flex flex-wrap gap-x-10 gap-y-3 max-sm:justify-center">
           {ALIASES.map(([written, name]) => (
