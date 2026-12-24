@@ -147,7 +147,7 @@ export function Destinations({ resumeId, from }: { resumeId: string; from: strin
   return (
     <aside className="min-w-0 space-y-12">
       <section>
-        <h2 className="text-xl">Common next moves</h2>
+        <h2 className="text-xl">Suggested next moves</h2>
         {next.data && (
           <p className="mt-1 text-[15px] text-muted">
             From {next.data.from.title}. The bar shows how much of each role you already cover.

@@ -385,6 +385,12 @@ weight was chosen on the tuning split.
   18.2 % for skill Jaccard. Re-ranking by readiness barely matters: the tuning split picks a weight
   of 0.5 by a 0.002 MRR margin, and it changes no top-1 or top-3 result, so next roles are in
   effect ranked by the graph and readiness is shown beside each.
+- Public moves (JobHop v2, [jobhop-eval](jobhop-eval.md)): on 117 held-out moves between roles
+  that JobHop's ESCO codes map to unambiguously, the graph's top 3 holds the actual move 11.6 % of
+  the time, below popularity (28.2 %) and move counts from JobHop's train split (42.7 %). Most of
+  those moves are lateral or step down, which the graph omits on purpose, so the UI calls its
+  output suggested moves, not common ones. Counts were not shipped: they cover 32 of 46 roles and
+  come from one country's jobseekers.
 - Paths: 94.4 % of journeys reachable within 4 moves (88.9 % before the O\*NET filter and the
   Backend moves to ML engineer, engineering manager, product manager and solutions engineer;
   next-role accuracy was unchanged); re-ranking by the skill gap of intermediate roles gets the first step right 62.5 %

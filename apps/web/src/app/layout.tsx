@@ -14,7 +14,7 @@ const sourceSerif = Source_Serif_4({ variable: "--font-source-serif", subsets: [
 export const metadata: Metadata = {
   title: "CareerPath",
   description:
-    "Resume to proven skills, the gap to your next role, the routes people take and a plan to get there",
+    "Resume to proven skills, the gap to your next role, suggested routes and a plan to get there",
 };
 
 export const viewport: Viewport = {

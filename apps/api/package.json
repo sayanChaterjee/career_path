@@ -16,6 +16,7 @@
     "eval:career": "tsx --env-file-if-exists=../../.env src/scripts/eval-career.ts",
     "eval:linking": "tsx --env-file-if-exists=../../.env src/scripts/eval-linking.ts",
     "eval:plans": "tsx --env-file-if-exists=../../.env src/scripts/eval-plans.ts",
+    "eval:jobhop": "tsx --env-file-if-exists=../../.env src/scripts/eval-jobhop.ts",
     "load:sessions": "tsx --env-file-if-exists=../../.env src/scripts/load-sessions.ts",
     "users": "tsx --env-file-if-exists=../../.env src/scripts/users.ts",
     "latency": "tsx --env-file-if-exists=../../.env src/scripts/latency.ts"
@@ -48,6 +49,7 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/supertest": "^7.2.1",
+    "hyparquet": "^1.35.3",
     "jszip": "^3.10.2",
     "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2",
