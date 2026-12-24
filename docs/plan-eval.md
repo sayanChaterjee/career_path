@@ -19,6 +19,23 @@ Valid plan: passed the validator (otherwise the baseline is served, marked degra
 - The agent served a valid plan in 8 of 8 cases, 5 on the first draft; validator feedback fixed the rest.
 - 1 first-draft skill was outside the gap data or already held; the validator rejects them.
 
+## Three paced runs: agent against draft + repair (2026-12-21 to 2026-12-24)
+
+Same 8 cases, groq `openai/gpt-oss-20b` on the separate eval account, paced for the per-minute token limit. Run 1 came before the 2026-12-23 matching changes (gte-small embeddings, 74 merged duplicate skills, retuned career settings), which changed the open essentials of each case: the baseline, which uses no LLM, schedules 59.6% in run 1 and 49.2% in runs 2 and 3. Runs 2 and 3 have identical inputs. Logs: `data/raw/plans-run{1,2,3}-*.log`.
+
+| Run | Mode  | Valid plan | Valid first try | Essentials scheduled | LLM calls | Tokens | Median time |
+| --- | ----- | ---------- | --------------- | -------------------- | --------- | ------ | ----------- |
+| 1   | draft | 6 of 8     | 2 of 8          | 83.0%                | 2.1       | 5,380  | 68 s        |
+| 1   | agent | 8 of 8     | 4 of 8          | 89.4%                | 4.9       | 6,643  | 125 s       |
+| 2   | draft | 7 of 8     | 2 of 8          | 68.9%                | 2.3       | 6,063  | 130 s       |
+| 2   | agent | 8 of 8     | 1 of 8          | 80.3%                | 6.0       | 10,358 | 128 s       |
+| 3   | draft | 7 of 8     | 1 of 8          | 77.0%                | 2.4       | 6,390  | 125 s       |
+| 3   | agent | 8 of 8     | 2 of 8          | 68.9%                | 5.5       | 8,841  | 308 s       |
+
+Paired agent − draft, essentials scheduled: +6.4 points (−8.9 to +23.5), +11.5 (−1.9 to +26.2), −8.2 (−25.0 to +3.4). Every interval includes zero and the sign changes between runs with identical inputs, so the agent schedules no more essentials than draft + repair. Both beat the baseline in every run (agent +19.7 to +31.1 points, draft +19.7 to +27.9, all intervals above zero).
+
+What does differ is reliability and cost. The agent produced a valid plan in 24 of 24 cases (some only through its draft fallback), draft + repair in 20 of 24; a failed plan is served as the baseline, marked degraded. The agent uses about 2.3 times the calls and 1.5 times the tokens. The agent stays the default (`PLAN_MODE=agent`) for that reliability; `draft` is the setting to use if the daily request budget, not reliability, becomes the limit.
+
 ## Fair baseline: draft + repair (2026-12-13)
 
 The one-shot row above has no repair round, so it is a floor, not a competitor. Draft mode gets the
