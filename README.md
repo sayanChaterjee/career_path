@@ -14,8 +14,9 @@ Every number comes from a script in this repo; the reports it writes are linked.
 choices, not as benchmarks: one resume moves a plan or extraction figure by 12.5 points, and one
 held-out title moves a current-role figure by about 1 point. The reports give 95 % intervals, and
 most differences between methods are inside them. The gold labels were written by the project
-author, the extraction thresholds were tuned on the same 8 resumes, and one reviewer (the author)
-has rated four plans (all "good").
+author and one reviewer (the author) has rated four plans (all "good"). The matching thresholds
+were first set on the same 8 resumes; they are now chosen on the validation files of a public
+benchmark and checked once on its test files (see below).
 
 | Area                             | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Compared with                                                                                                                                                                                 | Report                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -29,6 +30,24 @@ has rated four plans (all "good").
 | Learning plans                   | Tool-calling agent with a validator and repair loop: valid plans in **24/24** cases over three paced runs on gpt-oss-20b, against 20/24 for draft + repair and 0/8 for a one-shot prompt; it schedules no more essentials than draft + repair (agent − draft +6.4, +11.5, −8.2 points, every interval includes zero) at about 2.3 times the calls                                                                                                       | Rule-based baseline schedules 49–60 % of open essentials; both LLM modes beat it in every run. An earlier +23-point agent lead over draft + repair (one run on a spare model) did not hold up | [plan-eval](docs/plan-eval.md)             |
 | API under load                   | **400 reads/s at 25 ms p95**, up to ~666/s, 0 failed requests; mixed load with uploads and plans, 0 failures                                                                                                                                                                                                                                                                                                                                            | 789 ms p95 at 400/s before the profiled fix (+70 % capacity)                                                                                                                                  | [load-test](docs/load-test.md)             |
 | Tests and security               | 320 tests (225 API, 70 data pipeline, 7 contracts, 18 browser; integration tests on a real Postgres); every route checked for 401 and 404; no secrets in history (gitleaks in CI)                                                                                                                                                                                                                                                                       | 2 access-control and resource gaps found and fixed                                                                                                                                            | [DESIGN](docs/DESIGN.md#hardening-phase-6) |
+
+## What changed after v1
+
+Each change was decided by a rule written down before measuring, chosen on validation data, and
+scored once on held-out data. Three of the seven ideas were rejected.
+
+| Change                                        | Outcome                                                                                                                                                       | Report                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Public skill-linking benchmark (TechWolf)     | Replaced tuning on the 8 resumes; the deployed matcher went from 51.5 % to 60.7 % right (TECH) and 56.5 % to 61.1 % (HOUSE), recall 27.2 % to 37.1 % on TECH  | [linking-eval](docs/linking-eval.md)       |
+| Trigram threshold 0.6 → 0.8                   | Fewer loose matches; best F0.5 on validation                                                                                                                  | [linking-eval](docs/linking-eval.md)       |
+| Embeddings all-MiniLM-L6-v2 → gte-small       | Best of four 384-dimension models on every ranking score; vector threshold 0.82 → 0.92                                                                        | [linking-eval](docs/linking-eval.md)       |
+| 74 reviewed duplicate skills merged into ESCO | "computer security" and "cyber security" are one skill; resume skills re-pointed on import, checked by `data:verify`                                          | [taxonomy-review](docs/taxonomy-review.md) |
+| Career settings retuned on the tuning split   | Fit prior 8, title weight 0.5, confidence margin 0.02: top-1 current role 67.0 %, top 3 80.7 %                                                                | [career-eval](docs/career-eval.md)         |
+| Plan eval repeated three times, paced         | Agent valid in 24/24, draft + repair 20/24; an earlier +23-point agent lead did not hold up                                                                   | [plan-eval](docs/plan-eval.md)             |
+| Graph tested on public career moves (JobHop)  | Ranks below popularity on real moves, so the app now says "suggested" next moves, not "common" ones                                                           | [jobhop-eval](docs/jobhop-eval.md)         |
+| LLM reranker for vector matches               | Rejected: gpt-oss-20b and -120b lost on validation; Gemini tied (59.65 vs 59.45 F0.5) with overload errors. Off, `RERANK_PROVIDER` picks the model if enabled | [linking-eval](docs/linking-eval.md)       |
+| Move counts from JobHop                       | Rejected: only 0.9 % of JobHop jobs map to a role and 14 of 46 roles never appear                                                                             | [jobhop-eval](docs/jobhop-eval.md)         |
+| JobBERT-v2 as the title encoder               | Rejected at the memory check: the faithful 4-bit build adds about 190 MB, too much for the 512 MB server                                                      | [DESIGN](docs/DESIGN.md#current-role)      |
 
 ## Stack
 
@@ -116,9 +135,19 @@ An LLM is optional. Without one, a keyword matcher runs instead and the result i
 | Groq     | [Groq console](https://console.groq.com/keys)          | `GROQ_API_KEY=...`                       |
 | Ollama   | `docker compose --profile llm up -d ollama`            | `OLLAMA_BASE_URL=http://localhost:11434` |
 
-`LLM_PROVIDERS` sets the order to try (default `gemini,groq`); a rate-limited or failing provider
+`LLM_PROVIDERS` sets the order to try (default `groq,gemini`); a rate-limited or failing provider
 falls through to the next. `EXTRACTION_MODE` is `hybrid` (LLM plus keywords, default), `llm` or
 `keyword`.
+
+`LLM_RERANK=true` (off by default) lets an LLM pick among the top vector candidates at or above
+`RERANK_FLOOR` (0.85); `RERANK_PROVIDER` (default `gemini`) chooses the model. It did not beat
+the plain threshold on the benchmark, and it falls back to the threshold when the model fails.
+
+```bash
+npm run eval:linking -- --validation                    # public benchmark, validation files
+npm run eval:linking -- --validation --rerank --provider=gemini
+npm run eval:linking -- --write                         # test files; writes docs/linking-eval.md
+```
 
 Groq's free tier allows about 8,000 tokens a minute and a resume takes about 1,300, so
 `EXTRACTION_RATE_PER_MINUTE` defaults to 5. `GROQ_REASONING_EFFORT=low` (default) is needed
@@ -346,3 +375,7 @@ without any resume content.
 - Stack Overflow Developer Survey 2026, Open Database License (ODbL) 1.0. Only aggregated shares
   are stored.
 - Embedding model: `Xenova/gte-small` (MIT).
+- Skill-linking benchmark: TechWolf skill-extraction-tech and -house (Decorte et al. 2022),
+  CC BY 4.0. Downloaded for evaluation only; not stored in the database.
+- JobHop v2 (Johary, Bied, Mara and De Bie, RecSys in HR 2026), CC BY 4.0, data provided by VDAB.
+  Used for evaluation only; only aggregate results are published.
