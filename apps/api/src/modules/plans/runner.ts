@@ -204,7 +204,6 @@ export async function runPlanner(ctx: PlanContext, options: RunOptions): Promise
     }
     llmIssues = result.issues;
     firstIssues = result.firstIssues;
-    break;
   }
   return baseline(true);
 }

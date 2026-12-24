@@ -612,6 +612,45 @@ describe("runPlanner", () => {
     expect(outcome.attempts.map((a) => a.model)).toEqual(["mock-misnamed"]);
   });
 
+  it("moves on to the next model when the agent's plan fails and the draft is rate limited", async () => {
+    const bad = draft({ weeks: [{ week: 1, title: "x", hours: 8, skillIds: [99], tasks: ["t"] }] });
+    const first = new MockLanguageModelV4({
+      modelId: "mock-small",
+      doGenerate: async (options) => {
+        if (!options.tools?.length)
+          throw new APICallError({
+            message: "Rate limit reached on tokens per minute. Please try again in 30m.",
+            url: "http://mock",
+            requestBodyValues: {},
+            statusCode: 429,
+            isRetryable: false,
+          });
+        return {
+          content: [
+            {
+              type: "tool-call" as const,
+              toolCallId: `c${Math.random()}`,
+              toolName: "submit_plan",
+              input: JSON.stringify(bad),
+            },
+          ],
+          finishReason: { unified: "tool-calls" as const, raw: "tool_calls" },
+          usage,
+          warnings: [],
+        };
+      },
+    });
+    const { model: second } = scripted([[{ tool: "submit_plan", input: draft() }]]);
+    const outcome = await runPlanner(ctx(), {
+      mode: "agent",
+      models: [candidate(first), candidate(second)],
+      tracer: noopTracer,
+    });
+    expect(outcome.degraded).toBe(false);
+    expect(outcome.attempts.map((a) => a.model)).toEqual(["mock-small"]);
+    expect(outcome.attempts[0]!.error).toMatch(/^draft: .*rate limit/i);
+  });
+
   it("does not retry a model that is out of quota with the draft", async () => {
     let calls = 0;
     const model = new MockLanguageModelV4({

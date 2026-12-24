@@ -315,6 +315,11 @@ if (env.ROLE === "worker" || env.ROLE === "all") {
     .finally(() => legacy.close());
 }
 
+const warmStart = Date.now();
+void embedTexts(dataRawDir(env), ["warm up"])
+  .then(() => logger.info({ ms: Date.now() - warmStart }, "embedding model loaded"))
+  .catch((err: unknown) => logger.warn({ err }, "could not preload the embedding model"));
+
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
