@@ -369,6 +369,14 @@ confident, 86% of those right). A guess from skills alone is never confident. Ot
 pick. The right role is among them for only 69% of held-out unsure cases, so the picker must also
 offer every role.
 
+JobBERT-v2 (TechWolf, MIT, trained on job titles) was checked as the title encoder on 2026-12-24
+and not adopted, because it does not fit the 512 MB server. The only build that runs in
+transformers.js and stays close to the reference model is 4-bit (`onnx-community/JobBERT-v2-ONNX`,
+`q4`, plus the model's 768→1024 title layer applied by hand: cosine 0.985 to the Python reference
+on 16 titles, against 0.78 for the int8 build). Loaded beside gte-small it adds about 190 MB:
+plain Node peaks at 392 MB for the two models alone, and the idle API process already uses 225 MB
+before any model loads. Its accuracy was not measured, since the memory check came first.
+
 ### Paths
 
 A recursive CTE walks `role_transitions` up to 4 moves without revisiting a role, ordered by
